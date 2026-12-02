@@ -178,6 +178,8 @@ int    colors[int];
 byte unsigned frame_buf[$];
 logic [23:0] cur[240][320], last[240][320];     // the frame being drawn, the last complete one
 int    last_h = 0, last_frame_w = 0;
+int unsigned cur_sig = 0, last_sig = 0;         // a signature of each frame and how many complete
+int    same_frames = 0;                         // frames in a row had the same one
 
 always @(posedge clk_main) begin
    if (video_ce) begin
@@ -186,6 +188,8 @@ always @(posedge clk_main) begin
             last = cur;
             last_h = y;
             last_frame_w = last_w;
+            same_frames = (cur_sig == last_sig) ? same_frames + 1 : 0;
+            last_sig = cur_sig;
             if (dumping) begin
                fd = $fopen($sformatf("%s_%03d.ppm", prefix, frame_idx), "wb");
                $fwrite(fd, "P6\n%0d %0d\n255\n", last_w, y);
@@ -204,12 +208,14 @@ always @(posedge clk_main) begin
          y = 0;
          x = 0;
          dumping = (frame_idx % frame_every == 0);
+         cur_sig = 0;
          frame_buf.delete();
          colors.delete();
       end
       if (in_frame && !video_vblank) begin
          if (!video_hblank) begin
             if (y < 240 && x < 320) cur[y][x] = {video_r, video_g, video_b};
+            cur_sig = cur_sig * 32'd16777619 ^ {8'(x), video_r, video_g, video_b};
             if (dumping) begin
                frame_buf.push_back(video_r);
                frame_buf.push_back(video_g);
@@ -420,6 +426,13 @@ initial begin
    while ($realtime - t0 < run_ms * 1e6) #1000000;
    audio_window = 0;
    $display("%0t ns: audio range %0d .. %0d in the last 20 ms", $time, audio_min, audio_max);
+   // the result screen must stand still: the core writes the framebuffer while the canvas reads
+   // it (no "buffer video"), so a frame read while the test draws its bands shows a tear
+   t0 = $realtime;
+   while (same_frames < 2 && $realtime - t0 < 200e6) #1000000;
+   $display("%0t ns: %0d frames in a row unchanged%s", $time, same_frames + 1,
+            same_frames < 2 ? " (NOT STABLE after 200 ms more)" : "");
+   if (same_frames < 2) errors++;
 
    if (!$test$plusargs("nocart")) begin
       // the result screen: band i covers Lynx lines 12i..12i+11, canvas lines 18 + 24i.. (double
@@ -433,11 +446,27 @@ initial begin
       for (int i = 0; i < 8; i++) begin
          logic [23:0] p;
          bit green, red;
+         int odd = 0;
          p = last[18 + 24 * i + 12][160];
          green = p[15:8] >= 8'hC0 && p[23:16] < 8'h40 && p[7:0] < 8'h40;
          red   = p[23:16] >= 8'hC0 && p[15:8] < 8'h40 && p[7:0] < 8'h40;
-         $display("result band %0d %-8s: %06x %s", i, names[i], p, green ? "PASS" : red ? "FAIL" : "NOT DRAWN");
+         // the whole band (canvas lines 18 + 24i .. 18 + 24i + 23, all 320 pixels) is one colour
+         for (int yy = 18 + 24 * i; yy < 18 + 24 * i + 24; yy++)
+            for (int xx = 0; xx < 320; xx++)
+               if (last[yy][xx] !== p) odd++;
+         $display("result band %0d %-8s: %06x %s%s", i, names[i], p, green ? "PASS" : red ? "FAIL" : "NOT DRAWN",
+                  odd ? $sformatf(", %0d pixels of the band differ", odd) : "");
          if (!green) fails++;
+         if (odd) begin $display("tb_lynx: ERROR band %0d is not one colour", i); errors++; end
+      end
+      // below the bands (Lynx lines 96..101) and the canvas outside the picture: black
+      begin
+         int nb = 0;
+         for (int yy = 0; yy < 240; yy++)
+            for (int xx = 0; xx < 320; xx++)
+               if ((yy < 18 || yy >= 210) && last[yy][xx] !== 24'h000000) nb++;
+         $display("result screen: %0d pixels not black outside the bands", nb);
+         if (nb) begin $display("tb_lynx: ERROR the screen outside the bands is not black"); errors++; end
       end
       if ($test$plusargs("expect_fail")) begin
          if (fails == 0) begin $display("tb_lynx: ERROR the result screen passes, a failure was expected"); errors++; end
