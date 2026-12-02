@@ -13,7 +13,7 @@ of MSX-MEGA65 e7121eb (Shell of C16-MEGA65 V2.1, QNICE 5ccb507). Plan and P0 num
 | Port sources: clk, main, lynx_core.sv, loader, keyboard, mega65, config, globals, Shell | done, not yet simulated |
 | Shell ROM build (`make_rom.sh`) | OK: 19359/28672 words, strings 8175/16384, filter ROM 768 words |
 | `menu_test.py verify` (golden Lynx menu model) | OK, see below |
-| Full-design xsim elaboration (`CORE/sim/elab_top.sh`) | in progress |
+| Full-design xsim elaboration (`CORE/sim/elab_top.sh`) | PASS: mega65_core complete, 0 warnings; mega65_r6 static elaboration (then a known xelab crash in the M2M framework) |
 | xsim error paths of the loader (empty, too big, eject) | PASS |
 | xsim boot test with the test cartridge (`CORE/sim/run_sim.sh`) | in progress |
 | Shell callbacks test (`CORE/m2m-rom/tests/lynx_callbacks_test.py`) | PASS: 32 checks, 16 mutants killed |
@@ -53,6 +53,30 @@ of MSX-MEGA65 e7121eb (Shell of C16-MEGA65 V2.1, QNICE 5ccb507). Plan and P0 num
 
 * `python3 M2M/rom/tests/menu_test.py verify`: VERIFY OK, OPTM_SIZE 134, OPTM_DY 27, 9 regions,
   46 C_MENU constants, no dependent lines, heap 2207 of 2432 words.
+* `python3 M2M/rom/tests/menu_test.py run`: ALL TESTS PASSED in 6.6 s (Lynx menu layout, heap
+  2207 of 2432 words at peak, the 512-item wide menu, menu_struct / equiv / nav / optm_deps /
+  optm_live). `mutate` (run in a copy of the repo, it edits files in place): ALL 46 MUTANTS
+  KILLED in 2 min 45 s.
+* `python3 CORE/m2m-rom/tests/lynx_callbacks_test.py`: PASS, 32 checks (PREP_START with and
+  without the boot ROM, PREP_LOAD_IMAGE at 13 sizes around the limit 0x80040 and in another
+  context, FILTER_FILES for 9 names, UNLOAD_CRTROM, OSM_SEL_POST), 16 mutants killed. The
+  callbacks are new code (no before/after); their cost is a few dozen QNICE instructions per
+  call (PREP_LOAD_IMAGE at most 20, FILTER_FILES 3 calls of M2M$CHK_EXT), once per file.
+* `CORE/sim/elab_top.sh` (all 125 files of `CORE-R6.xpr`; 9 Verilog/SV, 117 VHDL of which 89
+  as VHDL-2008 in xsim only): `mega65_core` (mega65.vhd, config.vhd, main.vhd, the loader, the
+  keyboard, the whole Lynx core) elaborates completely with 0 warnings; `mega65_r6` passes static
+  elaboration (every instance and port map binds, 1 warning in the framework's iir_filter.v).
+  After that xelab 2025.2 crashes (SIGSEGV) in its data-flow analysis of the M2M framework: the
+  entity `framework` alone crashes the same way, so it is not the port; with `-v 2` xelab
+  reports VRFC 10-3760 in `ieee_2019/numeric_std.vhdl` instead. Not chased further (the same
+  framework builds in Vivado for MSX and C16); the Vivado build is the full check.
+* xsim, the error paths of the loader (`run_sim.sh run +nocart +errors`): empty file (error 2
+  "File is empty"), header file of 512 KB + 65 bytes and headerless file of 512 KB + 1 byte
+  (error 1 "File too big"), each followed by an eject that zero-fills the 512 KB in 8.193 ms
+  (262144 words) and then answers "idle". 27.7 ms simulated in 69 s.
+* xsim, the boot ROM auto-load: 512 bytes in 0.072 ms, 512 writes into the core, each checked.
+* xsim, the cartridge load: the 524352-byte test cartridge in 73.4 ms (140 ns per byte), 262176
+  words written, each word checked against the file; parser answer "ready".
 
 ## Decisions to review
 
@@ -66,7 +90,12 @@ These were Paolo's to take; he was away, so the (Recommended) option was taken:
 5. Keys as listed above; both joysticks are merged into the one Lynx pad, so there is no
    "flip joysticks" option.
 6. "Pause when menu open" defaults to on.
-7. Header detection on "LY" only (as upstream); a headerless image loads as raw.
+7. The port strips the 64-byte `.lnx` header while loading (so a full 512 KB cartridge fits
+   the 512 KB BRAM) when the file starts with "LY"; the core adds 64 to its reads when the
+   file starts with "LYNX" (`header.vhd`). A raw image that starts with "LY" but not "LYNX"
+   would load 64 bytes off. No real cartridge starts like that (its first byte is the block
+   count of the boot loader, BS93 files start with $80 $08), so P1 keeps the one-word check;
+   the exact check (defer word 0 until word 2 is seen) is noted under open issues.
 8. Savestates, rewind and cheats tied off (P3/P4).
 9. Eject = zero fill + size 0 (the core then sees no cartridge).
 10. PREP_LOAD_IMAGE allows up to 512 KB + 64 bytes; the loader checks the exact limit.

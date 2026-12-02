@@ -2,7 +2,8 @@
 # Compile and elaborate the whole R6 design (top entity mega65_r6) in xsim, with the file list
 # and the VHDL language of each file taken from CORE/CORE-R6.xpr (SFType VHDL2008 or VHDL-93).
 # A quick check of the glue (mega65.vhd, config.vhd, main.vhd ...) before a Vivado build; no
-# simulation run. Work directory CORE/sim/work_top. Usage: CORE/sim/elab_top.sh
+# simulation run (see the two xelab steps at the end). Work directory CORE/sim/work_top.
+# Usage: CORE/sim/elab_top.sh   (or ELAB_ONLY=1 to reuse the compiled libraries)
 set -e
 SIM=$(cd "$(dirname "$0")" && pwd)
 CORE=$(dirname "$SIM")
@@ -33,7 +34,23 @@ sed 's/when "11" => data_out <= "00000000000000" \& cycle_is_counting \& .0.;/wh
 grep -q 'when others => data_out' cycle_counter_sim.vhd || { echo "cycle_counter patch failed"; exit 1; }
 sed -i "s#^\(vhdl[0-9]*\) .*/M2M/QNICE/vhdl/cycle_counter.vhd\$#\1 $WORK/cycle_counter_sim.vhd#" files.txt
 echo "v $XILINX_VIVADO/data/verilog/src/glbl.v" >> files.txt   # unisim Verilog primitives need glbl
-"$SIM/xsim_compile.sh" files.txt
-nice xelab --relax -debug off -timescale 1ns/1ps -L unisim -L unisims_ver -L xpm mega65_r6 glbl -s top \
-    > xelab.log 2>&1 || { grep -E "ERROR" xelab.log | head -20; exit 1; }
-echo "xelab OK, warnings: $(grep -c WARNING xelab.log)"
+[ "${ELAB_ONLY:-0}" = 1 ] || "$SIM/xsim_compile.sh" files.txt
+# 1. The core glue (mega65_core: mega65.vhd, config.vhd, main.vhd, the loader, the keyboard and
+#    the whole Lynx core) is elaborated completely and must give no warnings (the one of glbl,
+#    which has no G_BOARD, aside).
+XE="nice xelab --relax --mt off -debug off -timescale 1ns/1ps -L unisim -L unisims_ver -L xpm"
+$XE --generic_top G_BOARD=MEGA65_R6 mega65_core glbl -s core > xelab_core.log 2>&1 < /dev/null \
+    || { grep -E "ERROR" xelab_core.log | head -20; exit 1; }
+w=$(grep "^WARNING" xelab_core.log | grep -v -c "glbl' does not have a parameter named 'g_board'" || true)
+echo "xelab mega65_core OK, warnings: $w"
+[ "$w" -eq 0 ] || { grep "^WARNING" xelab_core.log | grep -v "named 'g_board'" | head -20; exit 1; }
+# 2. The whole design (mega65_r6): static elaboration binds every instance and port map of the
+#    framework, the core glue included, and must complete. After it, xelab 2025.2 crashes in its
+#    "simulation data flow analysis" of the M2M framework itself (SIGSEGV; with -v 2 it reports
+#    VRFC 10-3760 "type unresolved_unsigned does not match with the integer literal" in
+#    ieee_2019/numeric_std.vhdl): the entity framework alone does the same, mega65_core does not.
+#    So only the static elaboration is checked here; the Vivado build is the full check.
+$XE mega65_r6 glbl -s top > xelab.log 2>&1 < /dev/null || true
+grep -q "^Completed static elaboration" xelab.log || { grep -E "ERROR" xelab.log | head -20; exit 1; }
+echo "xelab mega65_r6: static elaboration OK, warnings: $(grep -c "^WARNING" xelab.log)" \
+     "($(grep -q "^ERROR" xelab.log && echo "then the known framework crash" || echo "and it completed"))"

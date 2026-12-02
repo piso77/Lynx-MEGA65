@@ -10,7 +10,7 @@ state of P1 in `CORE/p1/NOTES.md`.
 
 | File | What |
 |------|------|
-| `/lynx/lynxboot.img` | The 512-byte boot ROM of the Lynx. Not included: supply your own. Without it the core shows a message at the start; cartridges need it, BS93 homebrew (`.o`) does not |
+| `/lynx/lynxboot.img` | The 512-byte boot ROM of the Lynx. Not included: supply your own. Without it the core shows a message at the start. Cartridges need it; BS93 homebrew (`.o`) starts at its own address (the core skips the boot ROM for it), not tested yet |
 | `/lynx/*.lnx`, `*.lyx`, `*.o` | Cartridges (up to 512 KB plus the 64-byte `.lnx` header) and BS93 homebrew, loaded from the menu ("Cartridge") |
 | `/lynx/lynxmega65-P1.cfg` | The settings file (from the release, or made with `M2M/tools/make_config.sh`) |
 
