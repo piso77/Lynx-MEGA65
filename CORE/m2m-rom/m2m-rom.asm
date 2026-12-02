@@ -1,0 +1,637 @@
+; ****************************************************************************
+; Atari Lynx for MEGA65 QNICE ROM
+;
+; Main program that is used to build m2m-rom.rom by make_rom.sh.
+; The ROM is loaded by qnice.vhd
+;
+; The execution starts at the label START_FIRMWARE.
+;
+; done by sy2002 in 2023 and licensed under GPL v3
+; Atari Lynx port by Paolo Pisati in 2026: no virtual drives. The cartridge
+; is a file on the SD card that the Shell streams into the cartridge memory of
+; the core (lynx_loader.vhd, CRT/ROM loader protocol); the boot ROM is loaded
+; the same way at startup (auto-load, no CSR). The Shell is the one of
+; C64MEGA65 (via C16-MEGA65 V2.1 and MSX-MEGA65).
+; ****************************************************************************
+
+; If the define RELEASE is defined, then the ROM will be a self-contained and
+; self-starting ROM that includes the Monitor (QNICE "operating system") and
+; jumps to START_FIRMWARE. In this case it is assumed, that the firmware is
+; located in ROM and the variables are located in RAM.
+;
+; If RELEASE is not defined, then it is assumed that we are in the develop and
+; debug mode so that the firmware runs in RAM and can be changed/loaded using
+; the standard QNICE Monitor mechanisms such as "M/L" or QTransfer.
+
+#define RELEASE
+
+; ----------------------------------------------------------------------------
+; Firmware: M2M system
+; ----------------------------------------------------------------------------
+
+; main.asm is the mandatory, so always include it
+; It jumps to START_FIRMWARE (see below) after the QNICE "operating system"
+; called "Monitor" has been included and initialized
+#include "../../M2M/rom/main.asm"
+
+; The Lynx core uses the Shell of MiSTer2MEGA65 in the version of C64MEGA65
+#include "../../M2M/rom/shell.asm"
+
+; ----------------------------------------------------------------------------
+; Firmware: Main Code
+; ----------------------------------------------------------------------------
+
+START_FIRMWARE  RBRA    START_SHELL, 1
+
+; ----------------------------------------------------------------------------
+; Core specific callback functions: Submenus
+; ----------------------------------------------------------------------------
+
+; SUBMENU_SUMMARY callback function:
+;
+; Called when displaying the main menu for every %s that is found in the
+; "headline" / starting point of any submenu in config.vhd: You are able to
+; change the standard semantics when it comes to summarizing the status of the
+; very submenu that is meant by the "headline" / starting point.
+;
+; Input:
+;   R8: pointer to the string that includes the "%s"
+;   R9: pointer to the menu item within the M2M$CFG_OPTM_GROUPS structure
+;  R10: end-of-menu-marker: if R9 == R10: we reached end of the menu structure
+; Output:
+;   R8: 0, if no custom SUBMENU_SUMMARY, else:
+;       string pointer to completely new headline (do not modify/re-use R8)
+;   R9, R10: unchanged
+
+SUBMENU_SUMMARY XOR     R8, R8                  ; R8 = 0 = no custom string
+                RET
+
+; ----------------------------------------------------------------------------
+; Core specific callback functions: File browsing and disk image mounting
+; ----------------------------------------------------------------------------
+
+; FILTER_FILES callback function:
+;
+; Called by the file- and directory browser. Used to make sure that the 
+; browser is only showing valid files and directories.
+;
+;
+; Input:
+;   R8: Name of the file in capital letters
+;   R9: 0=file, 1=directory
+;  R10: Context (CTX_* constants in sysdef.asm)
+;  R11: Menu group id (see config.vhd) of the menu item that is responsible
+;       for triggering FILTER_FILES
+; Output:
+;   R8: 0=do not filter file, i.e. show file
+; Lynx: in the context of loading a file, show only cartridges: *.LNX and
+; *.LYX, and BS93 homebrew (*.O). Folders are always shown.
+FILTER_FILES    INCRB
+                MOVE    R9, R0                  ; R0: save R9
+
+                CMP     1, R9                   ; do not filter directories
+                RBRA    _FF_SHOW, Z
+                CMP     CTX_LOAD_ROM, R10       ; only filter in this context
+                RBRA    _FF_SHOW, !Z
+
+                MOVE    LYNX_EXT_LNX, R9
+                RSUB    M2M$CHK_EXT, 1          ; Carry = 1: right extension
+                RBRA    _FF_SHOW, C
+                MOVE    LYNX_EXT_LYX, R9
+                RSUB    M2M$CHK_EXT, 1
+                RBRA    _FF_SHOW, C
+                MOVE    LYNX_EXT_O, R9
+                RSUB    M2M$CHK_EXT, 1
+                RBRA    _FF_SHOW, C
+                MOVE    1, R8                   ; filter it
+                RBRA    _FF_RET, 1
+
+_FF_SHOW        XOR     R8, R8                  ; show it
+_FF_RET         MOVE    R0, R9
+                DECRB
+                RET
+
+; PREP_LOAD_IMAGE callback function:
+;
+; Some images need to be parsed, for example to extract configuration data or
+; to move the file read pointer to the start position of the actual data.
+; Sanity checks ("is this a valid file") can also be implemented here.
+; Last but not least: The mount system supports the concept of a 2-bit
+; "image type". In case this is used at the core of your choice, make sure
+; you return the correct image type.
+;
+; Input:
+;   R8: File handle: You are allowed to modify the read pointer of the handle
+;   R9: Context (CTX_* constants in sysdef.asm)
+;  R10: Menu group id (see config.vhd) of the menu item that is responsible
+;       for triggering PREP_LOAD_IMAGE
+; Output:
+;   R8: 0=OK, error code otherwise
+;   R9: image type if R8=0, otherwise 0 or optional ptr to error msg string
+; Lynx: the cartridge has to fit the cartridge memory of the core: 512 KB
+; and the 64 bytes of a .lnx header, 524352 bytes (0x0008:0040). The device
+; checks it again, exactly: 512 KB for a file without the header. Empty files
+; are rejected, too.
+PREP_LOAD_IMAGE INCRB
+
+                CMP     CTX_LOAD_ROM, R9
+                RBRA    _PLI_OK, !Z
+
+                MOVE    R8, R0
+                ADD     FAT32$FDH_SIZE_LO, R0
+                MOVE    @R0, R0                 ; R0: size, low word
+                MOVE    R8, R1
+                ADD     FAT32$FDH_SIZE_HI, R1
+                MOVE    @R1, R1                 ; R1: size, high word
+                CMP     0, R1                   ; empty file?
+                RBRA    _PLI_LIMIT, !Z
+                CMP     0, R0
+                RBRA    _PLI_EMPTY, Z
+_PLI_LIMIT      CMP     LYNX_MAX_HI, R1         ; size <= 0x0008:0040?
+                RBRA    _PLI_OK, N              ; high word below the limit
+                RBRA    _PLI_BIG, !Z            ; high word above the limit
+                CMP     LYNX_MAX_LO, R0         ; high word = limit: the low
+                RBRA    _PLI_OK, N              ; word must not be above it
+                RBRA    _PLI_OK, Z
+
+_PLI_BIG        MOVE    1, R8
+                MOVE    LYNX_S_TOO_BIG, R9
+                RBRA    _PLI_RET, 1
+_PLI_EMPTY      MOVE    1, R8
+                MOVE    LYNX_S_EMPTY, R9
+                RBRA    _PLI_RET, 1
+
+_PLI_OK         XOR     R8, R8                  ; OK, image type 0
+                XOR     R9, R9
+_PLI_RET        DECRB
+                RET
+
+; UNLOAD_CRTROM callback function:
+;
+; Called by the Shell when the user presses Space on the menu line of a
+; manually loadable CRT/ROM that is loaded (HANDLE_MOUNTING in shell.asm).
+; The core decides what Space means there.
+;
+; Lynx: Space on the Cartridge line ejects the cartridge (CRTROM_M_UNLD sets
+; the CSR status "idle", lynx_loader.vhd then clears the cartridge memory and
+; sends the core a file of size 0; the Lynx restarts without a cartridge).
+;
+; Input:  R8: CRT/ROM id (the first OPTM_G_LOAD_ROM line in config.vhd is 0)
+; Output: Carry=1: Space is handled; Carry=0: Space works like Return
+;         R8, R9: unchanged
+UNLOAD_CRTROM   CMP     LYNX_CR_CART, R8
+                RBRA    _UNL_EJECT, Z
+                AND     0xFFFB, SR              ; Carry = 0
+                RET
+_UNL_EJECT      RSUB    CRTROM_M_UNLD, 1
+                OR      0x0004, SR              ; Carry = 1
+                RET
+
+; ----------------------------------------------------------------------------
+; Core specific callback functions: Custom tasks
+; ----------------------------------------------------------------------------
+
+; PREP_START callback function:
+;
+; Called right before the core is being started. At this point, the core
+; is ready to run, settings are loaded (if the core uses settings) and the
+; core is still held in reset (if RESET_KEEP is on). So at this point in time,
+; you can execute tasks that change the run-state of the core.
+;
+; Input: None
+; Output:
+;   R8: 0=OK, else pointer to string with error message
+;   R9: 0=OK, else error code
+; Lynx: the Shell has streamed the boot ROM (C_CRTROMS_AUTO in globals.vhd)
+; into the boot RAM of the core, if it is on the SD card. Without it only
+; BS93 homebrew runs: tell the user once, then continue.
+PREP_START      INCRB
+
+                ; Apply the saved HDMI Filter selection (from C16-MEGA65 V2.1):
+                ; the framework has loaded its default into the ascal
+                ; polyphase RAM and HELP_MENU_INIT the saved settings into
+                ; M2M$CFM_DATA; the default in config.vhd is Scanlines, the
+                ; same pair as the framework default.
+                RSUB    LOAD_HDMI_FILTER, 1
+
+                MOVE    CRTROM_AUT_LDF, R0      ; boot ROM on the SD card?
+                ADD     LYNX_AUTO_BOOT, R0
+                CMP     0, @R0
+                RBRA    _MPS_RET, !Z
+                MOVE    LYNX_L_NO_BOOT, R8      ; no: help screen
+                RSUB    LYNX_MSG_SCREEN, 1
+
+_MPS_RET        XOR     R8, R8
+                XOR     R9, R9
+                DECRB
+                RET
+
+; LYNX_MSG_SCREEN: show strings in the large window of the OSM and wait until
+; the user pressed and released Return, like the Shell does after an error
+; of the SD card (HANDLE_MOUNTING in shell.asm).
+; Input:  R8: zero-terminated list of strings
+; Output: none, R8 .. R12 are destroyed
+LYNX_MSG_SCREEN INCRB
+                MOVE    R8, R0
+                RSUB    SCR$OSM_OFF, 1
+                RSUB    FRAME_FULLSCR, 1
+                MOVE    1, R8
+                MOVE    1, R9
+                RSUB    SCR$GOTOXY, 1
+                RSUB    SCR$OSM_M_ON, 1
+_LMS_PRINT      MOVE    @R0++, R8
+                RBRA    _LMS_KEYS, Z
+                RSUB    SCR$PRINTSTR, 1
+                RBRA    _LMS_PRINT, 1
+_LMS_KEYS       RSUB    WAIT333MS, 1
+_LMS_DOWN       MOVE    M2M$KEYBOARD, R8        ; wait for Return (low active)
+                MOVE    @R8, R8
+                AND     M2M$KEY_RETURN, R8
+                RBRA    _LMS_DOWN, !Z
+_LMS_UP         MOVE    M2M$KEYBOARD, R8        ; and its release
+                MOVE    @R8, R8
+                AND     M2M$KEY_RETURN, R8
+                RBRA    _LMS_UP, Z
+                RSUB    SCR$OSM_OFF, 1
+                DECRB
+                RET
+
+; HANDLE_CORE_IO callback function:
+;
+; Called from HANDLE_IO in every iteration of the main loop and of all
+; blocking wait loops (see shell.asm). The Lynx has nothing to do there.
+;
+; Input/Output: none; all registers are preserved
+HANDLE_CORE_IO  RET
+
+; OSM_SEL_POST callback function:
+;
+; Called each time the user selects something in the on-screen-menu (OSM),
+; and while the OSM is still visible. This means, that this callback function
+; is called on each press of one of the valid selection keys with the
+; exception that pressing a selection key while hovering over a submenu entry
+; or exit point does not call this function. All the functionality and
+; semantics associated with a certain menu item is already handled by the
+; framework when OSM_SELECTED is called, so you are not able to change the
+; basic semantics but you are able to add core specific additional
+; "intelligent" semantics and behaviors.
+;
+; Input:
+;   R8: selected menu group (as defined in config.vhd)
+;   R9: selected item within menu group
+;       in case of single selected items: 0=not selected, 1=selected
+;   R10: OPTM_KEY_SELECT (by default means "Return") or
+;        OPTM_KEY_SELALT (by default means "Space")
+; Output:
+;   R8: 0=OK, else pointer to string with error message
+;   R9: 0=OK, else error code
+OSM_SEL_POST    INCRB
+                CMP     LYNX_OPTM_G_HDMI_FILTER, R8     ; HDMI Filter changed:
+                RBRA    _OSM_SEL_PST_R, !Z              ; new coefficients, no
+                RSUB    LOAD_HDMI_FILTER, 1             ; reset
+_OSM_SEL_PST_R  XOR     R8, R8
+                XOR     R9, R9
+                DECRB
+                RET
+
+; OSM_SEL_PRE callback function:
+;
+; Identical to the OSM_SEL_POST callback function (see above) but it is being
+; called before the functionality and semantics associated with a certain
+; menu item has been handled by the framework.
+OSM_SEL_PRE     INCRB
+                XOR     R8, R8
+                XOR     R9, R9
+                DECRB
+                RET
+
+; ----------------------------------------------------------------------------
+; Core specific callback functions: Custom messages
+; ----------------------------------------------------------------------------
+
+; CUSTOM_MSG callback function:
+;
+; Called in various situations where the Shell needs to output a message
+; to the end user. The situations and contexts are described in sysdef.asm
+;
+; Input:
+;   R8: Situation (CMSG_* constants in sysdef.asm)
+;   R9: Context   (CTX_* constants in sysdef.asm)
+; Output:
+;   R8: 0=no custom message available, otherwise pointer to string
+
+CUSTOM_MSG      XOR     R8, R8                  ; no custom messages
+                RET
+
+; ----------------------------------------------------------------------------
+; Core specific callback functions: Keyboard shortcuts
+; ----------------------------------------------------------------------------
+
+; The SC_KEY callback lives in its own file so that a testbed can include it
+#include "shortcuts_lynx.asm"
+
+; ----------------------------------------------------------------------------
+; Core specific constants and strings
+; ----------------------------------------------------------------------------
+
+; ----------------------------------------------------------------------------
+; HDMI Filter (from C64MEGA65)
+; ----------------------------------------------------------------------------
+
+; LOAD_HDMI_FILTER: Read the saved HDMI Filter selection from M2M$CFM_DATA
+; and configure ascal accordingly. Called from PREP_START (boot) and
+; OSM_SEL_POST (runtime). Eight options, single-select: exactly one of the
+; LYNX_OSM_HDMI_FLT_* bits is set at any time -- OPTM_G_STDSEL in config.vhd
+; guarantees a default ("Scanlines") if the saved SD config file is missing
+; or empty.
+;
+; Two execution shapes, both encoded in HDMI_FLT_TABLE rows
+; (OSM_bit, ASCAL_MODE_word, H_label, V_label):
+;
+;   * Native modes (No Filter / Sharp Bilinear / Bicubic) -> write the
+;                  matching mode word (NEAREST / SBILINEAR / BICUBIC) to
+;                  M2M$ASCAL_MODE. The H/V labels are 0 sentinels: we skip
+;                  the polyphase RAM write entirely and let ascal run its
+;                  built-in scaler datapath.
+;   * Polyphase modes (Smooth / Lanczos / Scanlines / CRT (S-Video) /
+;                  CRT (Composite)) -> write POLYPHASE then push the
+;                  (H_label, V_label) pair into the ascal polyphase RAM
+;                  via M2M$LOAD_POLYPHASE.
+;
+; This routine assumes ASCAL_USAGE=1 (AUSE_CUSTOM) in config.vhd, which
+; tells ASCAL_INIT to clear M2M$CSR bit 11 and leave M2M$ASCAL_MODE
+; writable. If a future core sets ASCAL_USAGE back to 2 (AUSE_AUTO), the
+; mode writes below silently no-op.
+;
+; Input:  None
+; Output: R8 = 0, R9 = 0 on success
+LOAD_HDMI_FILTER INCRB
+                MOVE    HDMI_FLT_TABLE, R0
+                MOVE    8, R1                   ; option count
+
+_LHF_LOOP       MOVE    @R0++, R8               ; R8 = OSM bit for this option
+                RSUB    M2M$GET_SETTING, 1
+                CMP     1, R9                   ; selected?
+                RBRA    _LHF_FOUND, Z           ; yes -> apply this row
+                ADD     4, R0                   ; no -> skip MODE, H, V, HSRC
+                SUB     1, R1
+                RBRA    _LHF_LOOP, !Z
+
+                ; Defensive fallback: no bit set. Force Scanlines preset
+                ; (polyphase mode + Lanczos2_12 / Scan_Br_110_80).
+                MOVE    M2M$ASCAL_MODE, R2
+                MOVE    M2M$ASCAL_POLYPHASE, @R2
+                MOVE    LANCZOS2_12,    R8
+                MOVE    SCAN_BR_110_80, R9
+                RSUB    M2M$LOAD_POLYPHASE, 1
+                RBRA    _LHF_RET, 1
+
+_LHF_FOUND      MOVE    @R0++, R3               ; R3 = ASCAL_MODE word
+                MOVE    M2M$ASCAL_MODE, R2
+                MOVE    R3, @R2                 ; write mode register
+                MOVE    @R0++, R8               ; R8 = H label (0 = sentinel)
+                MOVE    @R0++, R9               ; R9 = V label (0 = sentinel)
+                MOVE    R9, R5                  ; R9 is reused below, keep V
+                MOVE    @R0,   R4               ; R4 = HSRC (0 = H is in ROM)
+                ; HSRC is checked first: on a BRAM row the H column is unused
+                ; and holds 0, which would otherwise look like the native-mode
+                ; sentinel and skip the polyphase write altogether.
+                CMP     0, R4                   ; H in the video-filter BRAM?
+                RBRA    _LHF_BRAM, !Z           ; yes -> stream it into ascal
+                CMP     0, R8                   ; native-mode sentinel?
+                RBRA    _LHF_RET, Z             ; yes -> done, no RAM write
+                RBRA    _LHF_GO, 1              ; no -> H and V are ROM pointers
+
+                ; H lives in the video-filter BRAM: stream it into the ascal
+                ; polyphase RAM. This runs once per filter selection and is not
+                ; performance critical, so it copies word by word rather than
+                ; buffering a blob in QNICE RAM, which would cost 256 words of
+                ; a RAM budget that has far less slack than it looks.
+_LHF_BRAM       SUB     1, R4                   ; R4 = BRAM slot
+                MOVE    R4, R8
+                MOVE    M2M$ASCAL_PP_HORIZ, R9
+                RSUB    _LHF_STREAM, 1          ; H half -> ascal
+                CMP     LYNX_FLT_SAME, R5        ; V = the same blob as H?
+                RBRA    _LHF_BRAM_V, !Z         ; no -> V is a ROM pointer
+                MOVE    R4, R8                  ; yes -> stream the same slot
+                MOVE    M2M$ASCAL_PP_VERT, R9
+                RSUB    _LHF_STREAM, 1
+                RBRA    _LHF_RET, 1
+
+                ; V still lives in the Shell ROM: copy it the framework way.
+                ; R0 holds the table pointer, so use R6 for the device register.
+_LHF_BRAM_V     MOVE    M2M$RAMROM_DEV, R6
+                MOVE    M2M$ASCAL_PPHASE, @R6
+                MOVE    M2M$RAMROM_4KWIN, R6
+                MOVE    0, @R6
+                MOVE    R5, R8                  ; R8 = V pointer (Shell ROM)
+                MOVE    M2M$RAMROM_DATA, R9
+                ADD     M2M$ASCAL_PP_VERT, R9
+                MOVE    ASCAL_FILTER_LEN, R10
+                SYSCALL(memcpy, 1)
+                RBRA    _LHF_RET, 1
+
+_LHF_GO         RSUB    M2M$LOAD_POLYPHASE, 1
+
+_LHF_RET        XOR     R8, R8
+                XOR     R9, R9
+                DECRB
+                RET
+
+; _LHF_STREAM Copy one 256-word coefficient blob from the video-filter BRAM
+;             (C_DEV_VFILTERS) straight into the ascal polyphase RAM, one
+;             word at a time, flipping the QNICE device select between the two.
+;
+;             M2M$LOAD_POLYPHASE cannot do this for us: it takes ordinary
+;             memory pointers and claims the 4K window for the ascal device
+;             itself, and only one device can be selected at a time. The blob
+;             sits at slot * 0x100 inside window 0, matching the layout in
+;             ../vhdl/video_filters.vhd and the generator in make_rom.sh.
+;
+;             M2M$RAMROM_4KWIN is a single global register, not per device, so
+;             it is set once; only the device select alternates in the loop.
+;
+; Input:  R8 = BRAM slot (0 .. 2)
+;         R9 = ascal offset (M2M$ASCAL_PP_HORIZ or M2M$ASCAL_PP_VERT)
+; Output: -   (enter/leave preserve R8..R12 for the caller)
+_LHF_STREAM     SYSCALL(enter, 1)
+
+                MOVE    M2M$RAMROM_4KWIN, R0    ; both devices use window 0
+                MOVE    0, @R0
+                MOVE    M2M$RAMROM_DEV, R0      ; R0 = device select register
+
+                MOVE    R8, R1                  ; R1 = source pointer
+                SHL     8, R1                   ; slot * 0x100
+                ADD     M2M$RAMROM_DATA, R1
+                MOVE    M2M$RAMROM_DATA, R2     ; R2 = destination pointer
+                ADD     R9, R2
+                MOVE    ASCAL_FILTER_LEN, R3    ; R3 = words to go
+
+_LHF_STRM_L     MOVE    VFILTERS_DEV, @R0       ; select the filter BRAM
+                MOVE    @R1++, R5               ; read one coefficient
+                MOVE    M2M$ASCAL_PPHASE, @R0   ; select the ascal polyphase RAM
+                MOVE    R5, @R2++               ; write it
+                SUB     1, R3
+                RBRA    _LHF_STRM_L, !Z
+
+                SYSCALL(leave, 1)
+                RET
+
+; Filter table: (OSM_bit, ASCAL_MODE_word, H_label, V_label) per option, in
+; OPTM_ITEMS display order. The first three rows use ascal native modes
+; (NEAREST / SBILINEAR / BICUBIC); their H and V are 0 sentinels so the
+; dispatcher skips the polyphase RAM write for them. The remaining five
+; rows all select polyphase (mode 100) and provide real coefficient table
+; labels.
+;
+; See M2M/video_filters/README.md for per-blob perceptual notes and
+; CORE/vhdl/config.vhd for the OPTM_ITEMS / OPTM_GROUPS structure.
+HDMI_FLT_TABLE  .DW LYNX_OSM_HDMI_FLT_NO_FILTER,     M2M$ASCAL_NEAREST,   0,                   0,                LYNX_FLT_ROM
+                .DW LYNX_OSM_HDMI_FLT_SHARP,         M2M$ASCAL_SBILINEAR, 0,                   0,                LYNX_FLT_ROM
+                .DW LYNX_OSM_HDMI_FLT_BICUBIC,       M2M$ASCAL_BICUBIC,   0,                   0,                LYNX_FLT_ROM
+                .DW LYNX_OSM_HDMI_FLT_SMOOTH,        M2M$ASCAL_POLYPHASE, 0,                   LYNX_FLT_SAME,     LYNX_FLT_GS_SHARP
+                .DW LYNX_OSM_HDMI_FLT_LANCZOS,       M2M$ASCAL_POLYPHASE, LANCZOS2_12,         LANCZOS2_12,      LYNX_FLT_ROM
+                .DW LYNX_OSM_HDMI_FLT_SCANLINES,     M2M$ASCAL_POLYPHASE, LANCZOS2_12,         SCAN_BR_110_80,   LYNX_FLT_ROM
+
+                ; As long as we are not supporting the full filter and
+                ; post-processing chain of MiSTer:
+                ;
+                ; Both CRT rows reuse SCAN_BR_110_80 as the V file (same as
+                ; Scanlines mode). CRT_Sim_*_V is a deep ~40% mid-phase plateau
+                ; designed to be combined with the MiSTer gamma LUT + shadow mask;
+                ; M2M V2.1 supports neither, so standalone the plateau crushes
+                ; bright content into a dark band. The Composite vs S-Video
+                ; character lives entirely in the H file (Composite has heavy
+                ; horizontal blur, S-Video has mild softening), so swapping only
+                ; the V file preserves the perceptual distinction while restoring
+                ; near-unity mean brightness.
+                .DW LYNX_OSM_HDMI_FLT_CRT_SVIDEO,    M2M$ASCAL_POLYPHASE, 0,                   SCAN_BR_110_80,   LYNX_FLT_CRT_SVID
+                .DW LYNX_OSM_HDMI_FLT_CRT_COMPOSITE, M2M$ASCAL_POLYPHASE, 0,                   SCAN_BR_110_80,   LYNX_FLT_CRT_COMP
+
+; Coefficient blob sources for the 5 polyphase options.
+;
+; LANCZOS2_12 and SCAN_BR_110_80 stay in the Shell ROM: they are linked via the
+; M2M framework file M2M/rom/filters.asm (included from M2M/rom/shell.asm) and
+; M2M/rom/gencfg.asm calls LOAD_ASCAL_FLT for them at boot.
+;
+; The three other blobs live in the video-filter BRAM
+; (../vhdl/video_filters.vhd, generated as ../vhdl/video_filters.rom by
+; make_rom.sh). Their HSRC values below are slot + 1, because 0 means that
+; the H column is an ordinary memory pointer.
+LYNX_FLT_ROM         .EQU 0x0000     ; H column is a memory pointer (or 0 = native)
+LYNX_FLT_GS_SHARP    .EQU 0x0001     ; BRAM slot 0: GS_Sharpness_050
+LYNX_FLT_CRT_COMP    .EQU 0x0002     ; BRAM slot 1: CRT_Sim_Composite_H
+LYNX_FLT_CRT_SVID    .EQU 0x0003     ; BRAM slot 2: CRT_Sim_SVideo_H
+LYNX_FLT_SAME        .EQU 0xFFFF     ; V column: use the same staged blob as H
+VFILTERS_DEV        .EQU 0x010B     ; C_DEV_VFILTERS in ../vhdl/globals.vhd
+
+
+; auto-generated file that constains the menu indexes from mega65.vhd
+#include "osm_const.asm"
+
+; CRT/ROM ids: the order of C_CRTROMS_MAN in globals.vhd and of the
+; OPTM_G_LOAD_ROM lines in config.vhd
+LYNX_CR_CART    .EQU    0
+
+; auto-loads: the order of C_CRTROMS_AUTO in globals.vhd
+LYNX_AUTO_BOOT  .EQU    0
+
+; largest cartridge file: 512 KB and the 64 bytes of a .lnx header
+LYNX_MAX_HI     .EQU    0x0008
+LYNX_MAX_LO     .EQU    0x0040
+
+LYNX_EXT_LNX    .ASCII_W ".LNX"
+LYNX_EXT_LYX    .ASCII_W ".LYX"
+LYNX_EXT_O      .ASCII_W ".O"
+
+LYNX_S_TOO_BIG  .ASCII_W "\n\nThe cartridge is too big:\nup to 512 KB (and the 64 bytes\nof a .lnx header).\n"
+LYNX_S_EMPTY    .ASCII_W "\n\nThe file is empty.\n"
+
+LYNX_S_NO_BOOT  .ASCII_W "No boot ROM: /lynx/lynxboot.img\nis not on the SD card.\n\nCartridges (*.lnx, *.lyx) need\nthe boot ROM of the Lynx (512\nbytes, not included). BS93\nhomebrew (*.o) runs without it.\n"
+LYNX_S_PRESS    .ASCII_W "\n\nPress Return to continue."
+LYNX_L_NO_BOOT  .DW     LYNX_S_NO_BOOT, LYNX_S_PRESS, 0
+
+; This needs to be the last thing before the "Variables" sections starts
+END_OF_ROM      .DW 0
+
+; ----------------------------------------------------------------------------
+; Variables: Need to be located in RAM
+; ----------------------------------------------------------------------------
+
+#ifdef RELEASE
+                .ORG    0x8000                  ; RAM starts at 0x8000
+#endif
+
+; M2M shell variables
+#include "../../M2M/rom/shell_vars.asm"
+#include "../../M2M/rom/shortcuts_vars.asm"
+
+
+; ----------------------------------------------------------------------------
+; Heap and Stack: Need to be located in RAM after the variables
+; ----------------------------------------------------------------------------
+
+; The On-Screen-Menu uses the heap for several data structures. This heap
+; is located before the main system heap in memory.
+; You need to deduct MENU_HEAP_SIZE from the actual heap size below.
+; Example: If your HEAP_SIZE would be 30208, then you write 30208-2432=27776
+; instead, but when doing the sanity check calculations, you use 30208
+;
+; 2432 words comfortably fit the current menu: 134 items, 9 submenus and a
+; 1389-character OPTM_ITEMS string give budget 1 = 22 + 1389 + 4*134 = 1947
+; words (record header + item string + the groups/stdsel/lines/dependency
+; arrays, one word per item each). Budget 2 = (2 * VDRIVES_NUM + submenus +
+; CRTROM_MAN_NUM) * OSM width = 10 x 26 = 260 words for the "%s" replacement
+; strings and one parking slot per virtual drive (see HELP_MENU). It does
+; NOT depend on the item count: it grows by one OSM width (26 words) per
+; submenu and per manually loadable CRT/ROM and by two OSM widths per virtual
+; drive. Peak use is 1947 + 260 = 2207, leaving 225 words of headroom (see
+; LOG_HEAP1/LOG_HEAP2 on the serial console for the live numbers). Keep this
+; as small as it safely can be: every word reserved here is one word less
+; for the (sorted) file browser heap. Cross-check with
+; "python3 M2M/rom/tests/menu_test.py verify".
+;
+; The OPTM_ITEMS string is read through a 4K window of config.vhd, so it must
+; stay below 4096 characters (1389 now).
+MENU_HEAP_SIZE  .EQU 2432
+
+#ifndef RELEASE
+
+; heap for storing the sorted structure of the current directory entries
+; this needs to be the last variable before the monitor variables as it is
+; only defined as "BLOCK 1" to avoid a large amount of null-values in
+; the ROM file
+HEAP_SIZE       .EQU 4736                       ; 7168 - 2432 = 4736
+HEAP            .BLOCK 1
+
+; in RELEASE mode: 27k of heap which leads to a better user experience when
+; it comes to folders with a lot of files
+#else
+
+HEAP_SIZE       .EQU 27776                      ; 30208 - 2432 = 27776
+HEAP            .BLOCK 1
+
+; The monitor variables use 22 words, round to 32 for being safe and subtract
+; it from FF00 because this is at the moment the highest address that we
+; can use as RAM: 0xFEE0
+; The stack starts at 0xFEE0 (search var VAR$STACK_START in m2m-rom.lis to
+; calculate the address). To see, if there is enough room for the stack
+; given the HEAP_SIZE do this calculation: Add 30208 words to HEAP which
+; is currently 0x829D and subtract the result from 0xFEE0. This yields
+; currently a stack size of 1603, which is more than 1.5k words, and therefore
+; sufficient for this program.
+; Mind the menu: OPTM_RUN and OPTM_SHOW each reserve one stack word per menu
+; line (134 lines today), so a much larger menu needs a larger stack.
+
+                .ORG    0xFEE0                  ; @TODO: automate calculation
+#endif
+
+; STACK_SIZE: Size of the global stack and should be a minimum of 768 words
+; after you subtract B_STACK_SIZE.
+; B_STACK_SIZE: Size of local stack of the the file- and directory browser. It
+; should also have a minimum size of 768 words. If you are not using the
+; Shell, then B_STACK_SIZE is not used.
+STACK_SIZE      .EQU    1536
+B_STACK_SIZE    .EQU    768
+
+#include "../../M2M/rom/main_vars.asm"

@@ -45,3 +45,5 @@ M2M/rom/tests/config_deps_tb.vhd
 M2M/rom/tests/cfm_test_extract.asm
 M2M/rom/tests/shortcuts_tbgen_*.asm
 CORE/vhdl/video_filters.rom
+CORE/sim/work_top/
+CORE/sim/work_*/

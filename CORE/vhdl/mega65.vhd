@@ -1,0 +1,651 @@
+----------------------------------------------------------------------------------
+-- Atari Lynx for MEGA65
+--
+-- MEGA65 main file that contains the whole machine
+--
+-- based on VIC20MEGA65 by MJoergen and sy2002 in 2023 and on MSX-MEGA65
+-- based on AtariLynx_MiSTer by Robert Peip (FPGAzumSpass)
+-- port done by Paolo Pisati <p.pisati@gmail.com> in 2026 and licensed under GPL v3
+----------------------------------------------------------------------------------
+
+library ieee;
+   use ieee.std_logic_1164.all;
+   use ieee.numeric_std.all;
+
+library work;
+   use work.globals.all;
+   use work.types_pkg.all;
+   use work.video_modes_pkg.all;
+
+library xpm;
+   use xpm.vcomponents.all;
+
+entity mega65_core is
+   generic (
+      G_BOARD : string -- Which platform are we running on.
+   );
+   port (
+      --------------------------------------------------------------------------------------------------------
+      -- QNICE Clock Domain
+      --------------------------------------------------------------------------------------------------------
+
+      -- Get QNICE clock from the framework: for the vdrives as well as for RAMs and ROMs
+      qnice_clk_i             : in    std_logic;
+      qnice_rst_i             : in    std_logic;
+
+      -- Video and audio mode control
+      qnice_dvi_o             : out   std_logic;             -- 0=HDMI (with sound), 1=DVI (no sound)
+      qnice_video_mode_o      : out   video_mode_type;       -- Defined in video_modes_pkg.vhd
+      qnice_osm_cfg_scaling_o : out   std_logic_vector(8 downto 0);
+      qnice_scandoubler_o     : out   std_logic;             -- 0 = no scandoubler, 1 = scandoubler
+      qnice_audio_mute_o      : out   std_logic;
+      qnice_audio_filter_o    : out   std_logic;
+      qnice_zoom_crop_o       : out   std_logic;
+      qnice_ascal_mode_o      : out   std_logic_vector(1 downto 0);
+      qnice_ascal_polyphase_o : out   std_logic;
+      qnice_ascal_triplebuf_o : out   std_logic;
+      qnice_retro15khz_o      : out   std_logic;             -- 0 = normal frequency, 1 = retro 15 kHz frequency
+      qnice_csync_o           : out   std_logic;             -- 0 = normal HS/VS, 1 = Composite Sync
+
+      -- Flip joystick ports
+      qnice_flip_joyports_o   : out   std_logic;
+
+      -- On-Screen-Menu selections
+      qnice_osm_control_i     : in    std_logic_vector(511 downto 0);
+
+      -- QNICE general purpose register
+      qnice_gp_reg_i          : in    std_logic_vector(255 downto 0);
+
+      -- Core-specific devices
+      qnice_dev_id_i          : in    std_logic_vector(15 downto 0);
+      qnice_dev_addr_i        : in    std_logic_vector(27 downto 0);
+      qnice_dev_data_i        : in    std_logic_vector(15 downto 0);
+      qnice_dev_data_o        : out   std_logic_vector(15 downto 0);
+      qnice_dev_ce_i          : in    std_logic;
+      qnice_dev_we_i          : in    std_logic;
+      qnice_dev_wait_o        : out   std_logic;
+
+      --------------------------------------------------------------------------------------------------------
+      -- HyperRAM Clock Domain
+      --------------------------------------------------------------------------------------------------------
+
+      hr_clk_i                : in    std_logic;
+      hr_rst_i                : in    std_logic;
+      hr_core_write_o         : out   std_logic;
+      hr_core_read_o          : out   std_logic;
+      hr_core_address_o       : out   std_logic_vector(31 downto 0);
+      hr_core_writedata_o     : out   std_logic_vector(15 downto 0);
+      hr_core_byteenable_o    : out   std_logic_vector( 1 downto 0);
+      hr_core_burstcount_o    : out   std_logic_vector( 7 downto 0);
+      hr_core_readdata_i      : in    std_logic_vector(15 downto 0);
+      hr_core_readdatavalid_i : in    std_logic;
+      hr_core_waitrequest_i   : in    std_logic;
+      hr_high_i               : in    std_logic;             -- Core is too fast
+      hr_low_i                : in    std_logic;             -- Core is too slow
+
+      --------------------------------------------------------------------------------------------------------
+      -- Video Clock Domain
+      --------------------------------------------------------------------------------------------------------
+
+      video_clk_o             : out   std_logic;
+      video_rst_o             : out   std_logic;
+      video_ce_o              : out   std_logic;
+      video_ce_ovl_o          : out   std_logic;
+      video_red_o             : out   std_logic_vector(7 downto 0);
+      video_green_o           : out   std_logic_vector(7 downto 0);
+      video_blue_o            : out   std_logic_vector(7 downto 0);
+      video_vs_o              : out   std_logic;
+      video_hs_o              : out   std_logic;
+      video_hblank_o          : out   std_logic;
+      video_vblank_o          : out   std_logic;
+
+      --------------------------------------------------------------------------------------------------------
+      -- Core Clock Domain
+      --------------------------------------------------------------------------------------------------------
+
+      clk_i                   : in    std_logic;             -- 100 MHz clock
+
+      -- Share clock and reset with the framework
+      main_clk_o              : out   std_logic;             -- CORE's clock
+      main_rst_o              : out   std_logic;             -- CORE's reset, synchronized
+
+      -- M2M's reset manager provides 2 signals:
+      --    m2m:   Reset the whole machine: Core and Framework
+      --    core:  Only reset the core
+      main_reset_m2m_i        : in    std_logic;
+      main_reset_core_i       : in    std_logic;
+
+      main_pause_core_i       : in    std_logic;
+
+      -- On-Screen-Menu selections
+      main_osm_control_i      : in    std_logic_vector(511 downto 0);
+
+      -- QNICE general purpose register converted to main clock domain
+      main_qnice_gp_reg_i     : in    std_logic_vector(255 downto 0);
+
+      -- Audio output (Signed PCM)
+      main_audio_left_o       : out   signed(15 downto 0);
+      main_audio_right_o      : out   signed(15 downto 0);
+
+      -- M2M Keyboard interface (incl. power led and drive led)
+      main_kb_key_num_i       : in    integer range 0 to 79; -- cycles through all MEGA65 keys
+      main_kb_key_pressed_n_i : in    std_logic;             -- low active: debounced feedback: is kb_key_num_i pressed right now?
+      main_power_led_o        : out   std_logic;
+      main_power_led_col_o    : out   std_logic_vector(23 downto 0);
+      main_drive_led_o        : out   std_logic;
+      main_drive_led_col_o    : out   std_logic_vector(23 downto 0);
+
+      -- Joysticks and paddles input
+      main_joy_1_up_n_i       : in    std_logic;
+      main_joy_1_down_n_i     : in    std_logic;
+      main_joy_1_left_n_i     : in    std_logic;
+      main_joy_1_right_n_i    : in    std_logic;
+      main_joy_1_fire_n_i     : in    std_logic;
+      main_joy_1_up_n_o       : out   std_logic;
+      main_joy_1_down_n_o     : out   std_logic;
+      main_joy_1_left_n_o     : out   std_logic;
+      main_joy_1_right_n_o    : out   std_logic;
+      main_joy_1_fire_n_o     : out   std_logic;
+      main_joy_2_up_n_i       : in    std_logic;
+      main_joy_2_down_n_i     : in    std_logic;
+      main_joy_2_left_n_i     : in    std_logic;
+      main_joy_2_right_n_i    : in    std_logic;
+      main_joy_2_fire_n_i     : in    std_logic;
+      main_joy_2_up_n_o       : out   std_logic;
+      main_joy_2_down_n_o     : out   std_logic;
+      main_joy_2_left_n_o     : out   std_logic;
+      main_joy_2_right_n_o    : out   std_logic;
+      main_joy_2_fire_n_o     : out   std_logic;
+
+      main_pot1_x_i           : in    std_logic_vector(7 downto 0);
+      main_pot1_y_i           : in    std_logic_vector(7 downto 0);
+      main_pot2_x_i           : in    std_logic_vector(7 downto 0);
+      main_pot2_y_i           : in    std_logic_vector(7 downto 0);
+      main_rtc_i              : in    std_logic_vector(64 downto 0);
+
+      -- CBM-488/IEC serial port
+      iec_reset_n_o           : out   std_logic;
+      iec_atn_n_o             : out   std_logic;
+      iec_clk_en_o            : out   std_logic;
+      iec_clk_n_i             : in    std_logic;
+      iec_clk_n_o             : out   std_logic;
+      iec_data_en_o           : out   std_logic;
+      iec_data_n_i            : in    std_logic;
+      iec_data_n_o            : out   std_logic;
+      iec_srq_en_o            : out   std_logic;
+      iec_srq_n_i             : in    std_logic;
+      iec_srq_n_o             : out   std_logic;
+
+      -- C64 Expansion Port (aka Cartridge Port)
+      cart_en_o               : out   std_logic;             -- Enable port, active high
+      cart_phi2_o             : out   std_logic;
+      cart_dotclock_o         : out   std_logic;
+      cart_dma_i              : in    std_logic;
+      cart_reset_oe_o         : out   std_logic;
+      cart_reset_i            : in    std_logic;
+      cart_reset_o            : out   std_logic;
+      cart_game_oe_o          : out   std_logic;
+      cart_game_i             : in    std_logic;
+      cart_game_o             : out   std_logic;
+      cart_exrom_oe_o         : out   std_logic;
+      cart_exrom_i            : in    std_logic;
+      cart_exrom_o            : out   std_logic;
+      cart_nmi_oe_o           : out   std_logic;
+      cart_nmi_i              : in    std_logic;
+      cart_nmi_o              : out   std_logic;
+      cart_irq_oe_o           : out   std_logic;
+      cart_irq_i              : in    std_logic;
+      cart_irq_o              : out   std_logic;
+      cart_roml_oe_o          : out   std_logic;
+      cart_roml_i             : in    std_logic;
+      cart_roml_o             : out   std_logic;
+      cart_romh_oe_o          : out   std_logic;
+      cart_romh_i             : in    std_logic;
+      cart_romh_o             : out   std_logic;
+      cart_ctrl_oe_o          : out   std_logic;             -- 0 : tristate (i.e. input), 1 : output
+      cart_ba_i               : in    std_logic;
+      cart_rw_i               : in    std_logic;
+      cart_io1_i              : in    std_logic;
+      cart_io2_i              : in    std_logic;
+      cart_ba_o               : out   std_logic;
+      cart_rw_o               : out   std_logic;
+      cart_io1_o              : out   std_logic;
+      cart_io2_o              : out   std_logic;
+      cart_addr_oe_o          : out   std_logic;             -- 0 : tristate (i.e. input), 1 : output
+      cart_a_i                : in    unsigned(15 downto 0);
+      cart_a_o                : out   unsigned(15 downto 0);
+      cart_data_oe_o          : out   std_logic;             -- 0 : tristate (i.e. input), 1 : output
+      cart_d_i                : in    unsigned( 7 downto 0);
+      cart_d_o                : out   unsigned( 7 downto 0)
+   );
+end entity mega65_core;
+
+architecture synthesis of mega65_core is
+
+   ---------------------------------------------------------------------------------------------
+   -- Clocks and active high reset signals for each clock domain
+   ---------------------------------------------------------------------------------------------
+
+   signal   sys_clk  : std_logic;
+   signal   sys_rst  : std_logic;
+
+   ---------------------------------------------------------------------------------------------
+   -- qnice_clk
+   ---------------------------------------------------------------------------------------------
+
+   -- OSM selections within qnice_osm_control_i and main_osm_control_i: the flat line numbers of
+   -- OPTM_ITEMS in config.vhd. "python3 M2M/rom/tests/menu_test.py verify" checks them against the
+   -- golden model of the menu, "python3 M2M/rom/tests/menu_test.py vhdl" prints them.
+   constant C_MENU_ORIENT_HORZ            : natural := 7;
+   constant C_MENU_ORIENT_VERT            : natural := 8;
+   constant C_MENU_ORIENT_VERT180         : natural := 9;
+   constant C_MENU_DOUBLE                 : natural := 12;
+   constant C_MENU_BLEND_OFF              : natural := 16;
+   constant C_MENU_BLEND_2                : natural := 17;
+   constant C_MENU_BLEND_3                : natural := 18;
+   constant C_MENU_BUFFER                 : natural := 21;
+   constant C_MENU_SYNC60                 : natural := 22;
+   constant C_MENU_FPS                    : natural := 23;
+   constant C_MENU_TURBO                  : natural := 24;
+   constant C_MENU_FF_400                 : natural := 28;
+   constant C_MENU_FF_133                 : natural := 29;
+   constant C_MENU_FF_160                 : natural := 30;
+   constant C_MENU_FF_200                 : natural := 31;
+   constant C_MENU_FF_SOUND               : natural := 34;
+   constant C_MENU_PAUSE                  : natural := 35;
+   constant C_MENU_IMPROVE_AUDIO          : natural := 36;
+   constant C_MENU_VOLUME_100             : natural := 40;
+   constant C_MENU_STEREO_MIX_FULL        : natural := 65;
+   constant C_MENU_STEREO_MIX_WIDE        : natural := 66;
+   constant C_MENU_STEREO_MIX_NARROW      : natural := 67;
+   constant C_MENU_STEREO_MIX_MONO        : natural := 68;
+   constant C_MENU_HDMI_16_9_50           : natural := 79;
+   constant C_MENU_HDMI_16_9_60           : natural := 80;
+   constant C_MENU_HDMI_4_3_50            : natural := 81;
+   constant C_MENU_HDMI_5_4_50            : natural := 82;
+   constant C_MENU_HDMI_640_60            : natural := 83;
+   constant C_MENU_HDMI_720_5994          : natural := 84;
+   constant C_MENU_HDMI_800_60            : natural := 85;
+   constant C_MENU_HDMI_FF                : natural := 87;
+   constant C_MENU_HDMI_DVI               : natural := 88;
+   constant C_MENU_HDMI_FLT_NO_FILTER     : natural := 92;
+   constant C_MENU_HDMI_FLT_SHARP         : natural := 93;
+   constant C_MENU_HDMI_FLT_BICUBIC       : natural := 94;
+   constant C_MENU_HDMI_FLT_SMOOTH        : natural := 95;
+   constant C_MENU_HDMI_FLT_LANCZOS       : natural := 96;
+   constant C_MENU_HDMI_FLT_SCANLINES     : natural := 97;
+   constant C_MENU_HDMI_FLT_CRT_SVIDEO    : natural := 98;
+   constant C_MENU_HDMI_FLT_CRT_COMPOSITE : natural := 99;
+   constant C_MENU_HDMI_ZOOM              : natural := 104;
+   constant C_MENU_VGA_STD                : natural := 108;
+   constant C_MENU_VGA_15KHZHSVS          : natural := 112;
+   constant C_MENU_VGA_15KHZCS            : natural := 113;
+   subtype  C_MENU_VOLUME is natural range 60 downto 40;  -- " 100%" (C_MENU_VOLUME_100) downto " 0%"
+   subtype  c_menu_osm_scaling is natural range 127 downto 119;  -- menu lines " 50%" downto " 100%"
+
+   -- Settings that main.vhd needs as numbers (main clock domain)
+   signal   main_volume       : natural range 0 to 20 := 20;           -- 0 = 0% (mute) .. 20 = 100%, 5% each
+   signal   main_stereo_mix   : std_logic_vector(1 downto 0) := "00";  -- 00 = Full Stereo .. 11 = Mono
+   signal   main_orientation  : std_logic_vector(1 downto 0) := "00";  -- status[11:10]: 0 Horz, 1 Vert, 2 Vert180
+   signal   main_flickerblend : std_logic_vector(1 downto 0) := "00";  -- status[31:30]: 0 off, 1 two, 2 three frames
+   signal   main_ff_speed     : std_logic_vector(1 downto 0) := "00";  -- status[33:32]: 400, 133, 160, 200 %
+
+   -- HDMI filter coefficients (C_DEV_VFILTERS, video_filters.vhd)
+   signal   qnice_vfilters_data : std_logic_vector(15 downto 0);
+
+   -- Loader (lynx_loader.vhd)
+   signal   qnice_sel_cart      : std_logic;
+   signal   qnice_sel_boot      : std_logic;
+   signal   qnice_loader_data   : std_logic_vector(15 downto 0);
+   signal   qnice_loader_wait   : std_logic;
+   signal   main_cart_download  : std_logic;
+   signal   main_ioctl_wr       : std_logic;
+   signal   main_ioctl_addr     : std_logic_vector(19 downto 0);
+   signal   main_ioctl_dout     : std_logic_vector(15 downto 0);
+   signal   main_bios_wr        : std_logic;
+   signal   main_bios_addr      : std_logic_vector(8 downto 0);
+   signal   main_bios_data      : std_logic_vector(7 downto 0);
+
+begin
+
+   -- MMCME2_ADV clock generator: 64 MHz
+   clk_inst : entity work.clk
+      port map (
+         sys_clk_i  => clk_i,
+         sys_clk_o  => sys_clk,
+         sys_rst_o  => sys_rst
+      ); -- clk_inst
+
+   main_clk_o           <= sys_clk;
+   main_rst_o           <= sys_rst;
+   video_clk_o          <= sys_clk;
+   video_rst_o          <= sys_rst;
+
+   ---------------------------------------------------------------------------------------------
+   -- hr_clk (HyperRAM clock)
+   ---------------------------------------------------------------------------------------------
+
+   -- The core does not use the HyperRAM (the cartridge is in BRAM)
+   hr_core_write_o      <= '0';
+   hr_core_read_o       <= '0';
+   hr_core_address_o    <= (others => '0');
+   hr_core_writedata_o  <= (others => '0');
+   hr_core_byteenable_o <= (others => '0');
+   hr_core_burstcount_o <= (others => '0');
+
+   -- Tristate all expansion port drivers that we can directly control
+   -- @TODO: As soon as we support modules that can act as busmaster, we need to become more flexible here
+   cart_ctrl_oe_o       <= '0';
+   cart_addr_oe_o       <= '0';
+   cart_data_oe_o       <= '0';
+
+   -- Due to a bug in the R5/R6 boards, the cartridge port needs to be enabled for joystick port 2 to work
+   cart_en_o            <= '1';
+
+   cart_reset_oe_o      <= '0';
+   cart_game_oe_o       <= '0';
+   cart_exrom_oe_o      <= '0';
+   cart_nmi_oe_o        <= '0';
+   cart_irq_oe_o        <= '0';
+   cart_roml_oe_o       <= '0';
+   cart_romh_oe_o       <= '0';
+
+   -- Default values for all signals
+   cart_phi2_o          <= '0';
+   cart_reset_o         <= '1';
+   cart_dotclock_o      <= '0';
+   cart_game_o          <= '1';
+   cart_exrom_o         <= '1';
+   cart_nmi_o           <= '1';
+   cart_irq_o           <= '1';
+   cart_roml_o          <= '0';
+   cart_romh_o          <= '0';
+   cart_ba_o            <= '0';
+   cart_rw_o            <= '0';
+   cart_io1_o           <= '0';
+   cart_io2_o           <= '0';
+   cart_a_o             <= (others => '0');
+   cart_d_o             <= (others => '0');
+
+   -- MEGA65's power led: By default, it is on and glows green when the MEGA65 is powered on.
+   -- We switch it to blue when a long reset is detected and as long as the user keeps pressing the preset button
+   main_power_led_o     <= '1';
+   main_power_led_col_o <= x"0000FF" when main_reset_m2m_i else
+                           x"FF0000" when main_reset_core_i else
+                           x"00FF00";
+
+   -- The MEGA65 IEC port is not used: drive the outputs inactive (open-drain enables off)
+   iec_reset_n_o        <= '1';
+   iec_atn_n_o          <= '1';
+   iec_clk_en_o         <= '0';
+   iec_clk_n_o          <= '1';
+   iec_data_en_o        <= '0';
+   iec_data_n_o         <= '1';
+   iec_srq_en_o         <= '0';
+   iec_srq_n_o          <= '1';
+
+   -- main.vhd contains the actual MiSTer core
+   main_inst : entity work.main
+      port map (
+         clk_main_i             => sys_clk,
+         rst_main_i             => sys_rst,
+
+         -- reset_soft_i minimum pulse length is 32 clock cycles
+         reset_soft_i           => main_reset_core_i,
+         reset_hard_i           => main_reset_m2m_i,
+
+         pause_i                => main_pause_core_i,
+
+         ---------------------------
+         -- Configuration options
+         ---------------------------
+
+         video_retro15khz_i     => main_osm_control_i(C_MENU_VGA_15KHZHSVS) or main_osm_control_i(C_MENU_VGA_15KHZCS),
+         orientation_i          => main_orientation,
+         double_size_i          => main_osm_control_i(C_MENU_DOUBLE),
+         flickerblend_i         => main_flickerblend,
+         buffer_video_i         => main_osm_control_i(C_MENU_BUFFER),
+         sync60_i               => main_osm_control_i(C_MENU_SYNC60),
+         fps_overlay_i          => main_osm_control_i(C_MENU_FPS),
+         turbo_i                => main_osm_control_i(C_MENU_TURBO),
+         ff_speed_i             => main_ff_speed,
+         ff_sound_i             => main_osm_control_i(C_MENU_FF_SOUND),
+         pause_in_menu_i        => main_osm_control_i(C_MENU_PAUSE),
+
+         ---------------------------
+         -- Lynx I/O ports
+         ---------------------------
+
+         -- M2M Keyboard interface
+         kb_key_num_i           => main_kb_key_num_i,
+         kb_key_pressed_n_i     => main_kb_key_pressed_n_i,
+
+         -- MEGA65 joysticks
+         joy_1_up_n_i           => main_joy_1_up_n_i,
+         joy_1_down_n_i         => main_joy_1_down_n_i,
+         joy_1_left_n_i         => main_joy_1_left_n_i,
+         joy_1_right_n_i        => main_joy_1_right_n_i,
+         joy_1_fire_n_i         => main_joy_1_fire_n_i,
+         joy_1_up_n_o           => main_joy_1_up_n_o,
+         joy_1_down_n_o         => main_joy_1_down_n_o,
+         joy_1_left_n_o         => main_joy_1_left_n_o,
+         joy_1_right_n_o        => main_joy_1_right_n_o,
+         joy_1_fire_n_o         => main_joy_1_fire_n_o,
+         joy_2_up_n_i           => main_joy_2_up_n_i,
+         joy_2_down_n_i         => main_joy_2_down_n_i,
+         joy_2_left_n_i         => main_joy_2_left_n_i,
+         joy_2_right_n_i        => main_joy_2_right_n_i,
+         joy_2_fire_n_i         => main_joy_2_fire_n_i,
+         joy_2_up_n_o           => main_joy_2_up_n_o,
+         joy_2_down_n_o         => main_joy_2_down_n_o,
+         joy_2_left_n_o         => main_joy_2_left_n_o,
+         joy_2_right_n_o        => main_joy_2_right_n_o,
+         joy_2_fire_n_o         => main_joy_2_fire_n_o,
+
+         -- Video output: 320 x 240 at 8 MHz (a pixel every 8 clocks), clk_main domain
+         video_ce_o             => video_ce_o,
+         video_ce_ovl_o         => video_ce_ovl_o,
+         video_red_o            => video_red_o,
+         video_green_o          => video_green_o,
+         video_blue_o           => video_blue_o,
+         video_vs_o             => video_vs_o,
+         video_hs_o             => video_hs_o,
+         video_hblank_o         => video_hblank_o,
+         video_vblank_o         => video_vblank_o,
+
+         -- Audio output (PCM format, signed values)
+         audio_left_o           => main_audio_left_o,
+         audio_right_o          => main_audio_right_o,
+         audio_volume_i         => main_volume,
+         audio_stereo_mix_i     => main_stereo_mix,
+
+         -- Status
+         drive_led_o            => main_drive_led_o,
+         drive_led_col_o        => main_drive_led_col_o,
+
+         -- Download stream (lynx_loader_inst below)
+         cart_download_i        => main_cart_download,
+         ioctl_wr_i             => main_ioctl_wr,
+         ioctl_addr_i           => main_ioctl_addr,
+         ioctl_dout_i           => main_ioctl_dout,
+         bios_wr_i              => main_bios_wr,
+         bios_addr_i            => main_bios_addr,
+         bios_data_i            => main_bios_data
+      ); -- main_inst
+
+   ---------------------------------------------------------------------------------------------
+   -- Loader: cartridge (manual load) and boot ROM (auto-load), see lynx_loader.vhd. Spans the
+   -- QNICE and the core clocks.
+   ---------------------------------------------------------------------------------------------
+
+   lynx_loader_inst : entity work.lynx_loader
+      port map (
+         qnice_clk_i          => qnice_clk_i,
+         qnice_rst_i          => qnice_rst_i,
+         qnice_sel_cart_i     => qnice_sel_cart,
+         qnice_sel_boot_i     => qnice_sel_boot,
+         qnice_addr_i         => qnice_dev_addr_i,
+         qnice_data_i         => qnice_dev_data_i,
+         qnice_ce_i           => qnice_dev_ce_i,
+         qnice_we_i           => qnice_dev_we_i,
+         qnice_data_o         => qnice_loader_data,
+         qnice_wait_o         => qnice_loader_wait,
+         main_clk_i           => sys_clk,
+         main_rst_i           => sys_rst,
+         main_cart_download_o => main_cart_download,
+         main_ioctl_wr_o      => main_ioctl_wr,
+         main_ioctl_addr_o    => main_ioctl_addr,
+         main_ioctl_dout_o    => main_ioctl_dout,
+         main_bios_wr_o       => main_bios_wr,
+         main_bios_addr_o     => main_bios_addr,
+         main_bios_data_o     => main_bios_data
+      ); -- lynx_loader_inst
+
+   ---------------------------------------------------------------------------------------------
+   -- Menu selections that main.vhd needs as numbers (main clock domain)
+   ---------------------------------------------------------------------------------------------
+
+   -- Volume (from C16-MEGA65 V2.1 / C64MEGA65): the " Volume: %s" submenu is a 21-way radio group in
+   -- 5% steps; its lowest bit (C_MENU_VOLUME'low) is 100% and its highest bit 0%. The decoder HOLDS its
+   -- value while no bit of the group is set (the Shell moves the selection one bit at a time and each bit
+   -- crosses into the main clock domain on its own) and prefers the lower volume when two bits are set,
+   -- so no loud sample gets through while the selection moves.
+   volume_decode_proc : process (sys_clk)
+   begin
+      if rising_edge(sys_clk) then
+         for b in C_MENU_VOLUME'low to C_MENU_VOLUME'high loop
+            if main_osm_control_i(b) = '1' then
+               main_volume <= C_MENU_VOLUME'high - b;  -- " 100%" -> 20 .. " 0%" -> 0
+            end if;
+         end loop;
+      end if;
+   end process volume_decode_proc;
+
+   assert C_MENU_VOLUME_100 = C_MENU_VOLUME'low
+      report "C_MENU_VOLUME_100 must be the first item of C_MENU_VOLUME"
+      severity failure;
+
+   -- Stereo Mix: MiSTer's AUDIO_MIX encoding (00 Full Stereo, 01 Wide, 10 Narrow, 11 Mono); holds its
+   -- value like the volume decoder
+   stereo_mix_decode_proc : process (sys_clk)
+   begin
+      if rising_edge(sys_clk) then
+         if main_osm_control_i(C_MENU_STEREO_MIX_WIDE) = '1' then
+            main_stereo_mix <= "01";
+         elsif main_osm_control_i(C_MENU_STEREO_MIX_NARROW) = '1' then
+            main_stereo_mix <= "10";
+         elsif main_osm_control_i(C_MENU_STEREO_MIX_MONO) = '1' then
+            main_stereo_mix <= "11";
+         elsif main_osm_control_i(C_MENU_STEREO_MIX_FULL) = '1' then
+            main_stereo_mix <= "00";
+         end if;
+      end if;
+   end process stereo_mix_decode_proc;
+
+   -- Orientation, flickerblend and fast-forward speed: the index of the selected line in its radio
+   -- group is the value of the status bits of upstream's CONF_STR. Held like the volume, so that the
+   -- core never sees a passing value.
+   radio_decode_proc : process (sys_clk)
+   begin
+      if rising_edge(sys_clk) then
+         if main_osm_control_i(C_MENU_ORIENT_HORZ) = '1' then
+            main_orientation <= "00";
+         elsif main_osm_control_i(C_MENU_ORIENT_VERT) = '1' then
+            main_orientation <= "01";
+         elsif main_osm_control_i(C_MENU_ORIENT_VERT180) = '1' then
+            main_orientation <= "10";
+         end if;
+
+         if main_osm_control_i(C_MENU_BLEND_OFF) = '1' then
+            main_flickerblend <= "00";
+         elsif main_osm_control_i(C_MENU_BLEND_2) = '1' then
+            main_flickerblend <= "01";
+         elsif main_osm_control_i(C_MENU_BLEND_3) = '1' then
+            main_flickerblend <= "10";
+         end if;
+
+         if main_osm_control_i(C_MENU_FF_400) = '1' then
+            main_ff_speed <= "00";
+         elsif main_osm_control_i(C_MENU_FF_133) = '1' then
+            main_ff_speed <= "01";
+         elsif main_osm_control_i(C_MENU_FF_160) = '1' then
+            main_ff_speed <= "10";
+         elsif main_osm_control_i(C_MENU_FF_200) = '1' then
+            main_ff_speed <= "11";
+         end if;
+      end if;
+   end process radio_decode_proc;
+
+   ---------------------------------------------------------------------------------------------
+   -- Audio and video settings (QNICE clock domain)
+   ---------------------------------------------------------------------------------------------
+
+   -- Due to a discussion on the MEGA65 discord (https://discord.com/channels/719326990221574164/794775503818588200/1039457688020586507)
+   -- we decided to choose a naming convention for the PAL modes that might be more intuitive for the end users than it is
+   -- for the programmers: "4:3" means "meant to be run on a 4:3 monitor", "5:4 on a 5:4 monitor".
+   -- The technical reality is though, that in our "5:4" mode we are actually doing a 4/3 aspect ratio adjustment
+   -- while in the 4:3 mode we are outputting a 5:4 image. This is kind of odd, but it seemed that our 4/3 aspect ratio
+   -- adjusted image looks best on a 5:4 monitor and the other way round.
+   -- Not sure if this will stay forever or if we will come up with a better naming convention.
+   qnice_video_mode_o      <= C_VIDEO_SVGA_800_60   when qnice_osm_control_i(C_MENU_HDMI_800_60)    = '1' else
+                              C_VIDEO_HDMI_720_5994 when qnice_osm_control_i(C_MENU_HDMI_720_5994)  = '1' else
+                              C_VIDEO_HDMI_640_60   when qnice_osm_control_i(C_MENU_HDMI_640_60)    = '1' else
+                              C_VIDEO_HDMI_5_4_50   when qnice_osm_control_i(C_MENU_HDMI_5_4_50)    = '1' else
+                              C_VIDEO_HDMI_4_3_50   when qnice_osm_control_i(C_MENU_HDMI_4_3_50)    = '1' else
+                              C_VIDEO_HDMI_16_9_50  when qnice_osm_control_i(C_MENU_HDMI_16_9_50)   = '1' else
+                              C_VIDEO_HDMI_16_9_60;
+
+   -- Use On-Screen-Menu selections to configure several audio and video settings
+   -- Video and audio mode control
+   qnice_dvi_o             <= qnice_osm_control_i(C_MENU_HDMI_DVI); -- 0=HDMI (with sound), 1=DVI (no sound)
+
+   -- no scandoubler when using the retro 15 kHz RGB mode
+   qnice_scandoubler_o     <= (not qnice_osm_control_i(C_MENU_VGA_15KHZHSVS)) and
+                              (not qnice_osm_control_i(C_MENU_VGA_15KHZCS));
+
+   qnice_audio_mute_o      <= '0';                                       -- audio is not muted
+   qnice_audio_filter_o    <= qnice_osm_control_i(C_MENU_IMPROVE_AUDIO); -- 0 = raw audio, 1 = use filters from globals.vhd
+   qnice_zoom_crop_o       <= qnice_osm_control_i(C_MENU_HDMI_ZOOM);     -- 0 = no zoom/crop
+   qnice_retro15khz_o      <= qnice_osm_control_i(C_MENU_VGA_15KHZHSVS) or qnice_osm_control_i(C_MENU_VGA_15KHZCS);
+   qnice_csync_o           <= qnice_osm_control_i(C_MENU_VGA_15KHZCS);   -- Composite sync (CSYNC)
+   qnice_osm_cfg_scaling_o <= qnice_osm_control_i(c_menu_osm_scaling);
+
+   -- ascal filters that are applied while processing the input
+   -- 00 : Nearest Neighbour
+   -- 01 : Bilinear
+   -- 10 : Sharp Bilinear
+   -- 11 : Bicubic
+   qnice_ascal_mode_o      <= "00";
+
+   -- If polyphase is '1' then the ascal filter mode is ignored and polyphase filters are used instead
+   qnice_ascal_polyphase_o <= '0';     -- ASCAL_USAGE = 1: the Shell sets the mode (LOAD_HDMI_FILTER)
+
+   -- ascal triple-buffering
+   -- @TODO: Right now, the M2M framework only supports OFF, so do not touch until the framework is upgraded
+   qnice_ascal_triplebuf_o <= '0';
+
+   -- Both joystick ports drive the same Lynx controls (keyboard.vhd): nothing to flip
+   qnice_flip_joyports_o   <= '0';
+
+   ---------------------------------------------------------------------------------------------
+   -- Core specific device handling (QNICE clock domain, device IDs in globals.vhd)
+   ---------------------------------------------------------------------------------------------
+
+   qnice_sel_cart <= '1' when qnice_dev_id_i = C_DEV_LYNX_CART else '0';
+   qnice_sel_boot <= '1' when qnice_dev_id_i = C_DEV_LYNX_BOOT else '0';
+
+   qnice_dev_data_o <= qnice_loader_data   when qnice_sel_cart = '1' or qnice_sel_boot = '1' else
+                       qnice_vfilters_data when qnice_dev_id_i = C_DEV_VFILTERS else
+                       x"EEEE";
+
+   -- HDMI filter coefficients, preloaded from video_filters.rom, which make_rom.sh regenerates from
+   -- M2M/video_filters/ on every build (from C16-MEGA65 V2.1)
+   i_video_filters : entity work.video_filters
+      port map (
+         qnice_clk_i       => qnice_clk_i,
+         qnice_addr_i      => qnice_dev_addr_i(9 downto 0),
+         qnice_data_o      => qnice_vfilters_data
+      ); -- i_video_filters
+   qnice_dev_wait_o <= qnice_loader_wait;
+
+end architecture synthesis;

@@ -471,184 +471,189 @@ V6_DEPS = {
 
 
 # ---------------------------------------------------------------------------
-# The MSX menu (MSX-MEGA65 P1b) - source of truth: CORE/vhdl/config.vhd
+# The Lynx menu (Lynx-MEGA65 P1) - source of truth: CORE/vhdl/config.vhd
 # (OPTM_ITEMS / OPTM_GROUPS) and the C_MENU_* constants of CORE/vhdl/mega65.vhd.
 #
-# This port uses the Shell of C64MEGA65 (via C16-MEGA65 V2.1), whose test suite
-# models the C64 menu above (V6_MENU and friends). That model stays as it is:
-# the testbeds of "run" use it as fixture data for the framework algorithms
-# (menu structure, navigation, dependencies), which do not depend on the menu
-# of this core. "verify", "vhdl", "ghdl" and the menu checks of "run" (layout,
-# heap) use the MSX model below instead. When you change the menu in
-# config.vhd, change CORE_MENU (and CORE_DEPS / CORE_C_MENU) the same way and
-# run "python3 menu_test.py verify".
+# This port uses the Shell of C64MEGA65 (via C16-MEGA65 V2.1 and MSX-MEGA65),
+# whose test suite models the C64 menu above (V6_MENU and friends). That model
+# stays as it is: the testbeds of "run" use it as fixture data for the
+# framework algorithms (menu structure, navigation, dependencies), which do
+# not depend on the menu of this core. "verify", "vhdl", "ghdl" and the menu
+# checks of "run" (layout, heap) use the Lynx model below instead. When you
+# change the menu in config.vhd, change CORE_MENU (and CORE_DEPS /
+# CORE_C_MENU) the same way and run "python3 menu_test.py verify".
 # ---------------------------------------------------------------------------
 
-CORE_G = dict(MACHINE=1, ROM_A=2, ROM_B=3, FW=4, DB=5, FLIP_JOYS=6, SLOT1=7, SLOT2=8, BORDER=9, PAUSE=10, IMPROVE_AUDIO=12, HDMI_MODES=16, HDMI_FF=17, HDMI_DVI=18, HDMI_FILTER=19, HDMI_ZOOM=20, VGA_MODES=21, OSM_MODE=22, ABOUT_HELP=23, VOLUME=31, STEREO_MIX=32)
+CORE_G = dict(CART=1, ORIENT=2, DOUBLE=3, BLEND=4, BUFFER=5, SYNC60=6, FPS=7, TURBO=8, FFSPEED=9, FFSOUND=10, PAUSE=11, IMPROVE_AUDIO=12, HDMI_MODES=16, HDMI_FF=17, HDMI_DVI=18, HDMI_FILTER=19, HDMI_ZOOM=20, VGA_MODES=21, OSM_MODE=22, ABOUT_HELP=23, VOLUME=31, STEREO_MIX=32)
 
-# the cartridge types, in the order of CONF_STR_SLOT_A / _B (rtl/msx_config.sv
-# of the core): the index of the selected line is the value of the status bits
-CORE_SLOT1 = [' ROM', ' FDC', ' SCC', ' SCC+', ' FM-PAC', ' MegaSCC+ 1MB', ' MegaFlashROM SCC+ SD', ' GameMaster2', ' Empty', ' MoonSound', ' MSX-MIDI']
-CORE_SLOT2 = [' ROM', ' SCC', ' SCC+', ' FM-PAC', ' MegaSCC+ 2MB', ' MegaRAM ASCII-8K 1MB', ' MegaRAM ASCII-16K 2MB', ' Empty', ' MoonSound', ' MSX-MIDI']
+# the radio groups whose index is the value of status bits of upstream's
+# CONF_STR (AtariLynx.sv): orientation status[11:10], flickerblend
+# status[31:30], fast-forward speed status[33:32]; mega65.vhd decodes them in
+# this order
+CORE_RADIO = dict(BLEND=[' Off', ' 2 frames', ' 3 frames'],
+                  FFSPEED=[' 400%', ' 133%', ' 160%', ' 200%'],
+                  ORIENT=[' Horz', ' Vert', ' Vert180'])
 
 CORE_MENU = [
-    (' MSX for MEGA65',           None,          ['HEADLINE']),
-    ('',                          None,          ['LINE']),
-    (' Machine:%s',               'MACHINE',     ['LOAD_ROM', 'START']),
-    ('',                          None,          ['LINE']),
-    (' Slot 1: %s',               None,          OPEN),
-    (' Cartridge Slot 1',         None,          ['HEADLINE']),
-    ('',                          None,          ['LINE']),
-    (' ROM',                      'SLOT1',       ['STDSEL']),
-    (' FDC',                      'SLOT1',       []),
-    (' SCC',                      'SLOT1',       []),
-    (' SCC+',                     'SLOT1',       []),
-    (' FM-PAC',                   'SLOT1',       []),
-    (' MegaSCC+ 1MB',             'SLOT1',       []),
-    (' MegaFlashROM SCC+ SD',     'SLOT1',       []),
-    (' GameMaster2',              'SLOT1',       []),
-    (' Empty',                    'SLOT1',       []),
-    (' MoonSound',                'SLOT1',       []),
-    (' MSX-MIDI',                 'SLOT1',       []),
-    ('',                          None,          ['LINE']),
-    (' Back to main menu',        None,          CLOSE),
-    (' ROM A:%s',                 'ROM_A',       ['LOAD_ROM']),
-    (' Slot 2: %s',               None,          OPEN),
-    (' Cartridge Slot 2',         None,          ['HEADLINE']),
-    ('',                          None,          ['LINE']),
-    (' ROM',                      'SLOT2',       ['STDSEL']),
-    (' SCC',                      'SLOT2',       []),
-    (' SCC+',                     'SLOT2',       []),
-    (' FM-PAC',                   'SLOT2',       []),
-    (' MegaSCC+ 2MB',             'SLOT2',       []),
-    (' MegaRAM ASCII-8K 1MB',     'SLOT2',       []),
-    (' MegaRAM ASCII-16K 2MB',    'SLOT2',       []),
-    (' Empty',                    'SLOT2',       []),
-    (' MoonSound',                'SLOT2',       []),
-    (' MSX-MIDI',                 'SLOT2',       []),
-    ('',                          None,          ['LINE']),
-    (' Back to main menu',        None,          CLOSE),
-    (' ROM B:%s',                 'ROM_B',       ['LOAD_ROM']),
-    ('',                          None,          ['LINE']),
-    (' FW pack:%s',               'FW',          ['LOAD_ROM']),
-    (' Mapper DB:%s',             'DB',          ['LOAD_ROM']),
-    ('',                          None,          ['LINE']),
-    (' MSX Configuration',        None,          ['HEADLINE']),
-    ('',                          None,          ['LINE']),
-    (' Flip joystick ports',      'FLIP_JOYS',   ['SINGLESEL']),
-    (' Border',                   'BORDER',      ['SINGLESEL', 'STDSEL']),
-    (' Pause when menu open',     'PAUSE',       ['SINGLESEL']),
-    (' Audio improvements',       'IMPROVE_AUDIO', ['SINGLESEL', 'STDSEL']),
-    (' Volume: %s',               None,          OPEN),
-    (' Volume Control',           None,          ['HEADLINE']),
-    ('',                          None,          ['LINE']),
-    (' 100%',                     'VOLUME',      ['STDSEL']),
-    (' 95%',                      'VOLUME',      []),
-    (' 90%',                      'VOLUME',      []),
-    (' 85%',                      'VOLUME',      []),
-    (' 80%',                      'VOLUME',      []),
-    (' 75%',                      'VOLUME',      []),
-    (' 70%',                      'VOLUME',      []),
-    (' 65%',                      'VOLUME',      []),
-    (' 60%',                      'VOLUME',      []),
-    (' 55%',                      'VOLUME',      []),
-    (' 50%',                      'VOLUME',      []),
-    (' 45%',                      'VOLUME',      []),
-    (' 40%',                      'VOLUME',      []),
-    (' 35%',                      'VOLUME',      []),
-    (' 30%',                      'VOLUME',      []),
-    (' 25%',                      'VOLUME',      []),
-    (' 20%',                      'VOLUME',      []),
-    (' 15%',                      'VOLUME',      []),
-    (' 10%',                      'VOLUME',      []),
-    (' 5%',                       'VOLUME',      []),
-    (' 0%',                       'VOLUME',      []),
-    ('',                          None,          ['LINE']),
-    (' Stereo: %s',               None,          OPEN),
-    (' Stereo Mix',               None,          ['HEADLINE']),
-    ('',                          None,          ['LINE']),
-    (' Full Stereo',              'STEREO_MIX',  ['STDSEL']),
-    (' Wide Stereo',              'STEREO_MIX',  []),
-    (' Narrow Stereo',            'STEREO_MIX',  []),
-    (' Mono',                     'STEREO_MIX',  []),
-    ('',                          None,          ['LINE']),
-    (' Back',                     None,          CLOSE),
-    ('',                          None,          ['LINE']),
-    (' Back to main menu',        None,          CLOSE),
-    ('',                          None,          ['LINE']),
-    (' Display Settings',         None,          ['HEADLINE']),
-    ('',                          None,          ['LINE']),
-    (' HDMI: %s',                 None,          OPEN),
-    (' HDMI Display Mode',        None,          ['HEADLINE']),
-    ('',                          None,          ['LINE']),
-    (' 16:9 720p 50 Hz',          'HDMI_MODES',  ['STDSEL']),
-    (' 16:9 720p 60 Hz',          'HDMI_MODES',  []),
-    (' 4:3  576p 50 Hz',          'HDMI_MODES',  []),
-    (' 5:4  576p 50 Hz',          'HDMI_MODES',  []),
-    (' 4:3  480p 60 Hz',          'HDMI_MODES',  []),
-    (' 3:2  480p 59.94 Hz',       'HDMI_MODES',  []),
-    (' 4:3  600p 60 Hz',          'HDMI_MODES',  []),
-    ('',                          None,          ['LINE']),
-    (' HDMI: Flicker-free',       'HDMI_FF',     ['SINGLESEL', 'STDSEL']),
-    (' HDMI: DVI (no sound)',     'HDMI_DVI',    ['SINGLESEL']),
-    (' Filter: %s',               None,          OPEN),
-    (' HDMI Filter',              None,          ['HEADLINE']),
-    ('',                          None,          ['LINE']),
-    (' No Filter',                'HDMI_FILTER', []),
-    (' Sharp Bilinear',           'HDMI_FILTER', []),
-    (' Bicubic',                  'HDMI_FILTER', []),
-    (' Smooth',                   'HDMI_FILTER', []),
-    (' Lanczos',                  'HDMI_FILTER', []),
-    (' Scanlines',                'HDMI_FILTER', ['STDSEL']),
-    (' CRT (S-Video)',            'HDMI_FILTER', []),
-    (' CRT (Composite)',          'HDMI_FILTER', []),
-    ('',                          None,          ['LINE']),
-    (' Back',                     None,          CLOSE),
-    ('',                          None,          ['LINE']),
-    (' Back to main menu',        None,          CLOSE),
-    (' HDMI: Zoom-in',            'HDMI_ZOOM',   ['SINGLESEL']),
-    (' VGA: %s',                  None,          OPEN),
-    (' VGA Display Mode',         None,          ['HEADLINE']),
-    ('',                          None,          ['LINE']),
-    (' Standard',                 'VGA_MODES',   ['STDSEL']),
-    ('',                          None,          ['LINE']),
-    (' Retro 15 kHz mode',        None,          []),
-    ('',                          None,          ['LINE']),
-    (' 15 kHz with HS/VS',        'VGA_MODES',   []),
-    (' 15 kHz with CSYNC',        'VGA_MODES',   []),
-    ('',                          None,          ['LINE']),
-    (' Back to main menu',        None,          CLOSE),
-    (' OSM: %s',                  None,          OPEN),
-    (' OSM Scaling',              None,          ['HEADLINE']),
-    ('',                          None,          ['LINE']),
-    (' 100%',                     'OSM_MODE',    ['STDSEL']),
-    (' 89%',                      'OSM_MODE',    []),
-    (' 80%',                      'OSM_MODE',    []),
-    (' 73%',                      'OSM_MODE',    []),
-    (' 67%',                      'OSM_MODE',    []),
-    (' 62%',                      'OSM_MODE',    []),
-    (' 57%',                      'OSM_MODE',    []),
-    (' 53%',                      'OSM_MODE',    []),
-    (' 50%',                      'OSM_MODE',    []),
-    ('',                          None,          ['LINE']),
-    (' Back to main menu',        None,          CLOSE),
-    ('',                          None,          ['LINE']),
-    (' About & Help',             'ABOUT_HELP',  ['HELP']),
-    ('',                          None,          ['LINE']),
-    (' Close Menu',               None,          ['CLOSEF']),
+    (' Atari Lynx for MEGA65',     None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' Cartridge:%s',              'CART',        ['LOAD_ROM', 'START']),
+    ('',                           None,          ['LINE']),
+    (' Orientation: %s',           None,          OPEN),
+    (' Orientation',               None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' Horz',                      'ORIENT',      ['STDSEL']),
+    (' Vert',                      'ORIENT',      []),
+    (' Vert180',                   'ORIENT',      []),
+    ('',                           None,          ['LINE']),
+    (' Back to main menu',         None,          CLOSE),
+    (' Double size',               'DOUBLE',      ['SINGLESEL', 'STDSEL']),
+    (' Flickerblend: %s',          None,          OPEN),
+    (' Flickerblend',              None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' Off',                       'BLEND',       ['STDSEL']),
+    (' 2 frames',                  'BLEND',       []),
+    (' 3 frames',                  'BLEND',       []),
+    ('',                           None,          ['LINE']),
+    (' Back to main menu',         None,          CLOSE),
+    (' Buffer video',              'BUFFER',      ['SINGLESEL']),
+    (' Sync core to 60 Hz',        'SYNC60',      ['SINGLESEL']),
+    (' FPS overlay',               'FPS',         ['SINGLESEL']),
+    (' CPU/GPU turbo',             'TURBO',       ['SINGLESEL']),
+    (' Fast forward: %s',          None,          OPEN),
+    (' Fast forward speed',        None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' 400%',                      'FFSPEED',     ['STDSEL']),
+    (' 133%',                      'FFSPEED',     []),
+    (' 160%',                      'FFSPEED',     []),
+    (' 200%',                      'FFSPEED',     []),
+    ('',                           None,          ['LINE']),
+    (' Back to main menu',         None,          CLOSE),
+    (' Fast forward sound',        'FFSOUND',     ['SINGLESEL', 'STDSEL']),
+    (' Pause when menu open',      'PAUSE',       ['SINGLESEL', 'STDSEL']),
+    (' Audio improvements',        'IMPROVE_AUDIO', ['SINGLESEL', 'STDSEL']),
+    (' Volume: %s',                None,          OPEN),
+    (' Volume Control',            None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' 100%',                      'VOLUME',      ['STDSEL']),
+    (' 95%',                       'VOLUME',      []),
+    (' 90%',                       'VOLUME',      []),
+    (' 85%',                       'VOLUME',      []),
+    (' 80%',                       'VOLUME',      []),
+    (' 75%',                       'VOLUME',      []),
+    (' 70%',                       'VOLUME',      []),
+    (' 65%',                       'VOLUME',      []),
+    (' 60%',                       'VOLUME',      []),
+    (' 55%',                       'VOLUME',      []),
+    (' 50%',                       'VOLUME',      []),
+    (' 45%',                       'VOLUME',      []),
+    (' 40%',                       'VOLUME',      []),
+    (' 35%',                       'VOLUME',      []),
+    (' 30%',                       'VOLUME',      []),
+    (' 25%',                       'VOLUME',      []),
+    (' 20%',                       'VOLUME',      []),
+    (' 15%',                       'VOLUME',      []),
+    (' 10%',                       'VOLUME',      []),
+    (' 5%',                        'VOLUME',      []),
+    (' 0%',                        'VOLUME',      []),
+    ('',                           None,          ['LINE']),
+    (' Stereo: %s',                None,          OPEN),
+    (' Stereo Mix',                None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' Full Stereo',               'STEREO_MIX',  ['STDSEL']),
+    (' Wide Stereo',               'STEREO_MIX',  []),
+    (' Narrow Stereo',             'STEREO_MIX',  []),
+    (' Mono',                      'STEREO_MIX',  []),
+    ('',                           None,          ['LINE']),
+    (' Back',                      None,          CLOSE),
+    ('',                           None,          ['LINE']),
+    (' Back to main menu',         None,          CLOSE),
+    ('',                           None,          ['LINE']),
+    (' Display Settings',          None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' HDMI: %s',                  None,          OPEN),
+    (' HDMI Display Mode',         None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' 16:9 720p 50 Hz',           'HDMI_MODES',  []),
+    (' 16:9 720p 60 Hz',           'HDMI_MODES',  ['STDSEL']),
+    (' 4:3  576p 50 Hz',           'HDMI_MODES',  []),
+    (' 5:4  576p 50 Hz',           'HDMI_MODES',  []),
+    (' 4:3  480p 60 Hz',           'HDMI_MODES',  []),
+    (' 3:2  480p 59.94 Hz',        'HDMI_MODES',  []),
+    (' 4:3  600p 60 Hz',           'HDMI_MODES',  []),
+    ('',                           None,          ['LINE']),
+    (' HDMI: Flicker-free',        'HDMI_FF',     ['SINGLESEL', 'STDSEL']),
+    (' HDMI: DVI (no sound)',      'HDMI_DVI',    ['SINGLESEL']),
+    (' Filter: %s',                None,          OPEN),
+    (' HDMI Filter',               None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' No Filter',                 'HDMI_FILTER', []),
+    (' Sharp Bilinear',            'HDMI_FILTER', []),
+    (' Bicubic',                   'HDMI_FILTER', []),
+    (' Smooth',                    'HDMI_FILTER', []),
+    (' Lanczos',                   'HDMI_FILTER', []),
+    (' Scanlines',                 'HDMI_FILTER', ['STDSEL']),
+    (' CRT (S-Video)',             'HDMI_FILTER', []),
+    (' CRT (Composite)',           'HDMI_FILTER', []),
+    ('',                           None,          ['LINE']),
+    (' Back',                      None,          CLOSE),
+    ('',                           None,          ['LINE']),
+    (' Back to main menu',         None,          CLOSE),
+    (' HDMI: Zoom-in',             'HDMI_ZOOM',   ['SINGLESEL']),
+    (' VGA: %s',                   None,          OPEN),
+    (' VGA Display Mode',          None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' Standard',                  'VGA_MODES',   ['STDSEL']),
+    ('',                           None,          ['LINE']),
+    (' Retro 15 kHz mode',         None,          []),
+    ('',                           None,          ['LINE']),
+    (' 15 kHz with HS/VS',         'VGA_MODES',   []),
+    (' 15 kHz with CSYNC',         'VGA_MODES',   []),
+    ('',                           None,          ['LINE']),
+    (' Back to main menu',         None,          CLOSE),
+    (' OSM: %s',                   None,          OPEN),
+    (' OSM Scaling',               None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' 100%',                      'OSM_MODE',    ['STDSEL']),
+    (' 89%',                       'OSM_MODE',    []),
+    (' 80%',                       'OSM_MODE',    []),
+    (' 73%',                       'OSM_MODE',    []),
+    (' 67%',                       'OSM_MODE',    []),
+    (' 62%',                       'OSM_MODE',    []),
+    (' 57%',                       'OSM_MODE',    []),
+    (' 53%',                       'OSM_MODE',    []),
+    (' 50%',                       'OSM_MODE',    []),
+    ('',                           None,          ['LINE']),
+    (' Back to main menu',         None,          CLOSE),
+    ('',                           None,          ['LINE']),
+    (' About & Help',              'ABOUT_HELP',  ['HELP']),
+    ('',                           None,          ['LINE']),
+    (' Close Menu',                None,          ['CLOSEF']),
 ]
 
-# flat index -> (mother group name, item mask). Empty: ROM A and ROM B are
-# load lines, and OPTM_DEPS_VAL does not allow OPTM_DEP() on a load line
-# (fatal ERR_F_DEPSPECIAL), so they are always visible
+# flat index -> (mother group name, item mask). Empty: the only candidate,
+# the Cartridge line, is a load line, and OPTM_DEPS_VAL does not allow
+# OPTM_DEP() on a load line (fatal ERR_F_DEPSPECIAL)
 CORE_DEPS = {}
 
 # (constant of mega65.vhd, group, ordinal of the item within the group)
 CORE_C_MENU = [
-    ('C_MENU_SLOT1_ROM', 'SLOT1', 0),
-    ('C_MENU_SLOT2_ROM', 'SLOT2', 0),
-    ('C_MENU_FLIP_JOYS', 'FLIP_JOYS', 0),
-    ('C_MENU_BORDER', 'BORDER', 0),
+    ('C_MENU_ORIENT_HORZ', 'ORIENT', 0),
+    ('C_MENU_ORIENT_VERT', 'ORIENT', 1),
+    ('C_MENU_ORIENT_VERT180', 'ORIENT', 2),
+    ('C_MENU_DOUBLE', 'DOUBLE', 0),
+    ('C_MENU_BLEND_OFF', 'BLEND', 0),
+    ('C_MENU_BLEND_2', 'BLEND', 1),
+    ('C_MENU_BLEND_3', 'BLEND', 2),
+    ('C_MENU_BUFFER', 'BUFFER', 0),
+    ('C_MENU_SYNC60', 'SYNC60', 0),
+    ('C_MENU_FPS', 'FPS', 0),
+    ('C_MENU_TURBO', 'TURBO', 0),
+    ('C_MENU_FF_400', 'FFSPEED', 0),
+    ('C_MENU_FF_133', 'FFSPEED', 1),
+    ('C_MENU_FF_160', 'FFSPEED', 2),
+    ('C_MENU_FF_200', 'FFSPEED', 3),
+    ('C_MENU_FF_SOUND', 'FFSOUND', 0),
     ('C_MENU_PAUSE', 'PAUSE', 0),
     ('C_MENU_IMPROVE_AUDIO', 'IMPROVE_AUDIO', 0),
     ('C_MENU_VOLUME_100', 'VOLUME', 0),
@@ -3949,12 +3954,13 @@ def c16_c_menu_errors():
 
 
 def core_layout_errors():
-    """The intended layout of the MSX menu, checked on the golden model: no
+    """The intended layout of the Lynx menu, checked on the golden model: no
     view shows two separator lines in a row, in every state of the
-    dependency mothers; ROM A and ROM B are always shown (the Shell does not
-    allow OPTM_DEP on load lines, see boot_check_errors); the cartridge types are those of the core in its order
-    (the index is the value of the status bits) and the groups that the
-    Shell or mega65.vhd walk by flat index are contiguous."""
+    dependency mothers; the Cartridge line is always shown (the Shell does
+    not allow OPTM_DEP on load lines, see boot_check_errors); the radio
+    groups that become status bits have the order of the core (the index is
+    the value, the default is 0) and the groups that the Shell or mega65.vhd
+    walk by flat index are contiguous."""
     import itertools
     errors = []
     menu = CORE_MENU
@@ -3978,25 +3984,29 @@ def core_layout_errors():
     for lv, x, y in sorted(doubles):
         errors.append("view %d shows the separators %d and %d in a row in "
                       "some state of the dependency mothers" % (lv, x, y))
-    # ROM A / ROM B are always visible (main view), whatever the slot type
-    for slot, line, types in (("SLOT1", " ROM A:%s", CORE_SLOT1),
-                              ("SLOT2", " ROM B:%s", CORE_SLOT2)):
-        m = group_members(menu, slot)
-        if [labels[j] for j in m] != types:
-            errors.append("group %s: types %r, the core expects %r"
-                          % (slot, [labels[j] for j in m], types))
-        idx = labels.index(line)
-        for k in range(len(m)):
-            st = list(s0)
-            for j in m:
-                st[j] = int(j == m[k])
-            shown = idx in visible_lines(g, 0, res, st)
-            if not shown:
-                errors.append("%s with the type %s: %s is %s" % (
-                    slot, types[k].strip(), line.strip(), "shown" if shown else "hidden"))
+    # the radio groups in the order of the core, each with its default first
+    for gname, items in sorted(CORE_RADIO.items()):
+        m = group_members(menu, gname)
+        if [labels[j] for j in m] != items:
+            errors.append("group %s: items %r, the core expects %r"
+                          % (gname, [labels[j] for j in m], items))
+        elif s0[m[0]] != 1:
+            errors.append("group %s: the default is not %r (status value 0)"
+                          % (gname, items[0]))
+    # the Cartridge line is always visible (main view), in every orientation
+    idx = labels.index(" Cartridge:%s")
+    m = group_members(menu, "ORIENT")
+    for k in range(len(m)):
+        st = list(s0)
+        for j in m:
+            st[j] = int(j == m[k])
+        if idx not in visible_lines(g, 0, res, st):
+            errors.append("ORIENT %s: the Cartridge line is hidden"
+                          % labels[m[k]].strip())
     # contiguous groups that the Shell or mega65.vhd walk by flat index
-    for gname, n in (("VOLUME", 21), ("STEREO_MIX", 4), ("HDMI_FILTER", 8),
-                     ("OSM_MODE", 9), ("SLOT1", 11), ("SLOT2", 10)):
+    for gname, n in (("BLEND", 3), ("FFSPEED", 4), ("HDMI_FILTER", 8),
+                     ("ORIENT", 3), ("OSM_MODE", 9), ("STEREO_MIX", 4),
+                     ("VOLUME", 21)):
         m = group_members(menu, gname)
         if m != list(range(m[0], m[0] + n)):
             errors.append("group %s is not %d contiguous lines: %r"
@@ -4020,16 +4030,16 @@ def boot_check_errors(menu, deps):
 
 
 def boot_check_selftest():
-    """the boot check must catch the P1b menu of main-49ca5b11/d9020d67,
-    which stopped on the hardware with error code 0014 (ROM A dependent)"""
+    """the boot check must catch a dependent load line, the fault that
+    stopped MSX-MEGA65 P1b on the hardware (fatal class 4): here the
+    Cartridge line (flat index 2) visible only for the orientation Horz"""
     bad = dict(CORE_DEPS)
-    bad[20] = ('SLOT1', 0b0001)
-    bad[36] = ('SLOT2', 0b0001)
+    bad[2] = ('ORIENT', 0b0001)
     e = boot_check_errors(CORE_MENU, bad)
-    if len(e) == 1 and "class 4" in e[0] and "error code 0014" in e[0]:
+    if len(e) == 1 and "class 4" in e[0] and "error code 0002" in e[0]:
         return []
-    return ["boot check self-test: the dependent ROM A load line was not "
-            "reported as class 4 / 0014 (%r)" % e]
+    return ["boot check self-test: the dependent Cartridge load line was not "
+            "reported as class 4 / 0002 (%r)" % e]
 
 
 def verify():
@@ -4144,12 +4154,12 @@ def verify():
         for e in errors:
             print("  -", e)
         return 1
-    print("VERIFY OK: config.vhd + mega65.vhd match the golden MSX model")
+    print("VERIFY OK: config.vhd + mega65.vhd match the golden Lynx model")
     print("  OPTM_SIZE=%d  OPTM_DY=%d  regions=%d  C_MENU constants=%d"
           % (n, exp_dy, num_regions(menu_masked(CORE_MENU, CORE_G)),
              len(CORE_C_MENU) + len(CORE_OPENERS) + 2))
     print("  dependent lines=%d (every OPTM_DEP in config.vhd is tracked in "
-          "CORE_DEPS); layout: no double separators, ROM A/B always visible, contiguous groups; boot check OPTM_DEPS_VAL OK"
+          "CORE_DEPS); layout: no double separators, Cartridge line always visible, radio groups in core order, contiguous groups; boot check OPTM_DEPS_VAL OK"
           % len(cfg_deps))
     print("  " + heap_summary(hnum))
     # additionally drive the real decoders of config.vhd through ghdl
@@ -4188,7 +4198,7 @@ def run():
     mon = os.path.join(REPO, "M2M/QNICE/monitor/monitor.out")
     fails = 0
     layout = menu_layout_errors()       # V6 fixture model layout
-    layout += core_layout_errors()       # the MSX menu of this core
+    layout += core_layout_errors()       # the Lynx menu of this core
     if layout:
         print("FAIL: menu layout")
         for e in layout:
@@ -4196,8 +4206,8 @@ def run():
         fails += 1
     else:
         print("PASS: menu layout (V6 fixture model: Model submenu %s visible "
-              "lines, turbo toggle walk; MSX menu: no double separators, ROM A/B "
-              "follow their slot)"
+              "lines, turbo toggle walk; Lynx menu: no double separators, "
+              "Cartridge line always visible, radio groups in core order)"
               % "/".join("%s=%d" % kv for kv in MODEL_VISIBLE.items()))
     herrors, hnum = heap_check()        # real menu against m2m-rom.asm
     if herrors:
@@ -4283,9 +4293,9 @@ def run():
 # ---------------------------------------------------------------------------
 
 # the lines of m2m-rom.asm that the heap mutants below edit
-_MHS = "MENU_HEAP_SIZE  .EQU 2624"
-_HS_DBG = "HEAP_SIZE       .EQU 4544                       ; 7168 - 2624 = 4544"
-_HS_REL = "HEAP_SIZE       .EQU 27584                      ; 30208 - 2624 = 27584"
+_MHS = "MENU_HEAP_SIZE  .EQU 2432"
+_HS_DBG = "HEAP_SIZE       .EQU 4736                       ; 7168 - 2432 = 4736"
+_HS_REL = "HEAP_SIZE       .EQU 27776                      ; 30208 - 2432 = 27776"
 
 
 def _heap_sizes(mhs):
@@ -4391,77 +4401,89 @@ MUTANTS = [
      "M2M/rom/optm_deps.asm",
      "MOVE    2, R7                   ; single-select: states 0 and 1",
      "MOVE    1, R7                   ; single-select: states 0 and 1"),
-    # the MSX menu: edits of config.vhd and mega65.vhd, which only "verify"
+    # the Lynx menu: edits of config.vhd and mega65.vhd, which only "verify"
     # reads (fifth element: the gate that must catch them)
     ("mega65.vhd  C_MENU_VOLUME_100 one line too low", _MEGA,
-     "constant C_MENU_VOLUME_100             : natural := 50;",
-     "constant C_MENU_VOLUME_100             : natural := 51;", "verify"),
+     "constant C_MENU_VOLUME_100             : natural := 40;",
+     "constant C_MENU_VOLUME_100             : natural := 41;", "verify"),
     ("mega65.vhd  C_MENU_VOLUME one line too short", _MEGA,
-     "subtype  C_MENU_VOLUME is natural range 70 downto 50;",
-     "subtype  C_MENU_VOLUME is natural range 69 downto 50;", "verify"),
-    ("mega65.vhd  C_MENU_SLOT2_ROM points to the line above the types", _MEGA,
-     "constant C_MENU_SLOT2_ROM              : natural := 24;",
-     "constant C_MENU_SLOT2_ROM              : natural := 23;", "verify"),
+     "subtype  C_MENU_VOLUME is natural range 60 downto 40;",
+     "subtype  C_MENU_VOLUME is natural range 59 downto 40;", "verify"),
+    ("mega65.vhd  C_MENU_FF_133 points to 400%", _MEGA,
+     "constant C_MENU_FF_133                 : natural := 29;",
+     "constant C_MENU_FF_133                 : natural := 28;", "verify"),
+    ("mega65.vhd  C_MENU_ORIENT_VERT180 points to the line below the group", _MEGA,
+     "constant C_MENU_ORIENT_VERT180         : natural := 9;",
+     "constant C_MENU_ORIENT_VERT180         : natural := 10;", "verify"),
     ("mega65.vhd  C_MENU_HDMI_FLT_SCANLINES points to CRT (S-Video)", _MEGA,
-     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 107;",
-     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 108;", "verify"),
+     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 97;",
+     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 98;", "verify"),
     ("config.vhd  Scanlines is not the default filter", _CFG,
      "OPTM_G_HDMI_FILTER + OPTM_G_STDSEL,", "OPTM_G_HDMI_FILTER,", "verify"),
-    ("config.vhd  ROM A only for the type ROM (fatal 0014 on the hardware)", _CFG,
-     "OPTM_G_ROM_A + OPTM_G_LOAD_ROM,",
-     "OPTM_G_ROM_A + OPTM_G_LOAD_ROM + OPTM_DEP(OPTM_G_SLOT1, 0),", "verify"),
-    ("config.vhd + model  ROM A only for the type ROM in both (the P1b fatal 0014)",
+    ("config.vhd  Cartridge only for Horz (a fatal 0002 on the hardware)", _CFG,
+     "OPTM_G_CART + OPTM_G_LOAD_ROM + OPTM_G_START,",
+     "OPTM_G_CART + OPTM_G_LOAD_ROM + OPTM_G_START + OPTM_DEP(OPTM_G_ORIENT, 0),", "verify"),
+    ("config.vhd + model  Cartridge only for Horz in both (as MSX P1b fatal 0014)",
      (_CFG, "M2M/rom/tests/menu_test.py"),
-     ("OPTM_G_ROM_A + OPTM_G_LOAD_ROM,", "\nCORE_DEPS = {}\n"),
-     ("OPTM_G_ROM_A + OPTM_G_LOAD_ROM + OPTM_DEP(OPTM_G_SLOT1, 0),",
-      "\nCORE_DEPS = {20: ('SLOT1', 0b0001)}\n"), "verify"),
+     ("OPTM_G_CART + OPTM_G_LOAD_ROM + OPTM_G_START,", "\nCORE_DEPS = {}\n"),
+     ("OPTM_G_CART + OPTM_G_LOAD_ROM + OPTM_G_START + OPTM_DEP(OPTM_G_ORIENT, 0),",
+      "\nCORE_DEPS = {2: ('ORIENT', 0b0001)}\n"), "verify"),
     ("menu_test.py  the boot check ignores load and help lines (self-test)",
      "M2M/rom/tests/menu_test.py",
      "                or special[i]):                   # class 4: special line\n            return",
      "                or 0):                            # class 4: special line\n            return", "verify"),
     ("config.vhd  OPTM_DY one line short", _CFG,
-     "constant OPTM_DY           : natural := 30;",
-     "constant OPTM_DY           : natural := 29;", "verify"),
-    ("config.vhd  a cartridge type label changed", _CFG,
-     '" MegaSCC+ 1MB\\n"', '" MegaSCC+ 1 MB\\n"', "verify"),
+     "constant OPTM_DY           : natural := 27;",
+     "constant OPTM_DY           : natural := 26;", "verify"),
+    ("config.vhd  an orientation label changed", _CFG,
+     '" Vert180\\n"', '" Vert 180\\n"', "verify"),
+    ("config.vhd + model  Horz and Vert labels swapped in both (wrong status values)",
+     (_CFG, "M2M/rom/tests/menu_test.py"),
+     ('   " Horz\\n"                      &\n   " Vert\\n"                      &',
+      "    (' Horz',                      'ORIENT',      ['STDSEL']),\n    (' Vert',                      'ORIENT',      []),"),
+     ('   " Vert\\n"                      &\n   " Horz\\n"                      &',
+      "    (' Vert',                      'ORIENT',      ['STDSEL']),\n    (' Horz',                      'ORIENT',      []),"), "verify"),
+    ("config.vhd  Horz and Vert swapped (status value 0 would be Vert)", _CFG,
+     '   " Horz\\n"                      &\n   " Vert\\n"                      &',
+     '   " Vert\\n"                      &\n   " Horz\\n"                      &', "verify"),
 ] + [
     # the menu heap of m2m-rom.asm, see heap_check(): every mutant must be
     # caught by verify and by run
     (desc, "CORE/m2m-rom/m2m-rom.asm", old, new, ("verify", "run"))
     for desc, old, new in (
-        ("H1  the sizes of a menu heap that is too small (2224 / 27984 / 4944)",
-         (_MHS, _HS_DBG, _HS_REL), _heap_sizes(2224)),
-        ("H2  HEAP_SIZE 27648 with MENU_HEAP_SIZE 2624 (into the stack area)",
+        ("H1  the sizes of a menu heap that is too small (2304 / 27904 / 4864)",
+         (_MHS, _HS_DBG, _HS_REL), _heap_sizes(2304)),
+        ("H2  HEAP_SIZE 27840 with MENU_HEAP_SIZE 2432 (into the stack area)",
          _HS_REL,
-         "HEAP_SIZE       .EQU 27648                      ; 30208 - 2624 = 27584"),
-        ("H3  MENU_HEAP_SIZE 2560, consistent everywhere (146 words headroom)",
+         "HEAP_SIZE       .EQU 27840                      ; 30208 - 2432 = 27776"),
+        ("H3  MENU_HEAP_SIZE 2368, consistent everywhere (161 words headroom)",
          (_MHS, _HS_DBG, _HS_REL,
-          "write 30208-2624=27584", "; 2624 words comfortably fit",
-          "leaving 210 words of"),
-         _heap_sizes(2560) + (
-          "write 30208-2560=27648", "; 2560 words comfortably fit",
-          "leaving 146 words of")),
-        ("H4  MENU_HEAP_SIZE 2588, consistent everywhere (174 words headroom)",
+          "write 30208-2432=27776", "; 2432 words comfortably fit",
+          "leaving 225 words of"),
+         _heap_sizes(2368) + (
+          "write 30208-2368=27840", "; 2368 words comfortably fit",
+          "leaving 161 words of")),
+        ("H4  MENU_HEAP_SIZE 2384, consistent everywhere (177 words headroom)",
          (_MHS, _HS_DBG, _HS_REL,
-          "write 30208-2624=27584", "; 2624 words comfortably fit",
-          "leaving 210 words of"),
-         _heap_sizes(2588) + (
-          "write 30208-2588=27620", "; 2588 words comfortably fit",
-          "leaving 174 words of")),
-        ("H5  HEAP_SIZE of the branch without RELEASE left at 4608",
+          "write 30208-2432=27776", "; 2432 words comfortably fit",
+          "leaving 225 words of"),
+         _heap_sizes(2384) + (
+          "write 30208-2384=27824", "; 2384 words comfortably fit",
+          "leaving 177 words of")),
+        ("H5  HEAP_SIZE of the branch without RELEASE left at 4800",
          _HS_DBG,
-         "HEAP_SIZE       .EQU 4608                       ; 7168 - 2624 = 4544"),
+         "HEAP_SIZE       .EQU 4800                       ; 7168 - 2432 = 4736"),
         ("H6  stale line count in the comment at the stack",
-         "; line (144 lines today),", "; line (143 lines today),"),
+         "; line (134 lines today),", "; line (133 lines today),"),
         ("H7  stale submenu count in the comment above MENU_HEAP_SIZE",
-         "144 items, 8 submenus and a", "144 items, 7 submenus and a"),
+         "134 items, 9 submenus and a", "134 items, 8 submenus and a"),
         ("H8  stale item count in the comment above MENU_HEAP_SIZE",
-         "fit the current menu: 144 items", "fit the current menu: 143 items"),
+         "fit the current menu: 134 items", "fit the current menu: 133 items"),
         ("H9  stale length of OPTM_ITEMS in the comment above MENU_HEAP_SIZE",
-         "(1478 now)", "(1488 now)"),
+         "(1389 now)", "(1399 now)"),
         ("H10 stale peak in the comment above MENU_HEAP_SIZE",
-         "Peak use is 2076 + 338 = 2414, leaving 210",
-         "Peak use is 2086 + 338 = 2424, leaving 200"),
+         "Peak use is 1947 + 260 = 2207, leaving 225",
+         "Peak use is 1957 + 260 = 2217, leaving 215"),
     )
 ]
 
