@@ -105,6 +105,25 @@ These were Paolo's to take; he was away, so the (Recommended) option was taken:
     `lynxboot.img` is never committed or downloaded.
 13. R6 only in P1; R3 later.
 
+## Hardware test (R6)
+
+The bitstream and the SD card files are in `~/builds/lynx/<build>/` on nasone (`sd/lynx/`:
+the settings file `lynxmega65-P1.cfg` and the test cartridge `lynxtest.lnx`; the boot ROM is
+not included). On the SD card: `/lynx/lynxboot.img` (your own dump, 512 bytes; upstream lists
+MD5 FCD403DB69F54290B51035D82F835E7B), the two files above, and cartridges (`.lnx`).
+
+1. Without `/lynx/lynxboot.img`: the core shows the "no boot ROM" message; Return continues.
+2. With the boot ROM: the core starts; the Help menu opens; the picture is 4:3 and centred.
+3. Load `/lynx/lynxtest.lnx` (menu "Cartridge"): eight green bands (a red band names the
+   failed part: CPU, MATH, SPRITE, TIMER, IRQ, AUDIO, CART), and a steady tone.
+4. A commercial `.lnx` game: it starts; D-pad (cursor keys or a joystick in port 1 or 2),
+   A (Left Shift or fire), B (MEGA), Option 1 / 2 (1 / 2), Pause (Space), sound.
+5. Menu: Orientation, Double size, Flickerblend, Fast forward (TAB), Volume, Pause when menu
+   open.
+6. Eject (Space on the Cartridge line): the game stops, the core shows no cartridge.
+7. Errors: a file over 512 KB + 64 bytes shows "File too big", an empty file "File is empty".
+8. Settings are kept after reloading the core.
+
 ## Open issues / next
 
 * Full-design elaboration, then the xsim boot test, the Shell callbacks test, the R6 build.
