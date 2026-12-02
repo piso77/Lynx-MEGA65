@@ -104,5 +104,10 @@ plain_end:
 nmi_irq:
         rti
 
+; The core does not fetch the reset vector: after a reset its CPU starts at $FF80 (cpu.vhd,
+; PC <= x"FF80"), where the reset vector of the real boot ROM points.
+        .segment "ENTRY"
+        jmp     reset
+
         .segment "VECTORS"
         .word   nmi_irq, reset, nmi_irq
