@@ -215,8 +215,9 @@ void main(void)
     for (i = 1; i < 8; ++i)
         r[0] &= r[i];
 
+    /* not tgi_clear: the cc65 Lynx driver clears with pen 1 (green in this palette) */
     tgi_setcolor(C_BLACK);
-    tgi_clear();
+    tgi_bar(0, 0, 159, 101);
     for (i = 0; i < 8; ++i) {
         tgi_setcolor(r[i] ? C_GREEN : C_RED);
         tgi_bar(0, i * 12, 159, i * 12 + 11);
