@@ -15,7 +15,7 @@ of MSX-MEGA65 e7121eb (Shell of C16-MEGA65 V2.1, QNICE 5ccb507). Plan and P0 num
 | `menu_test.py verify` (golden Lynx menu model) | OK, see below |
 | Full-design xsim elaboration (`CORE/sim/elab_top.sh`) | PASS: mega65_core complete, 0 warnings; mega65_r6 static elaboration (then a known xelab crash in the M2M framework) |
 | xsim error paths of the loader (empty, too big, eject) | PASS |
-| xsim boot test with the test cartridge (`CORE/sim/run_sim.sh`) | in progress |
+| xsim boot test with the test cartridge (`CORE/sim/run_sim.sh`) | PASS: all 8 result bands green, screen checked pixel by pixel; corrupted-cartridge mutant caught |
 | Shell callbacks test (`CORE/m2m-rom/tests/lynx_callbacks_test.py`) | PASS: 32 checks, 16 mutants killed |
 | R6 build (`~/builds/lynx/build.sh` through the slot wrapper) | `main-4378ebd5`: timing met on the first pass (WNS +0.282, WHS +0.051) |
 
@@ -74,6 +74,20 @@ of MSX-MEGA65 e7121eb (Shell of C16-MEGA65 V2.1, QNICE 5ccb507). Plan and P0 num
   "File is empty"), header file of 512 KB + 65 bytes and headerless file of 512 KB + 1 byte
   (error 1 "File too big"), each followed by an eject that zero-fills the 512 KB in 8.193 ms
   (262144 words) and then answers "idle". 27.7 ms simulated in 69 s.
+* xsim, the whole bench (`run_sim.sh run +errors +eject`, default run_ms 300): PASS. Boot ROM
+  auto-load, the three error loads with their ejects, the 512 KB test cartridge, then the
+  cartridge runs on the stub boot ROM: all eight result bands green (overall, CPU, MATH,
+  SPRITE, TIMER, IRQ, AUDIO, CART), each band one colour over all its 24 x 320 canvas pixels, 0
+  pixels not black outside the bands, the screen unchanged for 9 frames in a row, audio square
+  wave -2048 .. +2048, then the eject (262144 zero words). 406.3 ms simulated, 24 frames,
+  1,310,752 ioctl words (the cartridge plus four zero fills), each checked.
+* xsim mutant (`+cart=` the test cartridge with one byte of block 255 flipped, `+expect_fail`):
+  overall and CART red, the other six green, so the bench catches a wrong cartridge byte.
+* Found by the boot runs: the core starts its CPU at $FF80, not at the reset vector, so the
+  stub boot ROM got a jump there (ba00e7b); a frame read while the cartridge draws its bands
+  tears (no buffer video), so the bench now waits for a still screen (fdc1c76); the cc65 TGI
+  `tgi_clear` fills with pen 1 (green in the test palette), so the test cartridge clears with a
+  black bar (242259d). None of them was a fault of the port.
 * xsim, the boot ROM auto-load: 512 bytes in 0.072 ms, 512 writes into the core, each checked.
 * xsim, the cartridge load: the 524352-byte test cartridge in 73.4 ms (140 ns per byte), 262176
   words written, each word checked against the file; parser answer "ready".
@@ -150,8 +164,10 @@ MD5 FCD403DB69F54290B51035D82F835E7B), the two files above, and cartridges (`.ln
 
 1. Without `/lynx/lynxboot.img`: the core shows the "no boot ROM" message; Return continues.
 2. With the boot ROM: the core starts; the Help menu opens; the picture is 4:3 and centred.
-3. Load `/lynx/lynxtest.lnx` (menu "Cartridge"): eight green bands (a red band names the
-   failed part: CPU, MATH, SPRITE, TIMER, IRQ, AUDIO, CART), and a steady tone.
+3. Load `/lynx/lynxtest.lnx` (menu "Cartridge"): eight green bands on black (a red band
+   names the failed part: CPU, MATH, SPRITE, TIMER, IRQ, AUDIO, CART), and a steady tone.
+   The `lynxtest.lnx` next to the build is the one of 242259d (copied after the build; the
+   cartridge is not part of the bitstream).
 4. A commercial `.lnx` game: it starts; D-pad (cursor keys or a joystick in port 1 or 2),
    A (Left Shift or fire), B (MEGA), Option 1 / 2 (1 / 2), Pause (Space), sound.
 5. Menu: Orientation, Double size, Flickerblend, Fast forward (TAB), Volume, Pause when menu
