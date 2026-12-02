@@ -14,8 +14,9 @@ of MSX-MEGA65 e7121eb (Shell of C16-MEGA65 V2.1, QNICE 5ccb507). Plan and P0 num
 | Shell ROM build (`make_rom.sh`) | OK: 19359/28672 words, strings 8175/16384, filter ROM 768 words |
 | `menu_test.py verify` (golden Lynx menu model) | OK, see below |
 | Full-design xsim elaboration (`CORE/sim/elab_top.sh`) | in progress |
-| xsim boot test with the test cartridge (`CORE/sim`) | next |
-| Shell callbacks test (`CORE/m2m-rom/tests`) | next |
+| xsim error paths of the loader (empty, too big, eject) | PASS |
+| xsim boot test with the test cartridge (`CORE/sim/run_sim.sh`) | in progress |
+| Shell callbacks test (`CORE/m2m-rom/tests/lynx_callbacks_test.py`) | PASS: 32 checks, 16 mutants killed |
 | R6 build (`~/builds/lynx/build.sh` through the slot wrapper) | after the sims |
 
 ## The port
