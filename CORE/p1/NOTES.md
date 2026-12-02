@@ -99,6 +99,21 @@ The RTL is that of HEAD: the commits after 4378ebd change only the bench.
   `lynx_core.sv:186` 8-689 width 32 vs 14 on `pixel_out_addr` (the integer that xsim needs on
   this VHDL integer port; only bits 13:0 are used, so the netlist is the same).
 
+* Block RAM (synthesis mapping report and the cell count: 246 RAMB36 + 25 RAMB18 = 258.5
+  tiles), every RTL memory of the port is there, nothing was optimized away:
+
+  | RAM | Where | Size | BRAM |
+  |-----|-------|------|-----:|
+  | boot ROM | `memorymux/ilynxboot` | 512 x 8 | 1 RAMB18 |
+  | cartridge | `lynx_core.sv` `cartmem` | 256K x 16 = 512 KB | 128 RAMB36 |
+  | FPS overlay digits | `fpsoverlay` `col_reg` (5) | tables | 5 RAMB18 |
+  | framebuffers (3) | `lynx_core.sv` `vram1..3` | 16,320 x 12 each | 18 RAMB36 |
+  | M2M framework | QNICE ROM 16 + RAM 16, file browser names 32, OSM, ascal, Hq2x, FIFOs | | 84 RAMB36 + 19 RAMB18 |
+  | system RAM | `memorymux/iram` | 64K x 8, true dual port | 16 RAMB36 |
+
+  The Lynx part is 165 tiles (P0: 164.5; P0 had 3 RAMB18 for the FPS digits plus 1 for the
+  register shadow, here the digits take 5 and the shadow went to LUTs).
+
 ## Decisions to review
 
 These were Paolo's to take; he was away, so the (Recommended) option was taken:
