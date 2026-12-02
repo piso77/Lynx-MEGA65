@@ -66,7 +66,11 @@ module lynx_core (
 );
 
 // MEGA65: declared before their first use (xsim makes undeclared nets 1 bit wide)
-wire [13:0] pixel_addr;
+// LynxTop pixel_out_addr is a VHDL integer (0 to 16319): an integer here (xsim rejects a
+// vector on an integer port, Quartus and Vivado synthesis accept both)
+integer     pixel_addr_int;
+integer     ss_number = 0;
+wire [13:0] pixel_addr = pixel_addr_int[13:0];
 wire [11:0] pixel_data;
 wire        pixel_we;
 reg  [1:0]  orientation = 0;
@@ -179,7 +183,7 @@ LynxTop LynxTop (
 	.bios_wr          (bios_wr    ),
 
 	// Video
-	.pixel_out_addr   (pixel_addr),        // integer range 0 to 16319; -- address for framebuffer
+	.pixel_out_addr   (pixel_addr_int),    // integer range 0 to 16319; -- address for framebuffer
 	.pixel_out_data   (pixel_data),        // RGB data for framebuffer
 	.pixel_out_we     (pixel_we),          // new pixel for framebuffer
 
@@ -210,7 +214,7 @@ LynxTop LynxTop (
 	.increaseSSHeaderCount(1'b1),
 	.save_state       (1'b0),
 	.load_state       (1'b0),
-	.savestate_number (0),
+	.savestate_number (ss_number),         // integer port: an integer (xsim)
 	.state_loaded     (),
 
 	.SAVE_out_Din     (),

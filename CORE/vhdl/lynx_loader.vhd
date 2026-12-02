@@ -365,6 +365,9 @@ begin
                            main_resp_st  <= C_CSR_RESP_IDLE;
                            main_resp_err <= C_ERR_NONE;
                            if main_loaded = '1' or main_download = '1' then
+                              -- the parser stays busy until the memory is cleared: the Shell
+                              -- (CRTROM_M_UNLD) polls for "idle" before it goes on
+                              main_resp_st  <= C_CSR_RESP_PARSING;
                               main_download <= '1';
                               main_hold_ok  <= '0';
                               main_addr     <= (others => '0');
@@ -430,6 +433,7 @@ begin
             when S_END_EJECT =>
                main_download <= '0';
                main_loaded   <= '0';
+               main_resp_st  <= C_CSR_RESP_IDLE;
                main_state    <= S_IDLE;
 
          end case;

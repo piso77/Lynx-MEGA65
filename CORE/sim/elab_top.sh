@@ -26,43 +26,14 @@ for k, p in files:
     print(k, p)
 PY
 echo "$(wc -l < files.txt) files"
-awk '$1=="v"  {print $2}' files.txt > v.txt;  echo "$XILINX_VIVADO/data/verilog/src/glbl.v" >> v.txt
-awk '$1=="sv" {print $2}' files.txt > sv.txt
-# Verilog files as SystemVerilog: audio_out.v declares in unnamed blocks, which Vivado
-# synthesis accepts and plain xvlog does not
-nice xvlog -sv --relax $(cat v.txt) > xvlog_v.log 2>&1 || { grep ERROR xvlog_v.log | head; exit 1; }
-nice xvlog -sv --relax $(cat sv.txt) > xvlog_sv.log 2>&1 || { grep ERROR xvlog_sv.log | head; exit 1; }
-# VHDL: the project order is not a compile order (Vivado sorts VHDL itself). Find one: compile
-# the files that are left in passes until a pass makes no progress, then compile once more in
-# the order found, into a clean library (a unit compiled twice would leave stale users)
-compile_one() {   # <kind> <file> <log>; stdin from /dev/null, xvhdl reads it
-    case $1 in
-        vhdl)   nice xvhdl --relax "$2" >> "$3" 2>&1 < /dev/null ;;
-        vhdl08) nice xvhdl --2008 --relax "$2" >> "$3" 2>&1 < /dev/null ;;
-    esac
-}
-awk '$1 ~ /^vhdl/' files.txt > left.txt; : > order.txt; : > passes.log
-while [ -s left.txt ]; do
-    : > next.txt
-    while read -r k p; do
-        # a VHDL-93 file that xvhdl rejects is tried as VHDL-2008: Vivado synthesis is lenient in
-        # its VHDL-93 mode (hread in M2M tdp_ram.vhd) and skips translate_off trace code that
-        # needs to_hstring (upstream export.vhd, gpu.vhd, lynxTop.vhd); xvhdl compiles both
-        if compile_one "$k" "$p" passes.log; then echo "$k $p" >> order.txt
-        elif [ "$k" = vhdl ] && compile_one vhdl08 "$p" passes.log; then echo "vhdl08 $p" >> order.txt
-        else echo "$k $p" >> next.txt; fi
-    done < left.txt
-    if cmp -s left.txt next.txt; then
-        echo "no compile order for:"; cat next.txt
-        while read -r k p; do : > one.log; compile_one "$k" "$p" one.log || true; grep ERROR one.log | head -3; done < next.txt
-        exit 1
-    fi
-    mv next.txt left.txt
-done
-rm -rf xsim.dir/xil_defaultlib.vhdl_tmp 2>/dev/null || true
-: > xvhdl.log
-while read -r k p; do compile_one "$k" "$p" xvhdl.log || { grep ERROR xvhdl.log | head; exit 1; }; done < order.txt
-echo "VHDL: $(wc -l < order.txt) files compiled, as VHDL-2008 in xsim only: $(grep -c . <(comm -13 <(awk '$1=="vhdl08"{print $2}' files.txt | sort) <(awk '$1=="vhdl08"{print $2}' order.txt | sort)))"
+# xelab rejects a case on std_logic_vector without "others" (QNICE cycle_counter.vhd), which
+# Vivado synthesis accepts: compile a copy with "when others" instead (xsim only)
+sed 's/when "11" => data_out <= "00000000000000" \& cycle_is_counting \& .0.;/when others => data_out <= "00000000000000" \& cycle_is_counting \& '"'"'0'"'"';/' \
+    "$CORE/../M2M/QNICE/vhdl/cycle_counter.vhd" > cycle_counter_sim.vhd
+grep -q 'when others => data_out' cycle_counter_sim.vhd || { echo "cycle_counter patch failed"; exit 1; }
+sed -i "s#^\(vhdl[0-9]*\) .*/M2M/QNICE/vhdl/cycle_counter.vhd\$#\1 $WORK/cycle_counter_sim.vhd#" files.txt
+echo "v $XILINX_VIVADO/data/verilog/src/glbl.v" >> files.txt   # unisim Verilog primitives need glbl
+"$SIM/xsim_compile.sh" files.txt
 nice xelab --relax -debug off -timescale 1ns/1ps -L unisim -L unisims_ver -L xpm mega65_r6 glbl -s top \
     > xelab.log 2>&1 || { grep -E "ERROR" xelab.log | head -20; exit 1; }
 echo "xelab OK, warnings: $(grep -c WARNING xelab.log)"
