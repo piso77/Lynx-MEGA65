@@ -17,7 +17,7 @@ of MSX-MEGA65 e7121eb (Shell of C16-MEGA65 V2.1, QNICE 5ccb507). Plan and P0 num
 | xsim error paths of the loader (empty, too big, eject) | PASS |
 | xsim boot test with the test cartridge (`CORE/sim/run_sim.sh`) | in progress |
 | Shell callbacks test (`CORE/m2m-rom/tests/lynx_callbacks_test.py`) | PASS: 32 checks, 16 mutants killed |
-| R6 build (`~/builds/lynx/build.sh` through the slot wrapper) | after the sims |
+| R6 build (`~/builds/lynx/build.sh` through the slot wrapper) | `main-4378ebd5`: timing met on the first pass (WNS +0.282, WHS +0.051) |
 
 ## The port
 
@@ -77,6 +77,27 @@ of MSX-MEGA65 e7121eb (Shell of C16-MEGA65 V2.1, QNICE 5ccb507). Plan and P0 num
 * xsim, the boot ROM auto-load: 512 bytes in 0.072 ms, 512 writes into the core, each checked.
 * xsim, the cartridge load: the 524352-byte test cartridge in 73.4 ms (140 ns per byte), 262176
   words written, each word checked against the file; parser answer "ready".
+
+### R6 build `main-4378ebd5` (2026-12-02)
+
+`~/builds/lynx/main-4378ebd5/`, bitstream `lynx-main-4378ebd5-r6.bit`, SD files in `sd/lynx/`.
+The RTL is that of HEAD: the commits after 4378ebd change only the bench.
+
+| | LUT | FF | BRAM tiles | DSP | WNS ns | WHS ns |
+|---|---:|---:|---:|---:|---:|---:|
+| P0 prediction (core + 512 KB BRAM cartridge + framework) | 25-26k | | 259-261 | 66 | | |
+| `main-4378ebd5` | 22,737 (17.0 %) | 17,970 (6.7 %) | 258.5 (70.8 %) | 68 (9.2 %) | +0.282 | +0.051 |
+
+* Timing met on the first pass, no re-roll. Per clock: main_clk (the Lynx, 64 MHz) WNS
+  +3.381 / WHS +0.051, qnice_clk +0.614, hdmi_clk +2.049, hr_clk +1.903, hr_rwds +0.424 / WHS
+  +0.081; the worst path is the HyperRAM read (hr_rwds -> hr_clk, +0.282, framework).
+* Warnings: 0 critical; 0 Synth 8-11241 (implicit nets); `sv_vhdl_defaults.sh` clean. Synth
+  8-7071 (4), 8-7023 (3) and 8-3848 (10) are all in the M2M framework (video_freezer,
+  scandoubler, ascal, the keyboard JTAG pins of the top), the usual ones (MSX P1b: 40 / 17 /
+  17). In the port's own files three: `lynxTop.vhd:791` buffer port on an out port (upstream,
+  savestates tied off), `gpu.vhd:1256` PenIndex in registers (upstream), and
+  `lynx_core.sv:186` 8-689 width 32 vs 14 on `pixel_out_addr` (the integer that xsim needs on
+  this VHDL integer port; only bits 13:0 are used, so the netlist is the same).
 
 ## Decisions to review
 
