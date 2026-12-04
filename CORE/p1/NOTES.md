@@ -196,3 +196,18 @@ MD5 FCD403DB69F54290B51035D82F835E7B), the two files above, and cartridges (`.ln
 * BS93 homebrew (`.o`): the core starts it at its load address without the boot ROM; untested.
 * The stub boot ROM of the simulation only starts cartridges built by cc65 (it cannot decrypt);
   commercial cartridges need the real boot ROM, on the hardware.
+
+## Known framework bug: a rejected file leaves its menu line marked (2026-12-04)
+
+Found on the MSX core (MSX-MEGA65, P2 retest step 7, build main-9ebe0b23): when the core's
+loader rejects a file after the Shell has loaded it (parse status "error"), the menu line
+afterwards reads "<name>: <name>:<Load>" with the loaded marker. HANDLE_CRTROM_M
+(M2M/rom/crts-and-roms.asm) sets the CSR status "OK" and the "loaded" flag before the core
+parses the file, and nothing undoes them after the error, although the rejected file has
+already overwritten what the slot held before. Upstream has the same code (MiSTer2MEGA65
+develop 86de3aa, C64MEGA65 develop, MyFirstM2M, as of the last sync).
+
+This port is affected: `CORE/vhdl/lynx_loader.vhd` can answer "error" after the load. It is not fixed here yet:
+take the MSX fix (the Shell unloads the slot after a rejected file, as Space on a loaded line
+does; see MSX-MEGA65 CORE/p2/NOTES.md) in the next phase, and check first what this loader
+does with the status "idle" after an error.
