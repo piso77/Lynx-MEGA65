@@ -211,3 +211,22 @@ This port is affected: `CORE/vhdl/lynx_loader.vhd` can answer "error" after the 
 take the MSX fix (the Shell unloads the slot after a rejected file, as Space on a loaded line
 does; see MSX-MEGA65 CORE/p2/NOTES.md) in the next phase, and check first what this loader
 does with the status "idle" after an error.
+
+**Update 2026-12-05: fix it at the first rebuild.** The MSX fix (MSX-MEGA65 `f945f78`, build
+main-f945f78b) passed its hardware retest on 2026-12-05. Paolo's decision: this port takes it
+with its first rebuild, whatever that rebuild is for (not only with the next phase); no
+upstream report for now. This port's `M2M/rom/shell.asm` is byte-identical to the one the fix
+was made on (MSX-MEGA65 `f3c07d2`), and the M2M part of the commit applied cleanly here
+(`git apply --check`, 2026-12-05):
+
+    git -C ../MSX-MEGA65 format-patch -1 f945f78 --stdout -- M2M | git apply --index
+
+That brings `M2M/rom/shell.asm`, `M2M/rom/crts-and-roms.asm` and the Shell tests
+(`mount_reject_test.py` with its device model, a `strrom_test.py` change, the tests README);
+the MSX xsim bench (`CORE/sim/tb_stage.sv`) stays out. Then, before the build: run
+`M2M/rom/tests` in the QNICE emulator; the check above (this loader and the status "idle"
+after an error); one xsim run in which this loader rejects a file after loading (as the reject
+runs in MSX-MEGA65 `CORE/sim/tb_stage.sv`: the picture matches the frame from before the file,
+and the slot ends empty); Shell ROM size and timing against the previous build. The build's
+hardware list gets the retest items of MSX-MEGA65 `CORE/p2/NOTES.md` ("Retest list for
+main-f945f78b"), adapted to this core's slots.
