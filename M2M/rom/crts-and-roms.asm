@@ -526,7 +526,9 @@ _CRTROM_MLSTGTR DECRB
 ; Output:
 ;    R8: 0=OK, otherwise error code
 ;    R9: 0=OK, otherwise pointer to error string that is only readable,
-;              if the correct CRT/ROM device is being set
+;              if the correct CRT/ROM device is being set; this pointer is
+;              always CRTROM_CSR_ERR_STRT, and HANDLE_MOUNTING (shell.asm)
+;              tells a parse error from a PREP_LOAD_IMAGE rejection by it
 ;   R10: unchanged
 ; ----------------------------------------------------------------------------
 
@@ -614,6 +616,8 @@ _HNDLCRTROM_R   MOVE    R2, R10                 ; R10: unchanged
 ;
 ; Called by the core via its UNLOAD_CRTROM callback (see shell.asm,
 ; HANDLE_MOUNTING), because the core knows the side effects, e.g. a reset.
+; HANDLE_MOUNTING also calls it directly after the core rejected a file that
+; was already loaded (see crtrom-reject-unload in shell.asm).
 ;
 ; Input:  R8: CRT/ROM id
 ; Output: none, all registers remain unchanged

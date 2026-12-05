@@ -234,7 +234,9 @@ PINS = {
     # an error string of the CRT/ROM device (address >= M2M$RAMROM_DATA) is
     # copied with strlen and strcpy; handles are below 0x7000 and go directly
     # to SCR$PRINTSTR. SCR$CLRINNER does not touch R8 and R9 (see
-    # check_aware_routines).
+    # check_aware_routines). R9 is also kept in R3, which is only compared
+    # with CRTROM_CSR_ERR_STRT (crtrom-reject-unload); a handle is below
+    # 0x7000, never equal to it, and is not read through.
     "handle_mounting": ("M2M/rom/shell.asm", [
         "RSUB LOAD_IMAGE, 1",
         "CMP 0, R8",
@@ -242,6 +244,7 @@ PINS = {
         "RSUB SCR$CLRINNER, 1",
         "MOVE R8, R0",
         "MOVE R9, R1",
+        "MOVE R9, R3",
         "MOVE HM_KEYREAD, R8",
         "MOVE 1, @R8",
         "MOVE ERR_CODE, R8",

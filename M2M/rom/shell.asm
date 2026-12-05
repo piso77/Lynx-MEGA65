@@ -230,6 +230,9 @@ MAIN_LOOP       RSUB    HANDLE_IO, 1            ; IO handling (e.g. vdrives)
 ; window after a failed SD card mount or after a failed LOAD_IMAGE), it sets
 ; HM_KEYREAD (shell_vars.asm), in both modes: at the end of an invisible
 ; session HELP_MENU then waits before it reconnects the keyboard to the core.
+; A CRT/ROM that the core rejects after it was loaded (a parse error that
+; HANDLE_CRTROM_M returns) is unloaded after its error message, see
+; crtrom-reject-unload below.
 ;
 ; Preselected file: If HM_PRESELECT (shell_vars.asm) is non-zero, then the
 ; file browser is skipped once and the zero terminated file name it points to
@@ -493,6 +496,7 @@ _HM_SDMOUNTED3  MOVE    R8, R0                  ; R8: selected file name
                 RSUB    SCR$CLRINNER, 1         ; print error message
                 MOVE    R8, R0
                 MOVE    R9, R1
+                MOVE    R9, R3                  ; R3: see _HM_SDMOUNTED5U
                 MOVE    HM_KEYREAD, R8          ; Space is read below (see
                 MOVE    1, @R8                  ; shell_vars.asm)
                 MOVE    ERR_CODE, R8
@@ -554,7 +558,40 @@ _HM_SDMOUNTED5A RSUB    HANDLE_IO, 1            ; wait for Space to be pressed
                 RSUB    KEYB$GETKEY, 1
                 CMP     M2M$KEY_SPACE, R8
                 RBRA    _HM_SDMOUNTED5A, !Z
-                RSUB    SCR$CLRINNER, 1         ; next try
+
+                ; M2M-UPSTREAM crtrom-reject-unload (MSX-MEGA65 P2,
+                ; 2026-12-04): unload a CRT/ROM that the core rejected after
+                ; it was loaded, i.e. HANDLE_CRTROM_M returned the error
+                ; string of the device (R9 = CRTROM_CSR_ERR_STRT, kept in
+                ; R3). HANDLE_CRTROM_M sets the CSR status to OK and the load
+                ; flag before the core parses the file, and the file has
+                ; already overwritten the memory of the device, so what was
+                ; loaded before is gone. Without the unload the status stays
+                ; OK and the load flag stays 1: the menu line keeps its load
+                ; marker and a stale text, and a core can stay stopped (the
+                ; MSX core holds the machine in reset after a rejected file).
+                ; CRTROM_M_UNLD sets the status to idle and clears the load
+                ; flag, so the line shows <Load> unmarked when the user
+                ; leaves the file browser, and a device that treats idle as
+                ; an eject (MSX ROM A/B, C64 cartridge) restarts without the
+                ; rejected file.
+                ; Only now: idle also makes the device forget its error code
+                ; and string, so the string must be copied and printed first.
+                ; CRTROM_M_UNLD and not the UNLOAD_CRTROM callback of the
+                ; core: the callback decides what Space on a loaded line does
+                ; and may keep a CRT/ROM loaded (the MSX core keeps the
+                ; machine, the firmware pack and the mapper database), but
+                ; here nothing valid is loaded any more.
+                ; A file that PREP_LOAD_IMAGE rejects was never loaded and
+                ; leaves the CRT/ROM as it was: no unload.
+_HM_SDMOUNTED5U CMP     1, R5                   ; CRT/ROM mode?
+                RBRA    _HM_SDMOUNTED5B, !Z     ; no
+                CMP     CRTROM_CSR_ERR_STRT, R3 ; rejected after loading?
+                RBRA    _HM_SDMOUNTED5B, !Z     ; no: by PREP_LOAD_IMAGE
+                MOVE    R7, R8                  ; R8: CRT/ROM id
+                RSUB    CRTROM_M_UNLD, 1        ; status idle, load flag 0
+
+_HM_SDMOUNTED5B RSUB    SCR$CLRINNER, 1         ; next try
                 RBRA    _HM_SDMOUNTED2, 1
 
 _HM_SDMOUNTED6A MOVE    R9, R6                  ; R6: disk image type
