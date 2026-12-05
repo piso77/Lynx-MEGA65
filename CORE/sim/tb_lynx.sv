@@ -25,7 +25,7 @@
 //                   the P2 defaults Horz, double size, buffer video, sync, Zoom-in = HDMI fit)
 // +hdmi=<720|576>   the HDMI mode of the ascal model (tb_ascal.vhd; default 720p 60 Hz); its
 //                   vsync drives the genlock of the canvas; +nohdmi: no HDMI, no vsync
-// +tags             the frame tag cartridge (lynxtest/frametag<rate>.lnx, +rate=<50|60|75>,
+// +tags             the frame tag program (lynxtest/frametag<rate>.o, BS93, +rate=<50|60|75>,
 //                   default 60): every Lynx frame has its own colour; the bench counts torn,
 //                   repeated and dropped frames on the canvas and on HDMI, checks the HDMI
 //                   picture (size, position, the marker = orientation) and the phase of the
@@ -920,7 +920,7 @@ initial begin
    if (!$value$plusargs("cart=%s", cart_name)) begin
       int rate;
       if (!$value$plusargs("rate=%d", rate)) rate = 60;
-      cart_name = tags_on ? $sformatf("lynxtest/frametag%0d.lnx", rate) : "lynxtest/lynxtest.lnx";
+      cart_name = tags_on ? $sformatf("lynxtest/frametag%0d.o", rate) : "lynxtest/lynxtest.lnx";
    end
 
    repeat (20) @(posedge clk_main);

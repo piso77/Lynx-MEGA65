@@ -1,8 +1,7 @@
 /*
  * frametag.c: the frame tag cartridge of the xsim bench (CORE/sim/tb_lynx.sv, +tags);
- * simulation only. build.sh builds one cartridge per Lynx frame rate: frametag60.lnx (cc65's
- * "60 Hz", 59.90 Hz), frametag75.lnx (74.99 Hz, the boot ROM's rate) and frametag50.lnx
- * (50.13 Hz).
+ * simulation only. build.sh builds one BS93 program per Lynx frame rate: frametag60.o (cc65's
+ * "60 Hz", 59.90 Hz), frametag75.o (74.99 Hz, the boot ROM's rate) and frametag50.o (50.13 Hz).
  *
  * The screen is pen 0 everywhere except a white L in the top-left corner (Lynx lines 0..3 of
  * columns 0..39, and lines 0..23 of columns 0..3), which shows the orientation. In every
