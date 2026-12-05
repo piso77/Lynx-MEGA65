@@ -261,3 +261,13 @@ black", which made a pass look like a failure; step 3 now describes the real pic
 
 Paolo: **all tests passed** (steps 1-8 of the hardware test list, with the boot ROM and the
 games from his collection). P1 is done on R6; `main-4378ebd5` is the P1 reference build.
+
+## Keyboard: the common rule of the console cores (Paolo, 2026-12-05)
+
+Paolo adopted one keyboard rule for all console cores (`~/mega65_stuff/port-studies/CONSOLE-KEYS.md`):
+cursor keys = D-pad, Z X C V = face buttons left to right as on the real pad, A S D = upper row,
+Q W = L R, Return = Start, Space = Select, F3 = the console reset button. **At its next build**
+this core changes: X = A, Z = B, Return = Pause (`keyboard.vhd`, the Help page, the comments);
+Left Shift, MEGA and Space are no longer used. Option 1 / 2 stay on keys 1 / 2, Tab stays fast
+forward, joystick fire stays A. Check the keys in xsim (all five buttons and the old keys idle)
+and add them to the build's hardware list.
