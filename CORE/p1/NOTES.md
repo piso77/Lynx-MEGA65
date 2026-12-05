@@ -230,3 +230,18 @@ runs in MSX-MEGA65 `CORE/sim/tb_stage.sv`: the picture matches the frame from be
 and the slot ends empty); Shell ROM size and timing against the previous build. The build's
 hardware list gets the retest items of MSX-MEGA65 `CORE/p2/NOTES.md` ("Retest list for
 main-f945f78b"), adapted to this core's slots.
+
+## Test files from Paolo's collection (2026-12-05)
+
+Source: a local Lynx collection on nasone (95 zips).
+Extracted into `~/builds/lynx/main-4378ebd5/sd/lynx/` (outside git), with a `README.txt` that
+names ten good first tests:
+
+- `lynxboot.img`: from "[BIOS] Atari Lynx (USA, Europe)", 512 bytes. Its MD5,
+  FCD403DB69F54290B51035D82F835E7B, is the one upstream lists.
+- `games/`: all 94 cartridges, headered `.lnx`, each at most 512 KB + 64 bytes, so the whole set
+  fits P1. Upstream emulates no cartridge EEPROM ("not used in official games, only homebrew"),
+  so an unlicensed release that saves to one cannot save.
+
+Step 1 of the hardware test (no boot ROM) now needs `lynxboot.img` renamed on the card first;
+it moved to the end of the list given to Paolo.
