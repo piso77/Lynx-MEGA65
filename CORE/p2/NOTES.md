@@ -14,10 +14,8 @@ P1 (its state, decisions and hardware results) is in `../p1/NOTES.md`.
 | `f879668` | picture: HDMI fit per orientation, genlocked canvas, Lynx held at the HDMI rate; the xsim bench |
 | this one | the bench's frame tag program as BS93, these notes |
 
-- Build `main-f8796683` (R6, from `f879668`) was started at 19:51 through `study-vivado.sh`;
-  the machine was very busy (load 25 to 37 from other agents' simulations). Its numbers are
-  in "Build" below if it ended before this run did; otherwise run the summary at the end of
-  `~/builds/lynx/main-f8796683/CORE/build.log` (or rerun `~/builds/lynx/build.sh` output).
+- Build `main-f8796683` (R6, from `f879668`; the later commit changes only notes and the
+  bench): done, timing met, numbers in "Build" below.
 - SD folder: `~/builds/lynx/main-f8796683/sd/lynx/` (see "SD card").
 - Several xsim runs were still running at the end (see "xsim results": done / pending).
 
@@ -152,8 +150,19 @@ the input window ignored, and the P2 defaults with lynxtest (`+errors +eject +no
 
 ## Build
 
-`main-f8796683` (R6): see the state above. P1 reference `main-4378ebd5`: 22,737 LUT, 17,970 FF,
-258.5 BRAM, 68 DSP, WNS +0.282, WHS +0.051.
+`main-f8796683` (R6, built 2026-12-05 19:51-20:20, timing met):
+
+| | P1 `main-4378ebd5` | P2 `main-f8796683` | change |
+|---|---|---|---|
+| BRAM tiles | 258.5 | 258.5 | 0 |
+| DSP | 68 | 68 | 0 |
+| FF | 17,970 | 18,383 | +413 (+2.3 %) |
+| LUT | 22,737 | 22,996 | +259 (+1.1 %) |
+| WHS | +0.051 | 0.053 | |
+| WNS | +0.282 | 0.428 | |
+
+The added logic: the frame-time counters and the lock window of the sync, the genlock line
+counters, the input window and the rectangle mux, the wider QNICE-to-HDMI CDC word (96 bits).
 
 ## SD card
 
