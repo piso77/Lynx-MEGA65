@@ -104,10 +104,10 @@ constant HELP_1 : string :=
 
    " Controls:\n" &
    "   Cursor keys:  D-pad\n" &
-   "   Left Shift:   A\n" &
-   "   Mega:         B\n" &
+   "   Z:            B\n" &
+   "   X:            A\n" &
+   "   Return:       Pause\n" &
    "   1, 2:         Option 1, 2\n" &
-   "   Space:        Pause\n" &
    "   Tab:          Fast forward\n" &
    "                 (hold, or tap)\n" &
    "   Joysticks:    D-pad, fire = A\n\n" &

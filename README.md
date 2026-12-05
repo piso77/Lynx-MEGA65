@@ -19,12 +19,16 @@ state of P1 in `CORE/p1/NOTES.md`.
 | MEGA65 | Lynx |
 |--------|------|
 | Cursor keys, joystick in port 1 or 2 | D-pad |
-| Left Shift, joystick fire | A |
-| MEGA | B |
+| Z | B |
+| X, joystick fire | A |
+| Return | Pause |
 | 1 / 2 | Option 1 / Option 2 |
-| Space | Pause |
-| TAB (hold) | Fast forward |
+| TAB (hold, or tap) | Fast forward |
 | Help | The menu |
+
+The keys follow the common rule of the console cores (cursor keys = D-pad, Z X = the face
+buttons left to right as on the pad, Return = Start/Pause); Left Shift, MEGA and Space are not
+used by the Lynx (P1 had A, B and Pause there).
 
 ## Layout
 
