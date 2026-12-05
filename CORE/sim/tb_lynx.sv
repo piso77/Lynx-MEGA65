@@ -16,7 +16,8 @@
 // +cart=<file>      cartridge (default lynxtest/lynxtest.lnx); +nocart: no cartridge
 // +errors           first the error paths: empty file, file too big, eject
 // +eject            after the run: eject (zero fill), check that it ends idle
-// +run_ms=<ms>      simulated time after the cartridge load (default 300)
+// +run_ms=<ms>      simulated time after the cartridge load (default 300; with +tags at least
+//                   170 at a 60 Hz canvas and 200 at 50 Hz: the tag summary needs 5 frames)
 // +frames=<prefix>  +frame_every=<n>   a frame every n frames (default 4)
 // +expect_fail      the result screen must NOT pass (a mutant run)
 //
@@ -30,7 +31,8 @@
 //                   repeated and dropped frames on the canvas and on HDMI, checks the HDMI
 //                   picture (size, position, the marker = orientation) and the phase of the
 //                   canvas to the HDMI vsync. +expect_smooth / +expect_tears / +expect_drops /
-//                   +expect_repeats: what must be seen
+//                   +expect_repeats: what must be seen; +expect_locked / +expect_free: the Lynx
+//                   frame held at the HDMI frame by "Sync core to 60 Hz", or running free
 // +reject           after the run: a file that the loader rejects after loading (headerless,
 //                   512 KB + 1 byte: "File too big"), then what the Shell does since the fix
 //                   (CRTROM_M_UNLD: status idle, the loader zero-fills), then the cartridge again
@@ -746,14 +748,26 @@ function automatic real rate_of(input int which, input realtime t0);
 endfunction
 
 // the Lynx frames since the first tagged canvas frame: their period, and the phase of each frame
-// end to the next HDMI vsync. Locked (+expect_locked): the phase stays within 1.5 canvas lines
-// (95 us; the genlock moves the canvas by whole lines); a Lynx running free drifts (59.90 Hz
-// games at 64.1667 MHz: 60.054 Hz, 15 us per frame against 60 Hz)
+// end to the next HDMI vsync, and its step from one frame to the next (modulo the HDMI period).
+// A Lynx running free has its own period, so the phase moves by the same step every frame
+// (59.90 Hz games at 64.1667 MHz: 60.056 Hz, 15.5 us per frame against 60 Hz; 50.13 Hz games
+// against 50 Hz: 104 us): +expect_free wants that, at least 8 frames, steps within 2 us of each
+// other and at least 1 us. Locked (+expect_locked): the step changes (the Lynx waits for canvas
+// line 241, or 121 unbuffered, and the genlock places each canvas frame by whole lines: its start
+// stays within a window of 2 canvas lines before the vsync, 98.16 .. 100.16 lines at 720p) and the
+// phase stays within 2.5 canvas lines (158 us). The line model of lynx_core.sv
+// (CORE/sim/lockmodel.py, 80 random phases) gives at most 1.90 lines (120 us) over 11 locked frames,
+// 720p or 576p, buffered or not; a free 59.90 Hz game spreads 155 us over 11 frames, so the earlier
+// limit of 95 us (1.5 lines) failed correct locks and a spread limit alone cannot tell the two
+// apart in a run this short: the uniform step can.
 task automatic lynx_timing();
-   int n, j;
+   int n, j, nd;
    realtime a, b;
-   real ph, pmin, pmax, per;
-   n = 0; j = 0; a = 0; b = 0; pmin = 1e12; pmax = -1e12;
+   real ph, pmin, pmax, per, prev, d, dmin, dmax, dsum, hper;
+   bit uniform, locked, free_run;
+   n = 0; j = 0; a = 0; b = 0; pmin = 1e12; pmax = -1e12; nd = 0; dmin = 1e12; dmax = -1e12; dsum = 0;
+   prev = 0;
+   hper = (hvs_t.size() > 1) ? (hvs_t[hvs_t.size() - 1] - hvs_t[0]) / (hvs_t.size() - 1) / 1000.0 : 0.0;
    foreach (lf_t[i]) begin
       if (lf_t[i] < cv_t_first) continue;
       if (n == 0) a = lf_t[i];
@@ -764,18 +778,32 @@ task automatic lynx_timing();
          ph = (hvs_t[j] - lf_t[i]) / 1000.0;
          if (ph < pmin) pmin = ph;
          if (ph > pmax) pmax = ph;
+         if (n > 1 && hper > 0) begin
+            d = ph - prev;
+            while (d > hper / 2) d -= hper;
+            while (d <= -hper / 2) d += hper;
+            if (d < dmin) dmin = d;
+            if (d > dmax) dmax = d;
+            dsum += d;
+            nd++;
+         end
+         prev = ph;
       end
    end
    per = (n > 1) ? (b - a) / (n - 1) / 1e6 : 0.0;
+   uniform  = (nd > 0) && (dmax - dmin <= 2.0);
+   free_run = (n >= 8) && uniform && (dsum / nd >= 1.0 || dsum / nd <= -1.0);
+   locked   = (n >= 8) && !free_run && (pmax - pmin <= 158.0);
    if (hdmi_mode >= 0)
-      $display("Lynx: %0d frames, period %.4f ms (%.3f Hz), frame end to the next HDMI vsync %.1f .. %.1f us (spread %.1f us)",
-               n, per, (per > 0) ? 1000.0 / per : 0.0, pmin, pmax, pmax - pmin);
+      $display("Lynx: %0d frames, period %.4f ms (%.3f Hz), frame end to the next HDMI vsync %.1f .. %.1f us (spread %.1f us), step %.1f .. %.1f us: %s",
+               n, per, (per > 0) ? 1000.0 / per : 0.0, pmin, pmax, pmax - pmin, dmin, dmax,
+               free_run ? "free" : locked ? "locked" : "neither");
    else
       $display("Lynx: %0d frames, period %.4f ms (%.3f Hz)", n, per, (per > 0) ? 1000.0 / per : 0.0);
-   if ($test$plusargs("expect_locked") && (n < 8 || pmax - pmin > 95.0)) begin
+   if ($test$plusargs("expect_locked") && !locked) begin
       $display("tb_lynx: ERROR the Lynx is not locked to the HDMI frame"); errors++;
    end
-   if ($test$plusargs("expect_free") && (n < 8 || pmax - pmin < 95.0)) begin
+   if ($test$plusargs("expect_free") && !free_run) begin
       $display("tb_lynx: ERROR the Lynx was expected to run free"); errors++;
    end
 endtask
@@ -815,14 +843,23 @@ task automatic tag_summary();
       $display("ascal memory traffic: %.1f MB/s", avl_bytes / ($realtime * 1e-9) / 1e6);
    end
    lynx_timing();
-   if (cv_frames < 5) begin $display("tb_lynx: ERROR fewer than 5 canvas frames with tags"); errors++; end
+   // the statistics need 5 counted frames: the first 3 canvas frames carry no tags yet (the
+   // program starts, and buffer video shows a Lynx frame one frame later), 2 more are skipped
+   if (cv_frames < 5) begin
+      $display("tb_lynx: ERROR fewer than 5 canvas frames with tags (+tags needs run_ms >= 170 at a 60 Hz canvas, 200 at 50 Hz)");
+      errors++;
+   end
    if (hdmi_mode >= 0 && hs_frames < 5) begin $display("tb_lynx: ERROR fewer than 5 HDMI frames with tags"); errors++; end
    if (rect_bad || marker_bad) begin $display("tb_lynx: ERROR the HDMI picture is wrong"); errors++; end
    if ($test$plusargs("expect_smooth")) begin
       if (cv_tears || cv_repeats || cv_drops || hs_tears || hs_repeats || hs_drops) begin
          $display("tb_lynx: ERROR expected every Lynx frame exactly once, untorn"); errors++;
       end
-      if (hdmi_mode >= 0 && (np < 5 || pmax - pmin > 2.0)) begin
+      // genlocked, the canvas frame starts within a window of 2 lines (98.16 .. 100.16 lines
+      // before the vsync at 720p: the vsync's place in its line and the measured period of 263
+      // or 264 lines); 2.05 leaves room for the 3-flip-flop synchronizer. Free-running it drifts
+      // 3.16 lines a frame at 720p, 56 at 576p.
+      if (hdmi_mode >= 0 && (np < 5 || pmax - pmin > 2.05)) begin
          $display("tb_lynx: ERROR the canvas is not locked to the HDMI vsync"); errors++;
       end
    end
