@@ -164,8 +164,11 @@ MD5 FCD403DB69F54290B51035D82F835E7B), the two files above, and cartridges (`.ln
 
 1. Without `/lynx/lynxboot.img`: the core shows the "no boot ROM" message; Return continues.
 2. With the boot ROM: the core starts; the Help menu opens; the picture is 4:3 and centred.
-3. Load `/lynx/lynxtest.lnx` (menu "Cartridge"): eight green bands on black (a red band
-   names the failed part: CPU, MATH, SPRITE, TIMER, IRQ, AUDIO, CART), and a steady tone.
+3. Load `/lynx/lynxtest.lnx` (menu "Cartridge"): one green block with a thin black strip
+   below it, and a steady tone. The eight result bands (overall, CPU, MATH, SPRITE, TIMER,
+   IRQ, AUDIO, CART, from the top) touch each other, so all green looks like a single block;
+   a failed part is a red stripe at its place (reference: `CORE/sim/work/full2_020.png`
+   passing, `mut3_016.png` with overall and CART failing).
    The `lynxtest.lnx` next to the build is the one of 242259d (copied after the build; the
    cartridge is not part of the bitstream).
 4. A commercial `.lnx` game: it starts; D-pad (cursor keys or a joystick in port 1 or 2),
@@ -245,3 +248,11 @@ names ten good first tests:
 
 Step 1 of the hardware test (no boot ROM) now needs `lynxboot.img` renamed on the card first;
 it moved to the end of the list given to Paolo.
+
+### Hardware: the test cartridge (2026-12-05)
+
+Paolo's photo (`~/builds/lynx/hw-photos/IMG_2497.jpeg`, build `main-4378ebd5`, the real boot
+ROM from his collection): one green block, no red stripe, as the passing xsim reference
+`full2_020.png`. The CPU, maths unit, sprite, timers, interrupt, audio channel and cartridge
+reads across 512 KB all pass with the real boot ROM. The test list said "eight green bands on
+black", which made a pass look like a failure; step 3 now describes the real picture.
