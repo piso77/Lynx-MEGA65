@@ -126,8 +126,8 @@ Done and passed:
 - The BS93 frame tag program runs from the first frame (the cc65 cartridge version needs over
   100 ms of simulated time to start, so the bench uses the BS93 one).
 - Shell: `menu_test.py run` and `verify` pass, `mutate`: all 46 mutants killed;
-  `mount_reject_test.py` PASS (16 mutants killed; the unload after a parse error costs 711
-  instructions); `CORE/m2m-rom/tests/lynx_callbacks_test.py` PASS. `strrom_test.py`: 1 of 4
+  `mount_reject_test.py` PASS (the unload after a parse error costs 711 instructions);
+  `CORE/m2m-rom/tests/lynx_callbacks_test.py` PASS, 16 mutants killed. `strrom_test.py`: 1 of 4
   checks fails, as before the fix (it pins C64 names).
 
 Pending at the end of the run (started, results in the scratchpad runs folder, which `/tmp`
