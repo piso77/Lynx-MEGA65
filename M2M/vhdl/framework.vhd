@@ -190,6 +190,11 @@ port (
    qnice_audio_mute_i      : in    std_logic;
    qnice_audio_filter_i    : in    std_logic;
    qnice_zoom_crop_i       : in    std_logic;
+   -- Lynx for MEGA65 (P2): HDMI output rectangle and ascal input window of the core, and the
+   -- HDMI vsync in the video clock domain (see M2M/vhdl/av_pipeline/digital_pipeline.vhd)
+   qnice_hdmi_orect_i      : in    std_logic_vector(48 downto 0) := (others => '0');
+   video_iwin_i            : in    std_logic_vector(48 downto 0) := (others => '0');
+   video_hdmi_vs_o         : out   std_logic;
    qnice_ascal_mode_i      : in    std_logic_vector(1 downto 0);
    qnice_ascal_polyphase_i : in    std_logic;
    qnice_ascal_triplebuf_i : in    std_logic;
@@ -898,6 +903,9 @@ begin
          qnice_scandoubler_i     => qnice_scandoubler_i,
          qnice_csync_i           => qnice_csync_i,
          qnice_zoom_crop_i       => qnice_zoom_crop_i,
+         qnice_hdmi_orect_i      => qnice_hdmi_orect_i,
+         video_iwin_i            => video_iwin_i,
+         video_hdmi_vs_o         => video_hdmi_vs_o,
          qnice_audio_filter_i    => qnice_audio_filter_i,
          qnice_audio_mute_i      => qnice_audio_mute_i,
          qnice_video_mode_i      => video_mode_to_slv(qnice_video_mode_i),

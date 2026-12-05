@@ -40,6 +40,10 @@ entity digital_pipeline is
       video_vs_i               : in  std_logic;
       video_hblank_i           : in  std_logic;
       video_vblank_i           : in  std_logic;
+      -- Lynx for MEGA65 (P2): a core-chosen input window of ascal (video clock domain): bit 48 =
+      -- use it (ascal iauto off), then himin(47:36) himax(35:24) vimin(23:12) vimax(11:0),
+      -- inclusive, counted from the first active pixel and line. All zero: auto-size as before.
+      video_iwin_i             : in  std_logic_vector(48 downto 0) := (others => '0');
       audio_clk_i              : in  std_logic;  -- 12.288 MHz
       audio_rst_i              : in  std_logic;
       audio_left_i             : in  signed(15 downto 0); -- Signed PCM format
@@ -58,6 +62,11 @@ entity digital_pipeline is
       hdmi_dvi_i               : in  std_logic;
       hdmi_video_mode_i        : in  video_mode_type;
       hdmi_crop_mode_i         : in  std_logic;
+      -- Lynx for MEGA65 (P2): a core-chosen output rectangle (HDMI clock domain), same layout as
+      -- video_iwin_i: bit 48 = use it instead of the 4:3 placement, then hmin hmax vmin vmax.
+      hdmi_orect_i             : in  std_logic_vector(48 downto 0) := (others => '0');
+      -- Lynx for MEGA65 (P2): ascal's output vsync (HDMI clock domain), for a genlocked core
+      hdmi_vs_o                : out std_logic;
       hdmi_osm_cfg_scaling_i   : in  natural range 0 to 8;
       hdmi_osm_cfg_enable_i    : in  std_logic;
       hdmi_osm_cfg_xy_i        : in  std_logic_vector(15 downto 0);
@@ -135,6 +144,11 @@ architecture synthesis of digital_pipeline is
    signal hdmi_hmax              : integer;
    signal hdmi_vmin              : integer;
    signal hdmi_vmax              : integer;
+   -- the 4:3 placement of M2M, used when hdmi_orect_i(48) = '0'
+   signal hdmi_hmin_l            : integer;
+   signal hdmi_hmax_l            : integer;
+   signal hdmi_vmin_l            : integer;
+   signal hdmi_vmax_l            : integer;
 
    -- After video_rescaler
    signal hdmi_red               : unsigned(7 downto 0);
@@ -203,7 +217,7 @@ begin
 
    -- In HDMI 4:3 mode, ignore crop (zoom-in).
    -- We are using constants here to avoid that large networks are synthesized.
-   hdmi_hmin <= 0                                                                         when hdmi_crop_mode_i = '1' else
+   hdmi_hmin_l <= 0                                                                       when hdmi_crop_mode_i = '1' else
                 (G_VIDEO_MODE_VECTOR(0).H_PIXELS-G_VIDEO_MODE_VECTOR(0).V_PIXELS*4/3)/2   when hdmi_video_mode_i = C_VIDEO_HDMI_16_9_50  else
                 (G_VIDEO_MODE_VECTOR(1).H_PIXELS-G_VIDEO_MODE_VECTOR(1).V_PIXELS*4/3)/2   when hdmi_video_mode_i = C_VIDEO_HDMI_16_9_60  else
                 0                                                                         when hdmi_video_mode_i = C_VIDEO_HDMI_4_3_50   else
@@ -213,7 +227,7 @@ begin
                 0                                                                         when hdmi_video_mode_i = C_VIDEO_SVGA_800_60   else
                 0; -- Not used
 
-   hdmi_hmax <= hdmi_video_mode.H_PIXELS-1                                                when hdmi_crop_mode_i = '1' else
+   hdmi_hmax_l <= hdmi_video_mode.H_PIXELS-1                                              when hdmi_crop_mode_i = '1' else
                 (G_VIDEO_MODE_VECTOR(0).H_PIXELS+G_VIDEO_MODE_VECTOR(0).V_PIXELS*4/3)/2-1 when hdmi_video_mode_i = C_VIDEO_HDMI_16_9_50  else
                 (G_VIDEO_MODE_VECTOR(1).H_PIXELS+G_VIDEO_MODE_VECTOR(1).V_PIXELS*4/3)/2-1 when hdmi_video_mode_i = C_VIDEO_HDMI_16_9_60  else
                 hdmi_video_mode.H_PIXELS-1                                                when hdmi_video_mode_i = C_VIDEO_HDMI_4_3_50   else
@@ -223,7 +237,7 @@ begin
                 hdmi_video_mode.H_PIXELS-1                                                when hdmi_video_mode_i = C_VIDEO_SVGA_800_60   else
                 hdmi_video_mode.H_PIXELS-1; -- Not used
 
-   hdmi_vmin <= 0                                                                         when hdmi_crop_mode_i = '1' else
+   hdmi_vmin_l <= 0                                                                       when hdmi_crop_mode_i = '1' else
                 0                                                                         when hdmi_video_mode_i = C_VIDEO_HDMI_16_9_50  else
                 0                                                                         when hdmi_video_mode_i = C_VIDEO_HDMI_16_9_60  else
                 0                                                                         when hdmi_video_mode_i = C_VIDEO_HDMI_4_3_50   else
@@ -233,7 +247,7 @@ begin
                 0                                                                         when hdmi_video_mode_i = C_VIDEO_SVGA_800_60   else
                 0; -- Not used
 
-   hdmi_vmax <= hdmi_video_mode.V_PIXELS-1                                                when hdmi_crop_mode_i = '1' else
+   hdmi_vmax_l <= hdmi_video_mode.V_PIXELS-1                                              when hdmi_crop_mode_i = '1' else
                 hdmi_video_mode.V_PIXELS-1                                                when hdmi_video_mode_i = C_VIDEO_HDMI_16_9_50  else
                 hdmi_video_mode.V_PIXELS-1                                                when hdmi_video_mode_i = C_VIDEO_HDMI_16_9_60  else
                 hdmi_video_mode.V_PIXELS-1                                                when hdmi_video_mode_i = C_VIDEO_HDMI_4_3_50   else
@@ -248,6 +262,13 @@ begin
    -- on the HDMI output. This will be removed when the
    -- M2M framework supports two different OSM VRAMs.
    hdmi_shift <= hdmi_video_mode.H_PIXELS - integer(G_VGA_DX);
+
+   -- Lynx for MEGA65 (P2): the output rectangle of the core when it gives one
+   hdmi_hmin <= to_integer(unsigned(hdmi_orect_i(47 downto 36))) when hdmi_orect_i(48) = '1' else hdmi_hmin_l;
+   hdmi_hmax <= to_integer(unsigned(hdmi_orect_i(35 downto 24))) when hdmi_orect_i(48) = '1' else hdmi_hmax_l;
+   hdmi_vmin <= to_integer(unsigned(hdmi_orect_i(23 downto 12))) when hdmi_orect_i(48) = '1' else hdmi_vmin_l;
+   hdmi_vmax <= to_integer(unsigned(hdmi_orect_i(11 downto  0))) when hdmi_orect_i(48) = '1' else hdmi_vmax_l;
+   hdmi_vs_o <= hdmi_vs;
 
    ---------------------------------------------------------------------------------------------
    -- Digital output (HDMI) - Audio part
@@ -366,11 +387,11 @@ begin
          o_lltune          => open,                         -- output
 
          -- Input video parameters
-         iauto             => '1',                          -- input
-         himin             => 0,                            -- input
-         himax             => 0,                            -- input
-         vimin             => 0,                            -- input
-         vimax             => 0,                            -- input
+         iauto             => not video_iwin_i(48),         -- input (Lynx for MEGA65: the core's window)
+         himin             => to_integer(unsigned(video_iwin_i(47 downto 36))), -- input
+         himax             => to_integer(unsigned(video_iwin_i(35 downto 24))), -- input
+         vimin             => to_integer(unsigned(video_iwin_i(23 downto 12))), -- input
+         vimax             => to_integer(unsigned(video_iwin_i(11 downto  0))), -- input
 
          -- Detected input image size
          i_hdmax           => video_hdmax_o,                -- output

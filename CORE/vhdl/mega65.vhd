@@ -99,6 +99,13 @@ entity mega65_core is
       video_hblank_o          : out   std_logic;
       video_vblank_o          : out   std_logic;
 
+      -- Lynx for MEGA65 (P2): the HDMI fit. ascal's input window (bit 48 = use it), the HDMI
+      -- output rectangle (QNICE clock domain, bit 48 = use it) and the HDMI vsync for the genlock
+      -- of the canvas (see M2M/vhdl/av_pipeline/digital_pipeline.vhd)
+      video_iwin_o            : out   std_logic_vector(48 downto 0);
+      qnice_hdmi_orect_o      : out   std_logic_vector(48 downto 0);
+      video_hdmi_vs_i         : in    std_logic := '0';
+
       --------------------------------------------------------------------------------------------------------
       -- Core Clock Domain
       --------------------------------------------------------------------------------------------------------
@@ -289,6 +296,12 @@ architecture synthesis of mega65_core is
    signal   main_orientation  : std_logic_vector(1 downto 0) := "00";  -- status[11:10]: 0 Horz, 1 Vert, 2 Vert180
    signal   main_flickerblend : std_logic_vector(1 downto 0) := "00";  -- status[31:30]: 0 off, 1 two, 2 three frames
    signal   main_ff_speed     : std_logic_vector(1 downto 0) := "00";  -- status[33:32]: 400, 133, 160, 200 %
+   signal   main_iwin         : std_logic_vector(47 downto 0);         -- the Lynx picture in the canvas
+
+   -- HDMI fit (QNICE clock domain)
+   signal   qnice_video_mode  : video_mode_type;
+   signal   qnice_portrait    : std_logic;
+   signal   qnice_orect       : std_logic_vector(47 downto 0);
 
    -- HDMI filter coefficients (C_DEV_VFILTERS, video_filters.vhd)
    signal   qnice_vfilters_data : std_logic_vector(15 downto 0);
@@ -308,7 +321,7 @@ architecture synthesis of mega65_core is
 
 begin
 
-   -- MMCME2_ADV clock generator: 64 MHz
+   -- MMCME2_ADV clock generator: 64.1667 MHz (64 MHz + 0.26 %, see globals.vhd)
    clk_inst : entity work.clk
       port map (
          sys_clk_i  => clk_i,
@@ -452,6 +465,8 @@ begin
          video_hs_o             => video_hs_o,
          video_hblank_o         => video_hblank_o,
          video_vblank_o         => video_vblank_o,
+         hdmi_vs_i              => video_hdmi_vs_i,
+         video_iwin_o           => main_iwin,
 
          -- Audio output (PCM format, signed values)
          audio_left_o           => main_audio_left_o,
@@ -587,13 +602,31 @@ begin
    -- while in the 4:3 mode we are outputting a 5:4 image. This is kind of odd, but it seemed that our 4/3 aspect ratio
    -- adjusted image looks best on a 5:4 monitor and the other way round.
    -- Not sure if this will stay forever or if we will come up with a better naming convention.
-   qnice_video_mode_o      <= C_VIDEO_SVGA_800_60   when qnice_osm_control_i(C_MENU_HDMI_800_60)    = '1' else
+   qnice_video_mode        <= C_VIDEO_SVGA_800_60   when qnice_osm_control_i(C_MENU_HDMI_800_60)    = '1' else
                               C_VIDEO_HDMI_720_5994 when qnice_osm_control_i(C_MENU_HDMI_720_5994)  = '1' else
                               C_VIDEO_HDMI_640_60   when qnice_osm_control_i(C_MENU_HDMI_640_60)    = '1' else
                               C_VIDEO_HDMI_5_4_50   when qnice_osm_control_i(C_MENU_HDMI_5_4_50)    = '1' else
                               C_VIDEO_HDMI_4_3_50   when qnice_osm_control_i(C_MENU_HDMI_4_3_50)    = '1' else
                               C_VIDEO_HDMI_16_9_50  when qnice_osm_control_i(C_MENU_HDMI_16_9_50)   = '1' else
                               C_VIDEO_HDMI_16_9_60;
+   qnice_video_mode_o      <= qnice_video_mode;
+
+   -- HDMI fit (P2): with "HDMI: Zoom-in" (the default) ascal scales the Lynx picture alone (its
+   -- input window comes from lynx_core.sv, the picture of the mode shown) into the largest
+   -- rectangle of the picture's shape (lynx_hdmi_fit.vhd): landscape 1120 x 714 at 720p,
+   -- portrait (Vert, Vert180) the full height. Without Zoom-in the whole 320 x 240 canvas is
+   -- shown 4:3, as in P1. The C64 crop of the framework (crop.vhd) is not used.
+   qnice_portrait          <= qnice_osm_control_i(C_MENU_ORIENT_VERT) or qnice_osm_control_i(C_MENU_ORIENT_VERT180);
+
+   i_lynx_hdmi_fit : entity work.lynx_hdmi_fit
+      port map (
+         video_mode_i => qnice_video_mode,
+         portrait_i   => qnice_portrait,
+         rect_o       => qnice_orect
+      ); -- i_lynx_hdmi_fit
+
+   qnice_hdmi_orect_o      <= qnice_osm_control_i(C_MENU_HDMI_ZOOM) & qnice_orect;
+   video_iwin_o            <= main_osm_control_i(C_MENU_HDMI_ZOOM) & main_iwin;
 
    -- Use On-Screen-Menu selections to configure several audio and video settings
    -- Video and audio mode control
@@ -605,7 +638,7 @@ begin
 
    qnice_audio_mute_o      <= '0';                                       -- audio is not muted
    qnice_audio_filter_o    <= qnice_osm_control_i(C_MENU_IMPROVE_AUDIO); -- 0 = raw audio, 1 = use filters from globals.vhd
-   qnice_zoom_crop_o       <= qnice_osm_control_i(C_MENU_HDMI_ZOOM);     -- 0 = no zoom/crop
+   qnice_zoom_crop_o       <= '0';     -- the C64 crop window of crop.vhd: never (Zoom-in is the HDMI fit above)
    qnice_retro15khz_o      <= qnice_osm_control_i(C_MENU_VGA_15KHZHSVS) or qnice_osm_control_i(C_MENU_VGA_15KHZCS);
    qnice_csync_o           <= qnice_osm_control_i(C_MENU_VGA_15KHZCS);   -- Composite sync (CSYNC)
    qnice_osm_cfg_scaling_o <= qnice_osm_control_i(c_menu_osm_scaling);

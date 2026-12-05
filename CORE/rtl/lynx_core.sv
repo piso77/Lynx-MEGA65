@@ -9,8 +9,10 @@
 //   * the three framebuffers for "buffer video" and "flickerblend" and the video readout:
 //     a 320 x 240 canvas (so that the on-screen menu fits; 4:3 with square pixels) at 8 clocks
 //     per pixel, the Lynx picture centred in it: 320 x 204 (double size, horizontal only), 160 x 102 (horizontal)
-//     or 102 x 160 (vertical, both rotations)
-//   * "sync core to 60 Hz", pause, fast-forward (hold or tap), mute during fast-forward
+//     or 102 x 160 (vertical, both rotations); the canvas frame is genlocked to the HDMI output
+//     (P2), and iwin tells ascal where the Lynx picture is
+//   * "sync core to 60 Hz" (P2: only when the Lynx runs within 1/64 above the canvas rate),
+//     pause, fast-forward (hold or tap), mute during fast-forward
 // Savestates, rewind and cheats (DDR3 on the MiSTer) are not part of P1: their ports of
 // LynxTop are tied off.
 //
@@ -21,7 +23,7 @@
 // port done by Paolo Pisati <p.pisati@gmail.com> in 2026 and licensed under GPL v3
 
 module lynx_core (
-    input             clk_sys,          // 64 MHz
+    input             clk_sys,          // 64.1667 MHz (clk.vhd; MiSTer: 64 MHz)
     input             reset_in,         // M2M core reset (any), synchronous
 
     // OSD options (MiSTer status bit in brackets)
@@ -41,6 +43,10 @@ module lynx_core (
     // 8 Pause, 9 fast-forward (active high)
     input       [9:0] joy,
 
+    // MEGA65 (P2): the HDMI vsync (ascal's output, synchronised into this clock domain by the
+    // framework); the canvas readout starts its frame GL_LEAD lines before its rising edge
+    input             hdmi_vs,
+
     // download stream (lynx_loader.vhd), like hps_io with WIDE = 1: 16-bit words, low byte at
     // the even address, ioctl_addr holds the rounded-up size when cart_download falls
     input             cart_download,
@@ -51,7 +57,8 @@ module lynx_core (
     input       [8:0] bios_addr_in,
     input       [7:0] bios_data_in,
 
-    // video: 320 x 240 active, 508 x 262 total, a pixel every 8 clocks (8 MHz, 15.75 kHz, 60.1 Hz)
+    // video: 320 x 240 active, 508 x 260 total plus the genlock's wait lines, a pixel every 8
+    // clocks (8.02 MHz, 15.79 kHz, 60.73 Hz free-running; with HDMI exactly its frame rate)
     output reg        ce_pix = 0,
     output reg  [7:0] r = 0,
     output reg  [7:0] g = 0,
@@ -60,6 +67,14 @@ module lynx_core (
     output reg        vs = 0,
     output reg        hbl = 1,
     output reg        vbl = 1,
+
+    // MEGA65 (P2): where the Lynx picture is in the canvas, for ascal's input window: himin,
+    // himax, vimin, vimax (inclusive, from the first active pixel and line)
+    output reg [47:0] iwin = 48'd0,
+
+    // MEGA65 (P2): the Lynx wrote the last pixel of a frame (one clock); the xsim bench times the
+    // Lynx frames with it (not used in the FPGA)
+    output            lynx_frame,
 
     output     [15:0] AUDIO_L,          // signed
     output     [15:0] AUDIO_R
@@ -77,6 +92,12 @@ reg  [1:0]  orientation = 0;
 reg         fast_forward = 0;
 reg         syncpaused = 0;
 reg  [8:0]  y = 0;
+reg  [8:0]  x = 0;                       // the pixel on the output now
+reg  [2:0]  div = 0;
+wire        line_end;                    // the readout (VIDEO below)
+wire [8:0]  nx, ny;
+wire        sync_lock;                   // "sync core to 60 Hz" (VIDEO below)
+wire [8:0]  sync_release;
 
 wire [9:0]  joystick_0 = joy;
 
@@ -272,12 +293,48 @@ always @(posedge clk_sys) begin
 		if (buffercnt_write == 2) vram3[pixel_addr] <= pixel_data;
 	end
 
-	// MEGA65: released when the readout passes the middle of the canvas (upstream: line 150 of
-	// 270, the middle of its pictures)
-	if (y > 120) begin
+	// MEGA65: released when the readout passes line sync_release: the middle of the canvas
+	// without buffer video (upstream: line 150 of 270, the middle of its pictures; the readout
+	// then shows whole frames in the horizontal modes), the end of the picture area with it
+	// (the frame is complete before the readout's next frame start: lower latency). P2: only
+	// when the Lynx runs a little faster than the canvas (sync_lock below), so a 75 Hz game is
+	// not slowed to 60 Hz and fast-forward is not held back.
+	if (y > sync_release) begin
 		syncpaused <= 0;
-	end else if (sync60 && pixel_we && pixel_addr == 16319) begin
+	end else if (sync_lock && pixel_we && pixel_addr == 16319) begin
 		syncpaused <= 1;
+	end
+end
+
+// MEGA65 (P2): sync_lock. The Lynx sets its own frame rate (cc65 and most games 59.90 Hz,
+// boot ROM 75 Hz, some 50 Hz); clk.vhd runs the core 0.26 % fast (64.1667 MHz), so a 59.90 Hz
+// game runs at 60.05 Hz and the sync holds it at the canvas rate (60.00 Hz at 720p 60 Hz),
+// one Lynx frame per output frame. The pause applies only when the Lynx's own frame time
+// (clocks while not paused) is at most the canvas frame time and at least 1/64 shorter:
+// further away it would change the game speed (75 Hz games, fast-forward), or it cannot help
+// (a Lynx slower than the canvas).
+reg  [21:0] lynx_cnt = 0;                 // clocks of the running Lynx in its current frame
+reg  [21:0] lynx_period = 22'h3FFFFF;     // ... in its last frame
+reg  [21:0] cv_cnt = 0;                   // clocks of the current canvas frame
+reg  [21:0] cv_period = 0;                // ... of the last one
+wire        cv_frame_start = (div == 7) && (nx == 0) && (ny == 0);
+assign      lynx_frame = pixel_we && pixel_addr == 16319;
+assign      sync_release = buffervideo ? 9'd240 : 9'd120;
+assign      sync_lock = sync60 && (lynx_period <= cv_period) &&
+                        (lynx_period >= cv_period - (cv_period >> 6));
+
+always @(posedge clk_sys) begin
+	if (pixel_we && pixel_addr == 16319) begin
+		lynx_period <= lynx_cnt;
+		lynx_cnt    <= 0;
+	end else if (!paused && lynx_cnt != 22'h3FFFFF) begin
+		lynx_cnt    <= lynx_cnt + 1'd1;
+	end
+	if (cv_frame_start) begin
+		cv_period <= cv_cnt;
+		cv_cnt    <= 0;
+	end else if (cv_cnt != 22'h3FFFFF) begin
+		cv_cnt    <= cv_cnt + 1'd1;
 	end
 end
 
@@ -350,8 +407,15 @@ always @(posedge clk_sys) begin
 	end
 end
 
-// MEGA65: the readout (replaces AtariLynx.sv 461-590). Canvas 320 x 240, 508 x 262 total at
-// 8 MHz (64 MHz / 8): 15.748 kHz, 60.11 Hz. The picture is read from the framebuffer by
+// MEGA65: the readout (replaces AtariLynx.sv 461-590). Canvas 320 x 240, 508 x 260 total at
+// 8.02 MHz (64.1667 MHz / 8): 15.79 kHz, 60.73 Hz when free-running. P2: genlocked to the HDMI
+// output: at the end of line 259 the readout repeats that blank line until it is GL_LEAD lines
+// before the next HDMI vsync, so the canvas runs at the HDMI frame rate (60.000 Hz at 720p
+// 60 Hz, 50 Hz in the 50 Hz modes; frames of 262 or 263 lines at 60 Hz, 315 or 316 at 50 Hz)
+// with a fixed phase: ascal (one buffer) writes each canvas line 6.9 to 7.8 ms before HDMI
+// reads it, so it never reads across its own write position (no tear, nothing dropped or
+// repeated). Without an HDMI vsync (none for 400 lines) the readout runs free.
+// The picture is read from the framebuffer by
 // address, so the rotation is the address computation fb = a * 160 + b of the canvas pixel:
 //   mode 3, double size  320 x 204 at (0, 18):    a = (y - 18) / 2,  b = x / 2
 //   mode 0, horizontal   160 x 102 at (80, 69):   a = y - 69,        b = x - 80
@@ -361,14 +425,30 @@ end
 // counter-clockwise). Double size applies to horizontal only: 204 x 320 does not fit in 240.
 // Per pixel: clock 0 the coordinates of the next pixel, clock 1 its framebuffer address,
 // clock 2 the BRAM read, clocks 3 and 4 the blend registers above, clock 7 the output.
-localparam H_TOTAL = 508, H_ACTIVE = 320, HS_START = 382, HS_END = 420;   // sync 4.75 us
-localparam V_TOTAL = 262, V_ACTIVE = 240, VS_START = 243, VS_END = 246;   // sync 3 lines
+localparam H_TOTAL = 508, H_ACTIVE = 320, HS_START = 382, HS_END = 420;   // sync 4.73 us
+localparam V_NAT   = 260, V_ACTIVE = 240, VS_START = 243, VS_END = 246;   // sync 3 lines
+localparam GL_LEAD = 100;               // canvas lines from the frame start to the HDMI vsync
 
-reg  [2:0] div = 0;
-reg  [8:0] x = 0;                       // pixel on the output now (y: declared at the top)
-wire       line_end  = (x == H_TOTAL - 1);
-wire [8:0] nx        = line_end ? 9'd0 : x + 1'd1;
-wire [8:0] ny        = line_end ? ((y == V_TOTAL - 1) ? 9'd0 : y + 1'd1) : y;
+assign     line_end  = (x == H_TOTAL - 1);
+
+// genlock: canvas lines since the last rising edge of the HDMI vsync, and between the last two
+reg        hvs_d    = 0;
+reg  [9:0] since_vs = 10'd1023;         // saturates: no HDMI vsync
+reg  [9:0] hperiod  = 10'd0;
+always @(posedge clk_sys) begin
+	hvs_d <= hdmi_vs;
+	if (hdmi_vs && !hvs_d) begin
+		hperiod  <= since_vs;
+		since_vs <= 10'd0;
+	end else if (div == 7 && line_end && since_vs != 10'd1023) begin
+		since_vs <= since_vs + 1'd1;
+	end
+end
+wire       genlock  = (hperiod >= 10'd250) && (hperiod <= 10'd400) && (since_vs <= 10'd400);
+wire       frame_go = !genlock || (since_vs + GL_LEAD >= hperiod);
+
+assign     nx        = line_end ? 9'd0 : x + 1'd1;
+assign     ny        = line_end ? ((y == V_NAT - 1) ? (frame_go ? 9'd0 : y) : y + 1'd1) : y;
 reg  [1:0] videomode = 0;
 reg        in_pic = 0;
 reg  [6:0] fa = 0;                      // 0 .. 101
@@ -433,6 +513,13 @@ always @(posedge clk_sys) begin
 			end
 		end
 	end
+
+	// MEGA65 (P2): ascal's input window: the picture of the mode that the readout shows
+	case (videomode)
+		3:       iwin <= {12'd0,   12'd319, 12'd18, 12'd221};
+		0:       iwin <= {12'd80,  12'd239, 12'd69, 12'd170};
+		default: iwin <= {12'd109, 12'd210, 12'd40, 12'd199};
+	endcase
 end
 
 ///////////////////////////// Fast Forward Latch /////////////////////////////////

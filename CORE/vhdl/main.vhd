@@ -23,7 +23,7 @@ library work;
 
 entity main is
    port (
-      clk_main_i             : in    std_logic;    -- 64 MHz
+      clk_main_i             : in    std_logic;    -- 64.1667 MHz (clk.vhd)
       rst_main_i             : in    std_logic;    -- MMCM not locked, synchronized to clk_main_i
 
       -- A pulse of reset_soft_i needs to be 32 clock cycles long at a minimum
@@ -89,6 +89,12 @@ entity main is
       video_hs_o             : out   std_logic;
       video_hblank_o         : out   std_logic;
       video_vblank_o         : out   std_logic;
+
+      -- HDMI genlock and fit (P2): the HDMI vsync in this clock domain (from the framework), and
+      -- where the Lynx picture is in the canvas (ascal's input window: himin himax vimin vimax)
+      hdmi_vs_i              : in    std_logic;
+      video_iwin_o           : out   std_logic_vector(47 downto 0);
+      video_lynx_frame_o     : out   std_logic;     -- the Lynx finished a frame (for the xsim bench only)
 
       -- Audio output (Signed PCM)
       audio_left_o           : out   signed(15 downto 0);
@@ -193,6 +199,9 @@ begin
          ff_mute        => not ff_sound_i,
          fps_overlay    => fps_overlay_i,
          joy            => joy,
+         hdmi_vs        => hdmi_vs_i,
+         iwin           => video_iwin_o,
+         lynx_frame     => video_lynx_frame_o,
          cart_download  => cart_download_i,
          ioctl_wr       => ioctl_wr_i,
          ioctl_addr     => ioctl_addr_i,

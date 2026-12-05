@@ -42,8 +42,10 @@ constant QNICE_FIRMWARE           : string  := QNICE_FIRMWARE_M2M;
 -- then add all the clocks speeds here by adding more constants.
 ----------------------------------------------------------------------------------------------------------
 
--- Lynx core clock speed: 100 MHz / 5 * 48 / 15 = 64.000 MHz, see clk.vhd (MiSTer: clk_sys, 64 MHz)
-constant CORE_CLK_SPEED       : natural := 64_000_000;
+-- Lynx core clock speed: 100 MHz / 5 * 48.125 / 15 = 64.1667 MHz, see clk.vhd (MiSTer: clk_sys,
+-- 64 MHz). P2: 0.26 % fast, so that a Lynx game at its usual 59.90 Hz runs a little faster than
+-- the 60 Hz HDMI output and "Sync core to 60 Hz" can hold it there (lynx_core.sv)
+constant CORE_CLK_SPEED       : natural := 64_166_667;
 
 -- System clock speed (crystal that is driving the FPGA) and QNICE clock speed
 -- !!! Do not touch !!!

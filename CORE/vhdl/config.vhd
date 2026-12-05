@@ -80,7 +80,7 @@ type WHS_RECORD_ARRAY_TYPE is array (0 to WHS_RECORDS - 1) of WHS_RECORD_TYPE;
 -- HELP_2, CORENAME and CFG_FILE below. Development stages are named P<n> until
 -- the first release; the settings file carries the stage, so a new menu layout
 -- never meets the file of an older stage.
-constant CORE_VERSION : string := "P1";
+constant CORE_VERSION : string := "P2";
 
 constant SCR_WELCOME : string :=
 
@@ -526,8 +526,8 @@ constant OPTM_GROUPS : OPTM_GTYPE := (
    OPTM_G_BLEND,                                                  -- 3 frames
    OPTM_G_LINE,                                                   -- 
    OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
-   OPTM_G_BUFFER + OPTM_G_SINGLESEL,                              -- Buffer video
-   OPTM_G_SYNC60 + OPTM_G_SINGLESEL,                              -- Sync core to 60 Hz
+   OPTM_G_BUFFER + OPTM_G_SINGLESEL + OPTM_G_STDSEL,              -- Buffer video (P2: on by default)
+   OPTM_G_SYNC60 + OPTM_G_SINGLESEL + OPTM_G_STDSEL,              -- Sync core to 60 Hz (P2: on by default)
    OPTM_G_FPS + OPTM_G_SINGLESEL,                                 -- FPS overlay
    OPTM_G_TURBO + OPTM_G_SINGLESEL,                               -- CPU/GPU turbo
    OPTM_G_SUBMENU,                                                -- Fast forward: %s
@@ -609,7 +609,7 @@ constant OPTM_GROUPS : OPTM_GTYPE := (
    OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back
    OPTM_G_LINE,                                                   -- 
    OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
-   OPTM_G_HDMI_ZOOM + OPTM_G_SINGLESEL,                           -- HDMI: Zoom-in
+   OPTM_G_HDMI_ZOOM + OPTM_G_SINGLESEL + OPTM_G_STDSEL,           -- HDMI: Zoom-in (P2: the HDMI fit, on by default)
    OPTM_G_SUBMENU,                                                -- VGA: %s
    OPTM_G_HEADLINE,                                               -- VGA Display Mode
    OPTM_G_LINE,                                                   -- 

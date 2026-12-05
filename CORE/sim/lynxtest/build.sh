@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build the stub boot ROM and the test cartridge of the xsim bench into CORE/sim/work/lynxtest:
-# stubboot.img (512 bytes, simulation only) and lynxtest.lnx (512 KB + 64 byte header).
+# stubboot.img (512 bytes, simulation only), lynxtest.lnx (512 KB + 64 byte header) and the
+# frame tag cartridges frametag50/60/75.lnx (frametag.c).
 # Needs cc65 (default: the build in ~/mega65_stuff/mega65-tools/cc65, override with CC65).
 set -e
 SRC=$(cd "$(dirname "$0")" && pwd)
@@ -13,4 +14,8 @@ mkdir -p "$OUT"; cd "$OUT"
 "$CC65/bin/cl65" -t lynx -O -o lynxtest_cc65.lnx -m lynxtest.map \
     -Wl -D,__BANK0BLOCKSIZE__=0x800 "$SRC/lynxtest.c" "$SRC/tests.s"
 python3 -I "$SRC/make_cart.py" lynxtest_cc65.lnx lynxtest.lnx
-ls -l stubboot.img lynxtest.lnx
+# the frame tag cartridges (P2): frame numbers as colours, at three Lynx frame rates
+for r in 50 60 75; do
+    "$CC65/bin/cl65" -t lynx -O -D RATE=$r -o frametag$r.lnx -Wl -D,__BANK0BLOCKSIZE__=0x800 "$SRC/frametag.c"
+done
+ls -l stubboot.img lynxtest.lnx frametag50.lnx frametag60.lnx frametag75.lnx

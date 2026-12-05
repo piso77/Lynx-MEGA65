@@ -58,6 +58,12 @@ entity av_pipeline is
       qnice_scandoubler_i     : in  std_logic;
       qnice_csync_i           : in  std_logic;
       qnice_zoom_crop_i       : in  std_logic;
+      -- Lynx for MEGA65 (P2): HDMI output rectangle of the core (see digital_pipeline.vhd)
+      qnice_hdmi_orect_i      : in  std_logic_vector(48 downto 0) := (others => '0');
+      -- Lynx for MEGA65 (P2): ascal input window of the core (video clock domain)
+      video_iwin_i            : in  std_logic_vector(48 downto 0) := (others => '0');
+      -- Lynx for MEGA65 (P2): the HDMI vsync, synchronised into the video clock domain
+      video_hdmi_vs_o         : out std_logic;
       qnice_audio_filter_i    : in  std_logic;
       qnice_audio_mute_i      : in  std_logic;
       qnice_video_mode_i      : in  std_logic_vector( 3 downto 0);
@@ -202,6 +208,8 @@ signal hdmi_osm_vram_data     : std_logic_vector(15 downto 0);
 
 signal hdmi_video_mode        : std_logic_vector(3 downto 0);
 signal hdmi_zoom_crop         : std_logic;
+signal hdmi_orect             : std_logic_vector(48 downto 0);
+signal hdmi_vs                : std_logic;
 
 -- QNICE On Screen Menu selections
 signal hdmi_osm_control_m     : std_logic_vector(255 downto 0);
@@ -482,7 +490,7 @@ begin
    -- Clock domain crossing: QNICE to HDMI
    i_qnice2hdmi: xpm_cdc_array_single
       generic map (
-         WIDTH => 47
+         WIDTH => 96
       )
       port map (
          src_clk                => qnice_clk_i,
@@ -492,14 +500,31 @@ begin
          src_in(36 downto 33)   => qnice_video_mode_i,
          src_in(37)             => qnice_zoom_crop_i,
          src_in(46 downto 38)   => qnice_osm_cfg_scaling_i,
+         src_in(95 downto 47)   => qnice_hdmi_orect_i,    -- Lynx for MEGA65 (P2): static setting
          dest_clk               => hdmi_clk_i,
          dest_out(15 downto 0)  => hdmi_osm_cfg_xy,
          dest_out(31 downto 16) => hdmi_osm_cfg_dxdy,
          dest_out(32)           => hdmi_osm_cfg_enable,
          dest_out(36 downto 33) => hdmi_video_mode,
          dest_out(37)           => hdmi_zoom_crop,
-         dest_out(46 downto 38) => hdmi_osm_cfg_scaling
+         dest_out(46 downto 38) => hdmi_osm_cfg_scaling,
+         dest_out(95 downto 47) => hdmi_orect
       ); -- i_qnice2hdmi
+
+   -- Lynx for MEGA65 (P2): the HDMI vsync for the core's genlock. A level of several HDMI lines
+   -- (5 lines = 111 us at 720p), so a two-stage synchroniser suffices; the core looks for its
+   -- rising edge.
+   i_hdmi2video_vs : xpm_cdc_single
+      generic map (
+         DEST_SYNC_FF   => 3,
+         SRC_INPUT_REG  => 1
+      )
+      port map (
+         src_clk  => hdmi_clk_i,
+         src_in   => hdmi_vs,
+         dest_clk => video_clk_i,
+         dest_out => video_hdmi_vs_o
+      ); -- i_hdmi2video_vs
 
 
    i_crop : entity work.crop
@@ -547,6 +572,7 @@ begin
          video_vs_i               => video_crop_vs,
          video_hblank_i           => video_crop_hblank,
          video_vblank_i           => video_crop_vblank,
+         video_iwin_i             => video_iwin_i,
          video_hdmax_o            => video_hdmax,
          video_vdmax_o            => video_vdmax,
          audio_clk_i              => audio_clk_i,
@@ -567,6 +593,8 @@ begin
          hdmi_dvi_i               => qnice_dvi_i, -- proper clock domain crossing for this very signal happens inside vga_to_hdmi.vhd
          hdmi_video_mode_i        => slv_to_video_mode(hdmi_video_mode),
          hdmi_crop_mode_i         => hdmi_zoom_crop,
+         hdmi_orect_i             => hdmi_orect,
+         hdmi_vs_o                => hdmi_vs,
          hdmi_osm_cfg_scaling_i   => first_nonzero_bit(hdmi_osm_cfg_scaling),
          hdmi_osm_cfg_enable_i    => hdmi_osm_cfg_enable,
          hdmi_osm_cfg_xy_i        => hdmi_osm_cfg_xy,

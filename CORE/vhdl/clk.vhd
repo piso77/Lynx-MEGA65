@@ -7,7 +7,7 @@
 --  Output     Output      Phase    Duty Cycle
 --   Clock     Freq (MHz)  (degrees)    (%)
 --
--- sys_clk_o__64.00000______0.000______50.0    (VCO 960 MHz / 15, integer dividers)
+-- sys_clk_o__64.16667______0.000______50.0    (VCO 962.5 MHz / 15; P2: 64 MHz + 0.26 %)
 --
 --
 -- Input Clock   Freq (MHz)    Input Jitter (UI)
@@ -30,7 +30,7 @@ entity clk is
    port (
       sys_clk_i       : in  std_logic;   -- expects 100 MHz
 
-      sys_clk_o       : out std_logic;   -- main's 64 MHz clock (Lynx clk_sys)
+      sys_clk_o       : out std_logic;   -- main's 64.1667 MHz clock (Lynx clk_sys)
       sys_rst_o       : out std_logic    -- main's reset, synchronized
    );
 end entity clk;
@@ -46,8 +46,10 @@ signal main_locked        : std_logic;
 begin
 
    -------------------------------------------------------------------------------------
-   -- Generate the Lynx clock: VCO 100 MHz / 5 * 48 = 960 MHz, / 15 = 64 MHz (integer dividers:
-   -- no fractional jitter; PFD 20 MHz)
+   -- Generate the Lynx clock: VCO 100 MHz / 5 * 48.125 = 962.5 MHz, / 15 = 64.1667 MHz (PFD
+   -- 20 MHz; a fractional feedback multiplier, in steps of 1/8). P1 had 48 (64.000 MHz); P2 runs
+   -- the Lynx 0.26 % fast, so that "Sync core to 60 Hz" can hold a 59.90 Hz game at the 60 Hz
+   -- of HDMI (see globals.vhd and lynx_core.sv)
    -------------------------------------------------------------------------------------
 
    i_clk_main : MMCME2_ADV
@@ -58,10 +60,10 @@ begin
          STARTUP_WAIT         => FALSE,
          CLKIN1_PERIOD        => 10.000,    -- INPUT @ 100 MHz
          DIVCLK_DIVIDE        => 5,
-         CLKFBOUT_MULT_F      => 48.000,
+         CLKFBOUT_MULT_F      => 48.125,
          CLKFBOUT_PHASE       => 0.000,
          CLKFBOUT_USE_FINE_PS => FALSE,
-         CLKOUT0_DIVIDE_F     => 15.000,    -- 64.000 MHz (960 MHz VCO / 15)
+         CLKOUT0_DIVIDE_F     => 15.000,    -- 64.1667 MHz (962.5 MHz VCO / 15)
          CLKOUT0_PHASE        => 0.000,
          CLKOUT0_DUTY_CYCLE   => 0.500,
          CLKOUT0_USE_FINE_PS  => FALSE

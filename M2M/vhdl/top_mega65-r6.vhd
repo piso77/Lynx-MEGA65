@@ -418,6 +418,9 @@ architecture synthesis of mega65_r6 is
    signal qnice_audio_mute       : std_logic;
    signal qnice_audio_filter     : std_logic;
    signal qnice_zoom_crop        : std_logic;
+   signal qnice_hdmi_orect       : std_logic_vector(48 downto 0);   -- Lynx for MEGA65 (P2)
+   signal video_iwin             : std_logic_vector(48 downto 0);
+   signal video_hdmi_vs          : std_logic;
    signal qnice_ascal_mode       : std_logic_vector(1 downto 0);
    signal qnice_ascal_polyphase  : std_logic;
    signal qnice_ascal_triplebuf  : std_logic;
@@ -719,6 +722,9 @@ begin
       qnice_audio_mute_i      => qnice_audio_mute,
       qnice_audio_filter_i    => qnice_audio_filter,
       qnice_zoom_crop_i       => qnice_zoom_crop,
+      qnice_hdmi_orect_i      => qnice_hdmi_orect,
+      video_iwin_i            => video_iwin,
+      video_hdmi_vs_o         => video_hdmi_vs,
       qnice_osm_cfg_scaling_i => qnice_osm_cfg_scaling,
       qnice_retro15kHz_i      => qnice_retro15kHz,
       qnice_ascal_mode_i      => qnice_ascal_mode,
@@ -781,6 +787,7 @@ begin
          qnice_audio_mute_o      => qnice_audio_mute,
          qnice_audio_filter_o    => qnice_audio_filter,
          qnice_zoom_crop_o       => qnice_zoom_crop,
+         qnice_hdmi_orect_o      => qnice_hdmi_orect,
          qnice_ascal_mode_o      => qnice_ascal_mode,
          qnice_ascal_polyphase_o => qnice_ascal_polyphase,
          qnice_ascal_triplebuf_o => qnice_ascal_triplebuf,
@@ -834,6 +841,8 @@ begin
          video_hs_o              => video_hs,
          video_hblank_o          => video_hblank,
          video_vblank_o          => video_vblank,
+         video_iwin_o            => video_iwin,
+         video_hdmi_vs_i         => video_hdmi_vs,
 
          -- Audio output (Signed PCM)
          main_audio_left_o       => main_audio_l,
