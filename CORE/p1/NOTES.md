@@ -256,3 +256,8 @@ ROM from his collection): one green block, no red stripe, as the passing xsim re
 `full2_020.png`. The CPU, maths unit, sprite, timers, interrupt, audio channel and cartridge
 reads across 512 KB all pass with the real boot ROM. The test list said "eight green bands on
 black", which made a pass look like a failure; step 3 now describes the real picture.
+
+### Hardware result of `main-4378ebd5` (2026-12-05)
+
+Paolo: **all tests passed** (steps 1-8 of the hardware test list, with the boot ROM and the
+games from his collection). P1 is done on R6; `main-4378ebd5` is the P1 reference build.
