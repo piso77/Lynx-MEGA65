@@ -1022,6 +1022,7 @@ realtime     c_wait_max = 0;
 longint      c_bursts = 0, hr_wr_words = 0, hr_rd_words = 0, hr_ss_busy = 0;
 int unsigned hr_win_lo = 0, hr_win_hi = 32'hFFFFFFFF; // the slot of the command running
 int          hr_outside = 0, hr_burst_bad = 0;
+realtime     hr_last_t = 0;                       // the last word of the core port
 
 always @(posedge hr_clk) begin
    int unsigned a;
@@ -1056,6 +1057,7 @@ always @(posedge hr_clk) begin
             if (hr_byteenable[0]) hram[a][7:0]  = hr_writedata[7:0];
             if (hr_byteenable[1]) hram[a][15:8] = hr_writedata[15:8];
             hr_wr_words++;
+            hr_last_t = $realtime;
             h_beats++;
             if (h_beats == 4) begin hr_waitrequest <= 1; h_cnt = HR_W_BUSY; h_st = H_BUSY; end
          end
@@ -1083,6 +1085,7 @@ always @(posedge hr_clk) begin
             hr_readdata      <= hram.exists(a) ? hram[a] : 16'hDEAD;
             hr_readdatavalid <= 1;
             hr_rd_words++;
+            hr_last_t = $realtime;
             h_beats++;
          end else begin
             hr_readdatavalid <= 0;
@@ -1128,6 +1131,9 @@ task automatic ss_cmd(input int op, input int slot, output int result, output in
       q_access(DEV_SS, 28'h0, 0, 16'h0, v);
    end while (v[15] && $realtime - t0 < 50e6);
    dt = $realtime - t0;
+   // "saved" comes when the FIFO has taken the header (the last write): the last words may still
+   // be on their way to the HyperRAM, so the counts wait until the core port is quiet for 2 us
+   while ($realtime - hr_last_t < 2000 && $realtime - t0 < 60e6) #100;
    result = v[15] ? -1 : int'(v[1:0]);
    if (!v[15] && v[5:4] != slot) ss_error($sformatf("the status gives slot %0d, expected %0d", v[5:4], slot));
    q_access(DEV_SS, 28'h1, 0, 16'h0, v);

@@ -528,7 +528,7 @@ begin
 
    lynx_savestate_inst : entity work.lynx_savestate
       generic map (
-         G_BASE => to_integer(unsigned(C_HMAP_SAVESTATES & x"000"))
+         G_BASE => to_integer(unsigned(C_HMAP_SAVESTATES)) * 4096   -- C_HMAP_* counts 4K words
       )
       port map (
          qnice_clk_i        => qnice_clk_i,
