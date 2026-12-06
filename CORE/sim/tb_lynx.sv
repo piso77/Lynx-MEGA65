@@ -37,6 +37,8 @@
 //                   512 KB + 1 byte: "File too big"), then what the Shell does since the fix
 //                   (CRTROM_M_UNLD: status idle, the loader zero-fills), then the cartridge again
 // +keys             a second keyboard.vhd, every key alone (+keys_only: nothing else)
+// +load_delay_us=<us>  the cartridge load that much later (another phase of the Lynx frame
+//                   against the canvas: the lock-in of the sync)
 // Run: CORE/sim/run_sim.sh
 
 `timescale 1ns / 1ps
@@ -751,9 +753,10 @@ endfunction
 // end to the next HDMI vsync, and its step from one frame to the next (modulo the HDMI period).
 // A Lynx running free has its own period, so the phase moves by the same step every frame
 // (59.90 Hz games at 64.1667 MHz: 60.056 Hz, 15.5 us per frame against 60 Hz; 50.13 Hz games
-// against 50 Hz: 104 us): +expect_free wants that, at least 8 frames, steps within 2 us of each
-// other and at least 1 us. Locked (+expect_locked): the step changes (the Lynx waits for canvas
-// line 241, or 121 unbuffered, and the genlock places each canvas frame by whole lines: its start
+// against 50 Hz: 104 us): +expect_free wants that, at least 8 frames, steps within 5 us of each
+// other (the display DMA moves the frame end by about 1 us) and at least 1 us. Locked
+// (+expect_locked): the step changes (the Lynx waits for canvas line 241, or 121 unbuffered, and
+// the genlock places each canvas frame by whole lines: its start
 // stays within a window of 2 canvas lines before the vsync, 98.16 .. 100.16 lines at 720p) and the
 // phase stays within 2.5 canvas lines (158 us). The line model of lynx_core.sv
 // (CORE/sim/lockmodel.py, 80 random phases) gives at most 1.90 lines (120 us) over 11 locked frames,
@@ -767,7 +770,9 @@ task automatic lynx_timing();
    bit uniform, locked, free_run;
    n = 0; j = 0; a = 0; b = 0; pmin = 1e12; pmax = -1e12; nd = 0; dmin = 1e12; dmax = -1e12; dsum = 0;
    prev = 0;
-   hper = (hvs_t.size() > 1) ? (hvs_t[hvs_t.size() - 1] - hvs_t[0]) / (hvs_t.size() - 1) / 1000.0 : 0.0;
+   // the HDMI period, from the second vsync on (the first one comes early: ascal's first frame
+   // starts at its reset, 16.197 ms before the second vsync at 720p)
+   hper = (hvs_t.size() > 2) ? (hvs_t[hvs_t.size() - 1] - hvs_t[1]) / (hvs_t.size() - 2) / 1000.0 : 0.0;
    foreach (lf_t[i]) begin
       if (lf_t[i] < cv_t_first) continue;
       if (n == 0) a = lf_t[i];
@@ -778,6 +783,9 @@ task automatic lynx_timing();
          ph = (hvs_t[j] - lf_t[i]) / 1000.0;
          if (ph < pmin) pmin = ph;
          if (ph > pmax) pmax = ph;
+         if ($test$plusargs("timing_log"))
+            $display("timing: Lynx frame %0d ends at %.3f ms, %.1f us before the next HDMI vsync, %.1f us after the last frame end",
+                     n, lf_t[i] / 1e6, ph, (n > 1) ? (lf_t[i] - lf_t[i - 1]) / 1000.0 : 0.0);
          if (n > 1 && hper > 0) begin
             d = ph - prev;
             while (d > hper / 2) d -= hper;
@@ -791,7 +799,7 @@ task automatic lynx_timing();
       end
    end
    per = (n > 1) ? (b - a) / (n - 1) / 1e6 : 0.0;
-   uniform  = (nd > 0) && (dmax - dmin <= 2.0);
+   uniform  = (nd > 0) && (dmax - dmin <= 5.0);
    free_run = (n >= 8) && uniform && (dsum / nd >= 1.0 || dsum / nd <= -1.0);
    locked   = (n >= 8) && !free_run && (pmax - pmin <= 158.0);
    if (hdmi_mode >= 0)
@@ -995,6 +1003,13 @@ initial begin
       csr_finish(524289, "File too big", code);
       if (code != 1) begin $display("tb_lynx: ERROR headerless too big: code %0d, expected 1", code); errors++; end
       eject(400000);
+   end
+
+   // +load_delay_us=<us>: load the cartridge that much later; the Lynx frames then end at another
+   // place of the canvas frame (the sync's lock-in from behind the release line)
+   if ($value$plusargs("load_delay_us=%d", n0)) begin
+      $display("%0t ns: the cartridge load waits %0d us", $time, n0);
+      #(n0 * 1000.0);
    end
 
    if (!$test$plusargs("nocart")) begin

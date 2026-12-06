@@ -5,19 +5,28 @@ output runs at exactly the HDMI rate without judder or tearing, the keys follow 
 rule of the console cores, and the Shell takes the rejected-file fix at this first rebuild.
 P1 (its state, decisions and hardware results) is in `../p1/NOTES.md`.
 
-## State (2026-12-05, end of the P2 agent run)
+## State (2026-12-06, end of the verification run)
 
 | Commit | What |
 |---|---|
 | `54dcf9c` | Shell: unload a CRT/ROM that the core rejected after loading (MSX-MEGA65 `f945f78`) |
 | `3894696` | keys: X = A, Z = B, Return = Pause (`keyboard.vhd`, Help page, README) |
 | `f879668` | picture: HDMI fit per orientation, genlocked canvas, Lynx held at the HDMI rate; the xsim bench |
-| this one | the bench's frame tag program as BS93, these notes |
+| `b39f38a` | notes, hardware test list; the bench's frame tag program as BS93 |
+| `340340d` | notes: the numbers of build `main-f8796683` |
+| `3a70972` | notes: the 16 mutants are those of `lynx_callbacks_test.py` |
+| `63ecc49` | bench: the lock rule follows the whole-line genlock, the reject run with `run_ms` 200; `CORE/sim/lockmodel.py`; the verification results, decision 2 kept by Paolo |
+| this one | bench: `+load_delay_us`, `+timing_log` per Lynx frame, the HDMI period from the second vsync, free steps within 5 us; the last results |
 
-- Build `main-f8796683` (R6, from `f879668`; the later commit changes only notes and the
-  bench): done, timing met, numbers in "Build" below.
+- **Build to test: `main-f8796683`** (R6, from `f879668`). Every later commit changes only these
+  notes, the bench (`CORE/sim/`) and the model `lockmodel.py`, none of them in the bitstream;
+  the fork `CORE/AtariLynx_MiSTer` (branch `mega65`, `3708e45`) is unchanged. Timing met,
+  numbers in "Build" below.
+- **xsim: everything passed** (see "xsim results"): the runs the P2 agent left, the reject run
+  (its first failure was the run's `run_ms`, not the design), and all the runs the P2 agent never
+  ran; 3 of 3 mutants of the picture logic killed. No design bug found, so no rebuild.
 - SD folder: `~/builds/lynx/main-f8796683/sd/lynx/` (see "SD card").
-- Several xsim runs were still running at the end (see "xsim results": done / pending).
+- xsim logs: `~/builds/lynx/main-f8796683/xsim-logs/`.
 
 ## Design
 
@@ -151,11 +160,24 @@ Done and passed:
 | h576_r50 | `+tags +run_ms=300 +hdmi=576 +rate=50 +expect_smooth +expect_locked` | PASS: 50 Hz game locked at 576p: canvas 10, HDMI 10, 0 / 0 / 0; 720 x 490 at (0, 43); Lynx 50.002 Hz, 49.999 Hz on HDMI; spread 102.9 us, step -65.6 .. 102.7 us (locked; the old 95 us rule would have failed it, see below) |
 | p1exact | `+errors +eject +nohdmi +buffer=0 +sync=0` | PASS: the P1 settings: error paths, all 8 result bands green, audio square wave, eject |
 | reject | `+tags +run_ms=200 +nohdmi +reject +keys` | PASS: keys 0 errors; canvas 7 tagged frames; the 524,289-byte headerless file: "File too big" (1), 262,145 words written, unload 262,144 zero words, picture stands still (4 frames), the cartridge again runs |
-| p2def | `+errors +eject` (the P2 defaults: 720p 60 Hz, Horz, double size, buffer video, sync, Zoom-in) | pending |
-| nobuf_h | `+tags +run_ms=260 +buffer=0 +expect_smooth +expect_locked` | pending |
-| nobuf_v | `+tags +run_ms=260 +orient=1 +buffer=0 +expect_tears` | pending |
-| nosync | `+tags +run_ms=260 +sync=0 +expect_free` | pending |
-| r50 | `+tags +run_ms=260 +rate=50 +expect_repeats` | pending |
+| p2def | `+errors +eject` (the P2 defaults: 720p 60 Hz, Horz, double size, buffer video, sync, Zoom-in) | PASS: error paths, all 8 result bands green, screen black outside them, audio square wave, eject; `lynxtest.lnx` runs at 59.90 Hz (cc65's TGI default), so the sync holds it every frame |
+| nobuf_h | `+tags +run_ms=260 +buffer=0 +expect_smooth +expect_locked` | PASS: unbuffered landscape locked at once (release line 121): canvas 11, HDMI 10, 0 / 0 / 0; frame end 15236 .. 15316 us before the vsync, step -80.2 .. 16.0 us |
+| nobuf_v | `+tags +run_ms=260 +orient=1 +buffer=0 +expect_tears` | PASS: unbuffered upright tears in every frame (canvas 12 of 12, HDMI 10 of 10, always at Lynx line 24: the column-wise readout crosses the display DMA), the Lynx locked as in nobuf_h; 459 x 720 at (410, 0) |
+| nosync | `+tags +run_ms=260 +sync=0 +expect_free` | PASS: the Lynx runs free at 60.056 Hz, step 14.9 .. 16.0 us a frame; buffer video: 0 / 0 / 0 in 260 ms (a drop every 18 s) |
+| r50 | `+tags +run_ms=260 +rate=50 +expect_repeats` | PASS: 50 Hz game at 720p runs free (50.257 Hz): canvas 11 with 2 repeated, HDMI 10 with 2 repeated, 0 torn |
+| r50_final | `+tags +run_ms=260 +rate=50 +expect_repeats +timing_log`, the final bench | PASS: as r50; a Lynx frame every 19897.3 .. 19898.4 us, verdict free, step -3231.7 .. -3230.6 us (r50 and r50_tl, the same run with the bench before the HDMI period fix, said "neither": see "Bench changes after `63ecc49`") |
+| late_nobuf | `+tags +run_ms=260 +buffer=0 +load_delay_us=8870 +expect_free +expect_tears` | PASS (the lock-in, unbuffered): the cartridge 8.87 ms later, so the Lynx frame ends at canvas line ~244, behind the release line 121: the sync does not hold it (free, step 14.9 .. 16.0 us) and every frame tears, canvas 11 of 11 at Lynx line 51 .. 55, HDMI 11 of 11 |
+| late_buf | `+tags +run_ms=260 +load_delay_us=9310 +expect_smooth +expect_free` | PASS (the lock-in, buffered): the frame end at canvas line ~251, behind line 241: free, and nothing torn, repeated or dropped |
+
+h720, v720, r75 and v180_576 ran with the bench before `63ecc49` (the old 95 us lock rule; their
+log line shows no steps). h720 and v720 are locked under both rules (spread 80.2 us): mut_iwin,
+which changes only the input window, ran with the new rule and shows the same Lynx timing to
+0.1 us (7635.9 .. 7716.2 us, step -80.2 .. 16.0 us: locked). r75 and v180_576 check no verdict.
+`xsim_genlock_debug.log` is the P2 agent's genlock trace (`+tags +run_ms=90 +timing_log
++frame_every=1`): canvas frame 1 runs free (260 lines), frame 2 waits once (422 lines), then 265
+and 262 lines; HDMI vsyncs every 16.667 ms from 16.197 ms on. It ends with FAIL (fewer than 5
+canvas and HDMI frames with tags) for the same reason as the first reject run: 90 ms is too
+short for the tag counts, which that trace did not need.
 
 Mutants of `CORE/rtl/lynx_core.sv` (each must fail the h720 checks,
 `+tags +run_ms=260 +expect_smooth +expect_locked`):
@@ -163,8 +185,8 @@ Mutants of `CORE/rtl/lynx_core.sv` (each must fail the h720 checks,
 | Mutant | Change | Result |
 |---|---|---|
 | mut_genlock | `frame_go = 1'b1` (no genlock) | killed, 3 errors: canvas start 11.5 .. 39.9 lines before the vsync (free, 60.73 Hz), 1 torn HDMI frame, Lynx not locked |
-| mut_sync | `sync_lock = 1'b0 && ...` ("Sync core to 60 Hz" never holds the Lynx) | pending |
-| mut_iwin | the input window of mode 3 = the whole canvas `{0, 319, 0, 239}` (what ascal does when it ignores the window) | pending |
+| mut_sync | `sync_lock = 1'b0 && ...` ("Sync core to 60 Hz" never holds the Lynx) | killed, 1 error: Lynx not locked (free, step 14.9 .. 16.0 us; in 260 ms nothing else shows it) |
+| mut_iwin | the input window of mode 3 = the whole canvas `{0, 319, 0, 239}` (what ascal does when it ignores the window) | killed, 1 error: all 10 HDMI frames 1120 x 606 at (80, 57), marker 280 x 142 |
 
 **The first reject run failed** (`+run_ms=100`: "fewer than 5 canvas frames with tags", the
 reject flow itself passed). Not the design, and not a wrong check: the bench prints the tag
@@ -187,11 +209,28 @@ line model of the genlock and the sync of `lynx_core.sv` (no HDL, 80 random phas
 spreads 155 us over 11 frames, so no spread limit separates the two in a 260 ms run. New rule:
 free = the phase moves by the same step every frame (a free Lynx and HDMI are both periodic:
 15.5 us a frame for a 59.90 Hz game at 60 Hz, 104 us for a 50.13 Hz game at 50 Hz; steps within
-2 us of each other, at least 1 us); locked = not that, and the spread at most 2.5 lines
+5 us of each other, at least 1 us); locked = not that, and the spread at most 2.5 lines
 (158 us); both need 8 frames. The log line shows the steps and the verdict. Also `+expect_smooth`:
 the canvas start window may now be 2.05 lines instead of 2.0 (2.0 is the exact width of the
 genlock's window, which the model reaches, and the synchronizer adds up to 3 clocks; a canvas
 without genlock drifts 3.16 lines a frame at 720p).
+
+**Bench changes after `63ecc49`** (`tb_lynx.sv`; none changes the verdict of a run above):
+
+- `+load_delay_us=<us>`: the cartridge load that much later, so that the Lynx frames end at
+  another place of the canvas frame (late_nobuf, late_buf: the lock-in).
+- `+timing_log` also prints every Lynx frame end: its time, its phase to the next HDMI vsync and
+  the time since the frame end before.
+- The HDMI period that wraps the steps is measured from the second vsync on. The first vsync
+  comes early (ascal's first frame starts at its reset, 16.197 ms before the second vsync at
+  720p), so the period came out about 31 us short. Only a step that wraps around the period
+  uses it: the 50 Hz game at 720p (-3231 us a frame). So r50 said "neither" for a Lynx that
+  runs free: r50_tl printed its frames every 19897.3 .. 19898.4 us, the wrapped steps 31 us off
+  the others. Fixed, r50_final says free. The locked runs and the free 60 Hz runs step at most
+  about 100 us, far from a wrap, and r75 and v180_576 check no verdict.
+- Free = steps within 5 us of each other, not 2 us: the display DMA moves a frame end by about
+  1 us (free runs: 14.9 .. 16.0 us), which left 2 us too thin a margin; a locked Lynx jumps by
+  whole canvas lines (63 us) and its steps differ by 96 us or more in these runs.
 
 ## Build
 
@@ -227,7 +266,7 @@ counters, the input window and the rectangle mux, the wider QNICE-to-HDMI CDC wo
    settings file, P1 settings are not read).
 5. The integer snap at 98 % (720p landscape 7x 1120 x 714 instead of 1129 x 720).
 6. The "5:4" 576p mode treated as square pixels (M2M means it for 5:4 monitors).
-7. Release lines 240 (buffered) and 120 (unbuffered).
+7. Release lines 240 (buffered) and 120 (unbuffered); see Open issues for the lock-in.
 8. `lynx_frame`: a bench-only output of `lynx_core.sv`/`main.vhd`, open in `mega65.vhd`.
 9. The bench's frame tag program as BS93 (`lynxtest/frametag.c`), not a cartridge.
 10. `test/rejected.lyx` added to the SD folder for the retest.
@@ -236,8 +275,24 @@ counters, the input window and the rectangle mux, the wider QNICE-to-HDMI CDC wo
 
 - VGA follows the HDMI rate: 50 Hz in the 50 Hz HDMI modes; a VGA monitor that wants 60 Hz
   may not take it.
-- The pending xsim runs above; the Shell ROM size and timing against `main-4378ebd5` were not
-  compared.
+- The sync's lock-in (found by `CORE/sim/lockmodel.py`, the lock-in runs above show its start
+  in xsim): the sync holds a Lynx frame only when it ends before the release line; a frame
+  that ends after it is not held, and the Lynx, 0.245 canvas lines a frame faster than the
+  canvas, creeps back to the release line by itself. So after a start, a cartridge load, the
+  menu with "Pause when menu" or fast-forward, the lock takes (model, random phases, 720p 60 Hz):
+  buffered median 5, at most 84 frames (1.4 s), and meanwhile nothing tears and nothing is
+  dropped (free, one drop per 18 s); unbuffered median 29, at most 580 frames (9.7 s), and in
+  landscape double size the picture tears while the Lynx frame ends in canvas lines 223 .. 262:
+  up to 160 torn frames (2.7 s; 54 at 576p with a 50 Hz game). Never after the lock. Possible
+  fix (not done; it matters only with Buffer video off): when a frame ends well past the
+  release line (more than the 2-line jitter of a lock), hold the Lynx until the release line
+  of the next canvas frame: locked at once, for one repeated frame.
+- The genlock at 720p settles in up to 33 frames (0.55 s) after a start or a mode change (model):
+  it can only make a frame longer, and a canvas that starts too close before the vsync moves
+  3.16 lines a frame; ascal may show a torn frame or two then. The bench settles at once.
+- "HDMI: Flicker-free" (HDMI submenu, on by default) does nothing in this core, as in P1: menu
+  bit 87 (`C_MENU_HDMI_FF`) is not used and the framework's `hdmi_flicker_free` outputs are
+  open; the genlock does that job now. Remove the line, or keep it for the menu's familiar look?
 - Not in this P2 brief (P0 row): VGA overlay taps, 15 kHz modes.
 
 ## Hardware test list for `main-f8796683`
@@ -261,7 +316,10 @@ scp 'nasone:builds/lynx/main-f8796683/lynx-main-f8796683-r6.bit' /tmp/ && m65 -q
    judder, no tearing in California Games (surfing, BMX), Ninja Gaiden III (side scroll), Blue
    Lightning (3D), S.T.U.N. Runner, and Klax/Gauntlet in Vert. Then Sync core to 60 Hz off:
    California Games should judder about every 18 s (one dropped frame). The boot ROM's own
-   logo runs at 75 Hz: slight unevenness there is expected.
+   logo runs at 75 Hz: slight unevenness there is expected. Then Buffer video off (Sync on,
+   Horz, double size): after loading or leaving the menu a tear line may crawl for a few
+   seconds, then none (the lock-in, see Open issues); Vert with Buffer video off tears (as in
+   P1).
 5. Keys: X and joystick fire = A, Z = B, Return = Pause, 1 and 2 = Option 1 and 2, Tab = fast
    forward; Left Shift, MEGA and Space do nothing in a game (Chip's Challenge or California
    Games menus).
