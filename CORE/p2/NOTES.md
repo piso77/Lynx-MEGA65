@@ -335,3 +335,20 @@ scp 'nasone:builds/lynx/main-f8796683/lynx-main-f8796683-r6.bit' /tmp/ && m65 -q
       shows `lynxtest.lnx` with its marker, the green block stays.
 7. P1 regression, short: a 512 KB game (Ninja Gaiden III) and a 256 KB one (Lemmings) start;
    Space on the Cartridge line ejects; audio plays; the settings survive a power cycle.
+
+## Hardware result of `main-f8796683` (2026-12-06)
+
+Paolo: **every test passed**; one observation in step 1:
+
+- `lynxtest.lnx`: the green block moves a little sideways between Vert and Vert180. Expected:
+  the 8 bands fill Lynx lines 0-95, lines 96-101 stay black, and the turn moves that 6-line
+  strip (27 HDMI pixels at 720p) from one side of the picture to the other.
+- Klax: the picture moves "probably 10 pixels or so" between Vert and Vert180. The bench shows
+  the whole Lynx frame exactly centred with its marker in the exact corner for Vert at 720p
+  (459 x 720 at (410, 0), marker top-right) and Vert180 at 576p (344 x 576 at (188, 0), marker
+  bottom-left), so the frame itself does not move; a game picture that is not centred in the
+  102 Lynx lines moves by twice its offset (one line = 4.5 pixels at 720p: about 9 pixels for a
+  one-line offset). Vert180 at 720p had no run; it runs now (2026-12-06, scratchpad
+  `runs/v180_720`, expected 459 x 720 at (410, 0), marker bottom-left).
+
+**P2 is done on R6** (pending only that check).
