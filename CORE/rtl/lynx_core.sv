@@ -13,6 +13,8 @@
 //     (P2), and iwin tells ascal where the Lynx picture is
 //   * "sync core to 60 Hz" (P2: only when the Lynx runs within 1/64 above the canvas rate),
 //     pause, fast-forward (hold or tap), mute during fast-forward
+//   * P3: the lock-in of "sync core to 60 Hz": a Lynx frame that ends well past the release line
+//     holds the Lynx until the release line of the next canvas frame (one repeated frame)
 // Savestates, rewind and cheats (DDR3 on the MiSTer) are not part of P1: their ports of
 // LynxTop are tied off.
 //
@@ -98,6 +100,9 @@ wire        line_end;                    // the readout (VIDEO below)
 wire [8:0]  nx, ny;
 wire        sync_lock;                   // "sync core to 60 Hz" (VIDEO below)
 wire [8:0]  sync_release;
+reg         sync_wrap = 0;               // P3: held until the next canvas frame starts
+wire        sync_hold_wrap;              // P3: this frame end starts such a hold
+wire        cv_frame_start;
 
 wire [9:0]  joystick_0 = joy;
 
@@ -299,11 +304,20 @@ always @(posedge clk_sys) begin
 	// (the frame is complete before the readout's next frame start: lower latency). P2: only
 	// when the Lynx runs a little faster than the canvas (sync_lock below), so a 75 Hz game is
 	// not slowed to 60 Hz and fast-forward is not held back.
-	if (y > sync_release) begin
+	// P3, the lock-in: a frame that ends more than SYNC_JITTER lines past the release line (after
+	// a start, a load, the menu, fast-forward) holds the Lynx until the release line of the next
+	// canvas frame (sync_wrap: until the frame start), so the sync locks at once, for one
+	// repeated frame (P2: the Lynx crept back by itself, 0.245 lines a frame, up to 1.4 s
+	// buffered and 9.7 s unbuffered, see lockmodel.py). A lock lands within 2 lines of the release
+	// line (lockmodel.py: never past release + SYNC_JITTER once locked).
+	if (sync_hold_wrap) begin
+		syncpaused <= 1;
+	end else if (!sync_wrap && y > sync_release) begin
 		syncpaused <= 0;
 	end else if (sync_lock && pixel_we && pixel_addr == 16319) begin
 		syncpaused <= 1;
 	end
+	sync_wrap <= sync_hold_wrap ? 1'b1 : (cv_frame_start ? 1'b0 : sync_wrap);
 end
 
 // MEGA65 (P2): sync_lock. The Lynx sets its own frame rate (cc65 and most games 59.90 Hz,
@@ -317,7 +331,10 @@ reg  [21:0] lynx_cnt = 0;                 // clocks of the running Lynx in its c
 reg  [21:0] lynx_period = 22'h3FFFFF;     // ... in its last frame
 reg  [21:0] cv_cnt = 0;                   // clocks of the current canvas frame
 reg  [21:0] cv_period = 0;                // ... of the last one
-wire        cv_frame_start = (div == 7) && (nx == 0) && (ny == 0);
+localparam  SYNC_JITTER = 9'd2;          // P3: lines past the release line that a lock allows
+assign      cv_frame_start = (div == 7) && (nx == 0) && (ny == 0);
+assign      sync_hold_wrap = sync_lock && pixel_we && pixel_addr == 16319 && !sync_wrap &&
+                             (y > sync_release + SYNC_JITTER) && !cv_frame_start;
 assign      lynx_frame = pixel_we && pixel_addr == 16319;
 assign      sync_release = buffervideo ? 9'd240 : 9'd120;
 assign      sync_lock = sync60 && (lynx_period <= cv_period) &&
