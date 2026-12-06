@@ -348,7 +348,10 @@ Paolo: **every test passed**; one observation in step 1:
   (459 x 720 at (410, 0), marker top-right) and Vert180 at 576p (344 x 576 at (188, 0), marker
   bottom-left), so the frame itself does not move; a game picture that is not centred in the
   102 Lynx lines moves by twice its offset (one line = 4.5 pixels at 720p: about 9 pixels for a
-  one-line offset). Vert180 at 720p had no run; it runs now (2026-12-06, scratchpad
-  `runs/v180_720`, expected 459 x 720 at (410, 0), marker bottom-left).
+  one-line offset). Vert180 at 720p, run afterwards (2026-12-06, `+tags +run_ms=260 +orient=2
+  +expect_smooth +expect_locked`): **PASS**, picture 459 x 720 at (410, 0), marker 108 x 180 at
+  (410, 540), bottom-left; 10 frames checked, 0 with a wrong rectangle, 0 with a wrong marker.
+  So the Lynx frame sits in the same place in Vert and Vert180, and Klax's ~10 px shift is the
+  game's own picture being off-centre in the Lynx's 102 lines.
 
-**P2 is done on R6** (pending only that check).
+**P2 is done on R6.**
