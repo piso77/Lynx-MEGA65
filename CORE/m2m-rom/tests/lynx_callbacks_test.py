@@ -12,6 +12,12 @@ the QNICE emulator. The stubs log what the callbacks do (screen, strings,
 HDMI filter, eject); Return is pressed at once. The trace, R8, R9 and the
 carry are compared with a model. Then mutants of the extracted code must make
 the comparison fail.
+P3: the savestates: OSM_SEL_POST (Save state, Load state), SC_KEY (F9 save, F11
+load, F13 next slot), the one-line messages and LYNX_SS_RUN, with the device as
+plain words of the testbed (a command reads back as "not busy" with result =
+the operation) and stubs for the menu settings and the messages. Each case
+also prints its instruction count (the emulator's cycle counter counts
+instructions; the stubs are counted too).
 
 Usage:  python3 lynx_callbacks_test.py     (ends with "RESULT: PASS")
 Needs:  the QNICE assembler, emulator and monitor.out (M2M/rom/tests/README.md)
@@ -55,13 +61,18 @@ def extract(mutant=None):
     f2 = s.index("VFILTERS_DEV        .EQU")
     f2 = s.index("\n", f2) + 1
     s = s[:f1] + s[f2:]
-    s = s.replace('#include "shortcuts_lynx.asm"', f'#include "{ROMDIR}/shortcuts_lynx.asm"')
+    s = s.replace('#include "shortcuts_lynx.asm"', open(os.path.join(ROMDIR, "shortcuts_lynx.asm")).read())
     s = s.replace('#include "osm_const.asm"', f'#include "{ROMDIR}/osm_const.asm"')
     # Return: the first wait (pressed, low active) and the second (released)
     k = s.index("_LMS_DOWN       MOVE    M2M$KEYBOARD, R8")
     s = s[:k] + s[k:].replace("M2M$KEYBOARD", "TB_KEY_DOWN", 1)
     k = s.index("_LMS_UP         MOVE    M2M$KEYBOARD, R8")
     s = s[:k] + s[k:].replace("M2M$KEYBOARD", "TB_KEY_UP", 1)
+    # P3: the savestate device as plain words of the testbed
+    a = s.index("LYNX_SS_RUN     SYSCALL(enter, 1)")
+    b = s.index("LYNX_SS_SLOT    INCRB")
+    blk = s[a:b].replace("M2M$RAMROM_DEV", "TB_DEV").replace("M2M$RAMROM_4KWIN", "TB_WIN")
+    s = s[:a] + blk.replace("M2M$RAMROM_DATA", "TB_SS") + s[b:]
     if mutant:
         if s.count(mutant[1]) != 1:
             sys.exit(f"mutant {mutant[0]}: pattern found {s.count(mutant[1])} times")
@@ -84,6 +95,12 @@ def testbed(code, data, mutant=None):
                 .ORG    0x8000
                 MOVE    0xFEE0, SP
 {code}
+                MOVE    SR, R4                  ; the instruction count (P3)
+                MOVE    IO$CYC_LO, R5
+                MOVE    @R5, R5
+                MOVE    TB_COUNT, R6
+                MOVE    R5, @R6
+                MOVE    R4, SR
                 MOVE    R8, R0
                 MOVE    R9, R1
                 MOVE    SR, R2
@@ -124,9 +141,101 @@ _TB_DUMP        CMP     @R0, 0
                 SYSCALL(puthex, 1)
                 SYSCALL(crlf, 1)
                 RBRA    _TB_DUMP, 1
-_TB_END         MOVE    TB_S_END, R8
+_TB_END         MOVE    TB_S_M, R8              ; P3: the message, the device, the count
+                SYSCALL(puts, 1)
+                MOVE    TB_MSG, R8
+                SYSCALL(puts, 1)
+                MOVE    TB_S_M2, R8
+                SYSCALL(puts, 1)
+                MOVE    TB_S_D, R8
+                SYSCALL(puts, 1)
+                MOVE    TB_DEV, R0
+                MOVE    4, R1
+_TB_DEVS        MOVE    @R0++, R8
+                SYSCALL(puthex, 1)
+                MOVE    TB_S_SP, R8
+                SYSCALL(puts, 1)
+                SUB     1, R1
+                RBRA    _TB_DEVS, !Z
+                SYSCALL(crlf, 1)
+                MOVE    TB_S_C, R8
+                SYSCALL(puts, 1)
+                MOVE    TB_COUNT, R8
+                MOVE    @R8, R8
+                SYSCALL(puthex, 1)
+                SYSCALL(crlf, 1)
+                MOVE    TB_S_END, R8
                 SYSCALL(puts, 1)
                 HALT
+
+; P3 stubs: menu settings, messages, deferred saving
+M2M$FORCE_MENU  INCRB                           ; "Z": a menu line set: R8 line, R9 value
+                MOVE    R8, R1
+                MOVE    R9, R2
+                SHL     8, R8
+                OR      R8, R9
+                MOVE    0x005A, R8
+                RSUB    TB_LOG1, 1
+                MOVE    R1, R8
+                MOVE    R2, R9
+                DECRB
+                RET
+M2M$SET_SETTING INCRB                           ; "S": a setting changed: R8 line, R9 value
+                MOVE    TB_SETTINGS, R0
+                ADD     R8, R0
+                MOVE    R9, @R0
+                MOVE    R8, R1
+                MOVE    R9, R2
+                SHL     8, R8
+                OR      R8, R9
+                MOVE    0x0053, R8
+                RSUB    TB_LOG1, 1
+                MOVE    R1, R8
+                MOVE    R2, R9
+                DECRB
+                RET
+M2M$GET_SETTING INCRB
+                MOVE    TB_SETTINGS, R0
+                ADD     R8, R0
+                MOVE    @R0, R9
+                DECRB
+                RET
+SC$SAVE_LATER   INCRB                           ; "D": the settings are saved later
+                MOVE    R8, R1
+                MOVE    R9, R2
+                MOVE    0x0044, R8
+                XOR     R9, R9
+                RSUB    TB_LOG1, 1
+                MOVE    R1, R8
+                MOVE    R2, R9
+                DECRB
+                RET
+SC$MSG_SHOW     INCRB                           ; "M": the message is shown
+                MOVE    R8, R1
+                MOVE    R9, R2
+                MOVE    0x004D, R8
+                XOR     R9, R9
+                RSUB    TB_LOG1, 1
+                MOVE    R1, R8
+                MOVE    R2, R9
+                DECRB
+                RET
+SC$MSG_START    INCRB                           ; a new message: the string at R8
+                MOVE    TB_MSGPTR, R0
+                MOVE    TB_MSG, @R0
+                DECRB
+SC$MSG_ADD      INCRB                           ; append the string at R8
+                MOVE    TB_MSGPTR, R0
+                MOVE    @R0, R1
+                MOVE    R8, R2
+_TB_MADD        MOVE    @R2++, R3
+                MOVE    R3, @R1
+                RBRA    _TB_MADD_E, Z
+                ADD     1, R1
+                RBRA    _TB_MADD, 1
+_TB_MADD_E      MOVE    R1, @R0
+                DECRB
+                RET
 
 ; log: tag (R8) and a value (R9)
 TB_LOG1         INCRB
@@ -188,6 +297,11 @@ TB_S_A          .ASCII_W "A "
 TB_S_L          .ASCII_W "L "
 TB_S_SP         .ASCII_W " "
 TB_S_END        .ASCII_W "END\\n"
+TB_S_M          .ASCII_W "M["
+TB_S_M2         .ASCII_W "]\\n"
+TB_S_D          .ASCII_W "D "
+TB_S_C          .ASCII_W "C "
+TB_COUNT        .DW     0
 TB_KEY_DOWN     .DW     0x0000                  ; Return pressed (low active)
 TB_KEY_UP       .DW     0xFFFF                  ; and released
 TB_LOGPTR       .DW     TB_LOGBUF
@@ -221,6 +335,10 @@ def run_case(code, data, mutant=None):
         res = next(l for l in lines if l.startswith("R "))
         log = [tuple(int(x, 16) for x in l.split()[1:]) for l in lines if l.startswith("L ")]
         r8, r9, c = (int(x, 16) for x in res.split()[1:])
+        msg = next(l for l in lines if l.startswith("M["))
+        LAST["msg"] = msg[2:msg.rindex("]")]
+        LAST["dev"] = [int(x, 16) for x in next(l for l in lines if l.startswith("D ")).split()[1:]]
+        LAST["count"] = int(next(l for l in lines if l.startswith("C ")).split()[1], 16)
         addr = dict(zip(ADDR_NAMES, (int(l.split()[1], 16) for l in lines if l.startswith("A "))))
         names = {v: k for k, v in addr.items()}
         trace = []
@@ -231,18 +349,25 @@ def run_case(code, data, mutant=None):
 
 
 DATA = '''CRTROM_AUT_LDF  .DW     {ldf}
+TB_DEV          .DW     0x1234                  ; P3: the device id register, the window,
+TB_WIN          .DW     0x5678                  ; and the savestate device: command / status,
+TB_SS           .DW     0x0000, {us}                  ; time
+TB_MSGPTR       .DW     TB_MSG
+TB_MSG          .BLOCK  80
+TB_SETTINGS     .BLOCK  200
 '''
+LAST = {}
 
 # ------------------------------------------------------------------ the cases and the model
 def prep_start(boot_loaded):
-    return "                RSUB    PREP_START, 1", DATA.format(ldf=1 if boot_loaded else 0)
+    return "                RSUB    PREP_START, 1", DATA.format(ldf=1 if boot_loaded else 0, us=0)
 
 
 def size_case(size, ctx="CTX_LOAD_ROM"):
     data = f'''TB_FDH          .BLOCK  5
                 .DW     0x{size & 0xFFFF:04X}, 0x{size >> 16:04X}
                 .BLOCK  10
-''' + DATA.format(ldf=1)
+''' + DATA.format(ldf=1, us=0)
     code = f'''                MOVE    TB_FDH, R8
                 MOVE    {ctx}, R9
                 MOVE    LYNX_OPTM_G_CART, R10
@@ -252,7 +377,7 @@ def size_case(size, ctx="CTX_LOAD_ROM"):
 
 def filter_case(name, is_dir=0, ctx="CTX_LOAD_ROM"):
     words = ", ".join(f"0x{ord(c):04X}" for c in name) + ", 0"
-    data = f"TB_NAME         .DW     {words}\n" + DATA.format(ldf=1)
+    data = f"TB_NAME         .DW     {words}\n" + DATA.format(ldf=1, us=0)
     code = f'''                MOVE    TB_NAME, R8
                 MOVE    {is_dir}, R9
                 MOVE    {ctx}, R10
@@ -265,14 +390,31 @@ def unload_case(crt_id):
     code = f'''                MOVE    {crt_id}, R8
                 MOVE    0x1234, R9
                 RSUB    UNLOAD_CRTROM, 1'''
-    return code, DATA.format(ldf=1)
+    return code, DATA.format(ldf=1, us=0)
 
 
 def sel_post_case(group):
     code = f'''                MOVE    {group}, R8
                 MOVE    1, R9
                 RSUB    OSM_SEL_POST, 1'''
-    return code, DATA.format(ldf=1)
+    return code, DATA.format(ldf=1, us=0)
+
+
+# P3: savestates. regs: the inputs (R8 ..), slot: the selected slot line (0..3, None: none),
+# us: the time that the device gives
+def ss_case(target, regs, slot=None, us=0):
+    pre = ""
+    if slot is not None:
+        pre = f'''                MOVE    TB_SETTINGS, R0
+                ADD     LYNX_OSM_SS_SLOT1, R0
+                ADD     {slot}, R0
+                MOVE    1, @R0
+'''
+    code = pre + regs + f'''
+                MOVE    IO$CYC_STATE, R1        ; the instruction count starts here
+                MOVE    1, @R1
+                RSUB    {target}, 1'''
+    return code, DATA.format(ldf=1, us=us)
 
 
 SIZES = [(LIMIT, True), (LIMIT + 1, False), (LIMIT - 1, True), (0x80000, True), (0x7FFFF, True),
@@ -303,7 +445,85 @@ MUTANTS = [
      "\n                MOVE    CRTROM_AUT_LDF, R0"),
     ("hdmi_filter_on_any_group", "                RBRA    _OSM_SEL_PST_R, !Z              ; new coefficients, no\n", ""),
     ("no_press_string", "LYNX_L_NO_BOOT  .DW     LYNX_S_NO_BOOT, LYNX_S_PRESS, 0", "LYNX_L_NO_BOOT  .DW     LYNX_S_NO_BOOT, 0, 0"),
+    # P3: savestates
+    ("ss_f9_loads", "_SCK_SAVE       MOVE    LYNX_SS_SAVE, R0", "_SCK_SAVE       MOVE    LYNX_SS_LOAD, R0"),
+    ("ss_slot_not_shifted", "                SHL     4, R3\n", "                SHL     3, R3\n"),
+    ("ss_device_not_restored", "                MOVE    R6, @R0                 ; restore device and window\n", ""),
+    ("ss_menu_line_left_on", "_OSM_SEL_SS     XOR     R9, R9", "_OSM_SEL_SS     MOVE    1, R9"),
+    ("ss_load_clears_save_line", "_OSM_SEL_LOAD   MOVE    LYNX_OSM_SS_LOAD, R8", "_OSM_SEL_LOAD   MOVE    LYNX_OSM_SS_SAVE, R8"),
+    ("ss_next_no_wrap", "                ADD     1, R0                   ; the next slot\n                AND     3, R0\n",
+     "                ADD     1, R0                   ; the next slot\n"),
+    ("ss_next_not_saved", "                RSUB    SC$SAVE_LATER, 1\n", ""),
+    ("ss_time_wrong_digit", "                SUB     3, R0\n                MOVE    @R0, R1                 ; R1: that digit",
+     "                SUB     2, R0\n                MOVE    @R0, R1                 ; R1: that digit"),
+    ("ss_tenths_always_zero", "                RBRA    _LST_TENTH0, !Z", "                RBRA    _LST_TENTH0, 1"),
+    ("ss_empty_as_saved", "                RBRA    _LST_EMPTY, Z", "                RBRA    _LST_SAVED, Z"),
+    ("ss_key_repeats", "                AND     0xFFFB, SR              ; Carry = 0: no repeat", "                OR      0x0004, SR"),
 ]
+
+
+def osm_consts():
+    k = {}
+    for l in open(os.path.join(ROMDIR, "osm_const.asm")):
+        f = l.split()
+        if len(f) == 3 and f[1] == ".EQU":
+            k[f[0]] = int(f[2], 0)
+    return k
+
+
+SS_TOASTS = [(1, 999, 0, "SAVED TO SLOT 1 (0.9 MS)"), (1, 50, 1, "SAVED TO SLOT 2 (0.0 MS)"),
+             (1, 100, 2, "SAVED TO SLOT 3 (0.1 MS)"), (2, 1000, 3, "LOADED SLOT 4 (1.0 MS)"),
+             (2, 9999, 0, "LOADED SLOT 1 (9.9 MS)"), (2, 12345, 0, "LOADED SLOT 1 (12.3 MS)"),
+             (2, 65535, 1, "LOADED SLOT 2 (65.5 MS)"), (1, 0, 0, "SAVED TO SLOT 1 (0.0 MS)"),
+             (3, 777, 2, "SLOT 3 IS EMPTY"), (0, 777, 1, "SAVESTATE: NO ANSWER FROM THE CORE")]
+COUNTS = {}
+
+
+def run_ss(mutant=None):
+    k = osm_consts()
+    slot1 = k["LYNX_OSM_SS_SLOT1"]
+    def got(r):
+        return "" if r is None else f"\n        got R8={r[0]:#x} R9={r[1]:#x} C={r[2]} trace {r[3]} device {[hex(x) for x in LAST['dev']]} '{LAST['msg']}'"
+    # OSM_SEL_POST: Save state, Load state (the menu line is cleared, the command goes out)
+    for grp, line, op, slot in (("LYNX_OPTM_G_SS_SAVE", "LYNX_OSM_SS_SAVE", 1, 1),
+                                ("LYNX_OPTM_G_SS_LOAD", "LYNX_OSM_SS_LOAD", 2, 3)):
+        regs = f"                MOVE    {grp}, R8\n                MOVE    1, R9\n                MOVE    0x000D, R10\n"
+        r = run_case(*ss_case("OSM_SEL_POST", regs, slot), mutant)
+        ok = (r is not None and r[0] == 0 and r[1] == 0 and r[3] == [("Z", k[line] << 8)] and
+              LAST["dev"][:3] == [0x1234, 0x5678, (slot << 4) | op] and LAST["msg"] == "")
+        check(ok, f"OSM_SEL_POST {grp}, slot {slot + 1}: {line} cleared, command {(slot << 4) | op:#06x}, device and window restored" + ("" if ok else got(r)))
+        if r is not None: COUNTS[f"OSM_SEL_POST {grp}"] = LAST["count"]
+    # SC_KEY: F9 save, F11 load (a message with the time), F13 the next slot, the others nothing
+    for key, slot, us, cmd, msg in ((0, 2, 2950, 0x21, "SAVED TO SLOT 3 (2.9 MS)"), (2, 0, 4400, 0x02, "LOADED SLOT 1 (4.4 MS)")):
+        regs = f"                MOVE    {key}, R8\n                MOVE    0x4242, R9\n"
+        r = run_case(*ss_case("SC_KEY", regs, slot, us), mutant)
+        ok = (r is not None and r[0] == key and r[1] == 0x4242 and not r[2] and r[3] == [("M", 0)] and
+              LAST["dev"][:3] == [0x1234, 0x5678, cmd] and LAST["msg"] == msg)
+        check(ok, f"SC_KEY {key} (F{9 + key}), slot {slot + 1}: command {cmd:#06x}, '{msg}', no repeat" + ("" if ok else got(r)))
+        if r is not None: COUNTS[f"SC_KEY F{9 + key}"] = LAST["count"]
+    for slot, nxt in ((3, 0), (1, 2)):
+        r = run_case(*ss_case("SC_KEY", "                MOVE    4, R8\n", slot), mutant)
+        exp = [("S", (slot1 + slot) << 8), ("S", ((slot1 + nxt) << 8) | 1), ("D", 0), ("M", 0)]
+        ok = (r is not None and r[0] == 4 and not r[2] and r[3] == exp and LAST["dev"][2] == 0 and
+              LAST["msg"] == f"SAVESTATE SLOT {nxt + 1}")
+        check(ok, f"SC_KEY 4 (F13), slot {slot + 1}: slot {nxt + 1} selected, saved later, 'Savestate slot {nxt + 1}'" + ("" if ok else got(r)))
+        if r is not None: COUNTS["SC_KEY F13"] = LAST["count"]
+    for key in (1, 3, 5):
+        r = run_case(*ss_case("SC_KEY", f"                MOVE    {key}, R8\n", 0), mutant)
+        ok = r is not None and r[0] == key and not r[2] and r[3] == [] and LAST["dev"][2] == 0 and LAST["msg"] == ""
+        check(ok, f"SC_KEY {key}: nothing" + ("" if ok else got(r)))
+    # the messages
+    for res, us, slot, msg in SS_TOASTS:
+        regs = f"                MOVE    {res}, R8\n                MOVE    {us}, R9\n                MOVE    {slot}, R10\n"
+        r = run_case(*ss_case("LYNX_SS_TOAST", regs), mutant)
+        ok = r is not None and r[0] == res and r[1] == us and r[3] == [("M", 0)] and LAST["msg"] == msg
+        check(ok, f"LYNX_SS_TOAST {res}, {us} us, slot {slot + 1}: '{msg}'" + ("" if ok else got(r)))
+        if r is not None and res == 2 and us == 12345: COUNTS["LYNX_SS_TOAST 12345 us"] = LAST["count"]
+    # the slot of the menu; none selected: slot 1
+    for slot in (None, 0, 2, 3):
+        r = run_case(*ss_case("LYNX_SS_SLOT", "                MOVE    0x4242, R9\n", slot), mutant)
+        ok = r is not None and r[0] == (slot or 0) and r[1] == 0x4242
+        check(ok, f"LYNX_SS_SLOT {slot}: {slot or 0}" + ("" if ok else got(r)))
 
 def run_all(mutant=None):
     # PREP_START
@@ -344,12 +564,16 @@ def run_all(mutant=None):
         r = run_case(*sel_post_case(group), mutant)
         check(r is not None and r[3] == ([("H",)] if loads else []) and r[0] == 0 and r[1] == 0,
               f"OSM_SEL_POST {group}: {'new HDMI filter' if loads else 'nothing'}")
+    run_ss(mutant)
 
 
 def main():
     global QUIET
     print("Lynx callbacks of m2m-rom.asm:")
     run_all()
+    print("\ninstructions (the emulator's count, with the stubs; the device answers at once):")
+    for n, c in COUNTS.items():
+        print(f"  {n}: {c}")
     if ERRORS:
         print(f"\nRESULT: FAIL ({len(ERRORS)} checks)")
         return 1

@@ -484,7 +484,7 @@ V6_DEPS = {
 # CORE_C_MENU) the same way and run "python3 menu_test.py verify".
 # ---------------------------------------------------------------------------
 
-CORE_G = dict(CART=1, ORIENT=2, DOUBLE=3, BLEND=4, BUFFER=5, SYNC60=6, FPS=7, TURBO=8, FFSPEED=9, FFSOUND=10, PAUSE=11, IMPROVE_AUDIO=12, HDMI_MODES=16, HDMI_FF=17, HDMI_DVI=18, HDMI_FILTER=19, HDMI_ZOOM=20, VGA_MODES=21, OSM_MODE=22, ABOUT_HELP=23, VOLUME=31, STEREO_MIX=32)
+CORE_G = dict(CART=1, ORIENT=2, DOUBLE=3, BLEND=4, BUFFER=5, SYNC60=6, FPS=7, TURBO=8, FFSPEED=9, FFSOUND=10, PAUSE=11, IMPROVE_AUDIO=12, SS_SLOT=13, SS_SAVE=14, SS_LOAD=15, HDMI_MODES=16, HDMI_DVI=18, HDMI_FILTER=19, HDMI_ZOOM=20, VGA_MODES=21, OSM_MODE=22, ABOUT_HELP=23, VOLUME=31, STEREO_MIX=32)
 
 # the radio groups whose index is the value of status bits of upstream's
 # CONF_STR (AtariLynx.sv): orientation status[11:10], flickerblend
@@ -498,6 +498,18 @@ CORE_MENU = [
     (' Atari Lynx for MEGA65',     None,          ['HEADLINE']),
     ('',                           None,          ['LINE']),
     (' Cartridge:%s',              'CART',        ['LOAD_ROM', 'START']),
+    (' Savestates: %s',            None,          OPEN),
+    (' Savestates',                None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' Slot 1',                    'SS_SLOT',     ['STDSEL']),
+    (' Slot 2',                    'SS_SLOT',     []),
+    (' Slot 3',                    'SS_SLOT',     []),
+    (' Slot 4',                    'SS_SLOT',     []),
+    ('',                           None,          ['LINE']),
+    (' Save state  (F9)',          'SS_SAVE',     ['SINGLESEL']),
+    (' Load state  (F11)',         'SS_LOAD',     ['SINGLESEL']),
+    ('',                           None,          ['LINE']),
+    (' Back to main menu',         None,          CLOSE),
     ('',                           None,          ['LINE']),
     (' Orientation: %s',           None,          OPEN),
     (' Orientation',               None,          ['HEADLINE']),
@@ -582,7 +594,6 @@ CORE_MENU = [
     (' 3:2  480p 59.94 Hz',        'HDMI_MODES',  []),
     (' 4:3  600p 60 Hz',           'HDMI_MODES',  []),
     ('',                           None,          ['LINE']),
-    (' HDMI: Flicker-free',        'HDMI_FF',     ['SINGLESEL', 'STDSEL']),
     (' HDMI: DVI (no sound)',      'HDMI_DVI',    ['SINGLESEL']),
     (' Filter: %s',                None,          OPEN),
     (' HDMI Filter',               None,          ['HEADLINE']),
@@ -638,6 +649,12 @@ CORE_DEPS = {}
 
 # (constant of mega65.vhd, group, ordinal of the item within the group)
 CORE_C_MENU = [
+    ('C_MENU_SS_SLOT1', 'SS_SLOT', 0),
+    ('C_MENU_SS_SLOT2', 'SS_SLOT', 1),
+    ('C_MENU_SS_SLOT3', 'SS_SLOT', 2),
+    ('C_MENU_SS_SLOT4', 'SS_SLOT', 3),
+    ('C_MENU_SS_SAVE', 'SS_SAVE', 0),
+    ('C_MENU_SS_LOAD', 'SS_LOAD', 0),
     ('C_MENU_ORIENT_HORZ', 'ORIENT', 0),
     ('C_MENU_ORIENT_VERT', 'ORIENT', 1),
     ('C_MENU_ORIENT_VERT180', 'ORIENT', 2),
@@ -668,7 +685,6 @@ CORE_C_MENU = [
     ('C_MENU_HDMI_640_60', 'HDMI_MODES', 4),
     ('C_MENU_HDMI_720_5994', 'HDMI_MODES', 5),
     ('C_MENU_HDMI_800_60', 'HDMI_MODES', 6),
-    ('C_MENU_HDMI_FF', 'HDMI_FF', 0),
     ('C_MENU_HDMI_DVI', 'HDMI_DVI', 0),
     ('C_MENU_HDMI_FLT_NO_FILTER', 'HDMI_FILTER', 0),
     ('C_MENU_HDMI_FLT_SHARP', 'HDMI_FILTER', 1),
@@ -4293,9 +4309,9 @@ def run():
 # ---------------------------------------------------------------------------
 
 # the lines of m2m-rom.asm that the heap mutants below edit
-_MHS = "MENU_HEAP_SIZE  .EQU 2432"
-_HS_DBG = "HEAP_SIZE       .EQU 4736                       ; 7168 - 2432 = 4736"
-_HS_REL = "HEAP_SIZE       .EQU 27776                      ; 30208 - 2432 = 27776"
+_MHS = "MENU_HEAP_SIZE  .EQU 2592"
+_HS_DBG = "HEAP_SIZE       .EQU 4576                       ; 7168 - 2592 = 4576"
+_HS_REL = "HEAP_SIZE       .EQU 27616                      ; 30208 - 2592 = 27616"
 
 
 def _heap_sizes(mhs):
@@ -4404,20 +4420,20 @@ MUTANTS = [
     # the Lynx menu: edits of config.vhd and mega65.vhd, which only "verify"
     # reads (fifth element: the gate that must catch them)
     ("mega65.vhd  C_MENU_VOLUME_100 one line too low", _MEGA,
-     "constant C_MENU_VOLUME_100             : natural := 40;",
-     "constant C_MENU_VOLUME_100             : natural := 41;", "verify"),
+     "constant C_MENU_VOLUME_100             : natural := 52;",
+     "constant C_MENU_VOLUME_100             : natural := 53;", "verify"),
     ("mega65.vhd  C_MENU_VOLUME one line too short", _MEGA,
-     "subtype  C_MENU_VOLUME is natural range 60 downto 40;",
-     "subtype  C_MENU_VOLUME is natural range 59 downto 40;", "verify"),
+     "subtype  C_MENU_VOLUME is natural range 72 downto 52;",
+     "subtype  C_MENU_VOLUME is natural range 71 downto 52;", "verify"),
     ("mega65.vhd  C_MENU_FF_133 points to 400%", _MEGA,
-     "constant C_MENU_FF_133                 : natural := 29;",
-     "constant C_MENU_FF_133                 : natural := 28;", "verify"),
+     "constant C_MENU_FF_133                 : natural := 41;",
+     "constant C_MENU_FF_133                 : natural := 40;", "verify"),
     ("mega65.vhd  C_MENU_ORIENT_VERT180 points to the line below the group", _MEGA,
-     "constant C_MENU_ORIENT_VERT180         : natural := 9;",
-     "constant C_MENU_ORIENT_VERT180         : natural := 10;", "verify"),
+     "constant C_MENU_ORIENT_VERT180         : natural := 21;",
+     "constant C_MENU_ORIENT_VERT180         : natural := 22;", "verify"),
     ("mega65.vhd  C_MENU_HDMI_FLT_SCANLINES points to CRT (S-Video)", _MEGA,
-     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 97;",
-     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 98;", "verify"),
+     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 108;",
+     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 109;", "verify"),
     ("config.vhd  Scanlines is not the default filter", _CFG,
      "OPTM_G_HDMI_FILTER + OPTM_G_STDSEL,", "OPTM_G_HDMI_FILTER,", "verify"),
     ("config.vhd  Cartridge only for Horz (a fatal 0002 on the hardware)", _CFG,
@@ -4433,8 +4449,8 @@ MUTANTS = [
      "                or special[i]):                   # class 4: special line\n            return",
      "                or 0):                            # class 4: special line\n            return", "verify"),
     ("config.vhd  OPTM_DY one line short", _CFG,
-     "constant OPTM_DY           : natural := 27;",
-     "constant OPTM_DY           : natural := 26;", "verify"),
+     "constant OPTM_DY           : natural := 28;",
+     "constant OPTM_DY           : natural := 27;", "verify"),
     ("config.vhd  an orientation label changed", _CFG,
      '" Vert180\\n"', '" Vert 180\\n"', "verify"),
     ("config.vhd + model  Horz and Vert labels swapped in both (wrong status values)",
@@ -4453,37 +4469,37 @@ MUTANTS = [
     for desc, old, new in (
         ("H1  the sizes of a menu heap that is too small (2304 / 27904 / 4864)",
          (_MHS, _HS_DBG, _HS_REL), _heap_sizes(2304)),
-        ("H2  HEAP_SIZE 27840 with MENU_HEAP_SIZE 2432 (into the stack area)",
+        ("H2  HEAP_SIZE 27680 with MENU_HEAP_SIZE 2592 (into the stack area)",
          _HS_REL,
-         "HEAP_SIZE       .EQU 27840                      ; 30208 - 2432 = 27776"),
-        ("H3  MENU_HEAP_SIZE 2368, consistent everywhere (161 words headroom)",
+         "HEAP_SIZE       .EQU 27680                      ; 30208 - 2592 = 27616"),
+        ("H3  MENU_HEAP_SIZE 2548, consistent everywhere (161 words headroom)",
          (_MHS, _HS_DBG, _HS_REL,
-          "write 30208-2432=27776", "; 2432 words comfortably fit",
-          "leaving 225 words of"),
-         _heap_sizes(2368) + (
-          "write 30208-2368=27840", "; 2368 words comfortably fit",
+          "write 30208-2592=27616", "; 2592 words comfortably fit",
+          "leaving 205 words of"),
+         _heap_sizes(2548) + (
+          "write 30208-2548=27660", "; 2548 words comfortably fit",
           "leaving 161 words of")),
-        ("H4  MENU_HEAP_SIZE 2384, consistent everywhere (177 words headroom)",
+        ("H4  MENU_HEAP_SIZE 2564, consistent everywhere (177 words headroom)",
          (_MHS, _HS_DBG, _HS_REL,
-          "write 30208-2432=27776", "; 2432 words comfortably fit",
-          "leaving 225 words of"),
-         _heap_sizes(2384) + (
-          "write 30208-2384=27824", "; 2384 words comfortably fit",
+          "write 30208-2592=27616", "; 2592 words comfortably fit",
+          "leaving 205 words of"),
+         _heap_sizes(2564) + (
+          "write 30208-2564=27644", "; 2564 words comfortably fit",
           "leaving 177 words of")),
-        ("H5  HEAP_SIZE of the branch without RELEASE left at 4800",
+        ("H5  HEAP_SIZE of the branch without RELEASE left at 4736 (P2)",
          _HS_DBG,
-         "HEAP_SIZE       .EQU 4800                       ; 7168 - 2432 = 4736"),
+         "HEAP_SIZE       .EQU 4736                       ; 7168 - 2592 = 4576"),
         ("H6  stale line count in the comment at the stack",
-         "; line (134 lines today),", "; line (133 lines today),"),
+         "; line (145 lines today),", "; line (144 lines today),"),
         ("H7  stale submenu count in the comment above MENU_HEAP_SIZE",
-         "134 items, 9 submenus and a", "134 items, 8 submenus and a"),
+         "145 items, 10 submenus and a", "145 items, 9 submenus and a"),
         ("H8  stale item count in the comment above MENU_HEAP_SIZE",
-         "fit the current menu: 134 items", "fit the current menu: 133 items"),
+         "fit the current menu: 145 items", "fit the current menu: 144 items"),
         ("H9  stale length of OPTM_ITEMS in the comment above MENU_HEAP_SIZE",
-         "(1389 now)", "(1399 now)"),
+         "(1499 now)", "(1509 now)"),
         ("H10 stale peak in the comment above MENU_HEAP_SIZE",
-         "Peak use is 1947 + 260 = 2207, leaving 225",
-         "Peak use is 1957 + 260 = 2217, leaving 215"),
+         "Peak use is 2101 + 286 = 2387, leaving 205",
+         "Peak use is 2111 + 286 = 2397, leaving 195"),
     )
 ]
 

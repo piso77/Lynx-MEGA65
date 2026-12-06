@@ -46,7 +46,7 @@ constant WHS_RECORDS   : natural := 2;
 
 -- define the maximum amount of pages per WHS array element: between 1 and 256
 -- (this is necessary because Vivado does not support unconstrained arrays in a record)
-constant WHS_MAX_PAGES : natural := 2;
+constant WHS_MAX_PAGES : natural := 3;
 
  -- !!! DO NOT TOUCH !!!
 constant SEL_WHS           : std_logic_vector(15 downto 0) := x"1000";
@@ -80,7 +80,7 @@ type WHS_RECORD_ARRAY_TYPE is array (0 to WHS_RECORDS - 1) of WHS_RECORD_TYPE;
 -- HELP_2, CORENAME and CFG_FILE below. Development stages are named P<n> until
 -- the first release; the settings file carries the stage, so a new menu layout
 -- never meets the file of an older stage.
-constant CORE_VERSION : string := "P2";
+constant CORE_VERSION : string := "P3";
 
 constant SCR_WELCOME : string :=
 
@@ -112,7 +112,7 @@ constant HELP_1 : string :=
    "                 (hold, or tap)\n" &
    "   Joysticks:    D-pad, fire = A\n\n" &
 
-   " Cursor right for more.  (1 of 2)\n" &
+   " Cursor right for more.  (1 of 3)\n" &
    " Space closes the help.";
 
 constant HELP_2 : string :=
@@ -134,11 +134,30 @@ constant HELP_2 : string :=
    " longer than 1.5s to reset the\n" &
    " MEGA65.\n\n" &
 
-   " Cursor left to go back. (2 of 2)\n" &
+   " Cursor left/right: pages (2 of 3)\n" &
+   " Space closes the help.";
+
+-- P3: savestates
+constant HELP_3 : string :=
+   "\n Atari Lynx for MEGA65 " & CORE_VERSION & "\n\n" &
+   " Savestates: 4 slots\n\n" &
+   " F9:   Save the state\n" &
+   " F11:  Load the state\n" &
+   " F13:  Next slot\n" &
+   " Menu: Savestates\n\n" &
+   " A load of an empty slot does\n" &
+   " nothing. The states stay in\n" &
+   " memory until the power is\n" &
+   " switched off or another\n" &
+   " cartridge is loaded (or the\n" &
+   " cartridge is ejected); a reset\n" &
+   " keeps them. They are not saved\n" &
+   " on the SD card.\n\n" &
+   " Cursor left to go back. (3 of 3)\n" &
    " Space closes the help.";
 
 -- Concatenate all your Welcome and Help screens into one large string, so that during synthesis one large string ROM can be build.
-constant WHS_DATA : string := SCR_WELCOME & HELP_1 & HELP_2;
+constant WHS_DATA : string := SCR_WELCOME & HELP_1 & HELP_2 & HELP_3;
 
 -- The WHS array needs the start address of each page. As a best practice: Just define some constants, that you can name for example
 -- just like you named the string constants and then add _START. Use the 'length attribute of VHDL to add up all previous strings
@@ -147,19 +166,20 @@ constant WHS_DATA : string := SCR_WELCOME & HELP_1 & HELP_2;
 constant SCR_WELCOME_START : natural := 0;
 constant HELP_1_START      : natural := SCR_WELCOME'length;
 constant HELP_2_START      : natural := HELP_1_START + HELP_1'length;
+constant HELP_3_START      : natural := HELP_2_START + HELP_2'length;
 
 -- Fill the WHS array with page start addresses and the length of each page.
 -- Make sure that array element 0 is always your Welcome page. If you don't use a welcome page, fill everything with zeros.
 constant WHS : WHS_RECORD_ARRAY_TYPE := (
    --- Welcome Screen
    (page_count    => 1,
-    page_start    => (SCR_WELCOME_START,  0),
-    page_length   => (SCR_WELCOME'length, 0)),
+    page_start    => (SCR_WELCOME_START,  0, 0),
+    page_length   => (SCR_WELCOME'length, 0, 0)),
 
    --- Help pages
-   (page_count    => 2,
-    page_start    => (HELP_1_START,  HELP_2_START),
-    page_length   => (HELP_1'length, HELP_2'length))
+   (page_count    => 3,
+    page_start    => (HELP_1_START,  HELP_2_START,  HELP_3_START),
+    page_length   => (HELP_1'length, HELP_2'length, HELP_3'length))
 );
 
 --------------------------------------------------------------------------------------------------------------------
@@ -318,7 +338,7 @@ constant OPTM_S_SAVING     : string := "<Saving>";          -- the internal writ
 --             Do use a lower case \n. If you forget one of them or if you use upper case, you will run into undefined behavior.
 --          2. Start each line that contains an actual menu item (multi- or single-select) with a Space character,
 --             otherwise you will experience visual glitches.
-constant OPTM_SIZE         : natural := 134;  -- amount of items including empty lines:
+constant OPTM_SIZE         : natural := 145;  -- amount of items including empty lines:
                                              -- needs to be equal to the number of lines in OPTM_ITEMS and amount of items in OPTM_GROUPS
                                              -- IMPORTANT: If SAVE_SETTINGS is true and OPTM_SIZE changes: Make sure to re-generate and
                                              -- and re-distribute the config file. You can make a new one using M2M/tools/make_config.sh
@@ -326,13 +346,25 @@ constant OPTM_SIZE         : natural := 134;  -- amount of items including empty
 -- Net size of the Options menu on the screen in characters (excluding the frame, which is hardcoded to two characters)
 -- Without submenus: Use OPTM_SIZE as height, otherwise count how large the actually visible main menu is.
 constant OPTM_DX           : natural := 24;
-constant OPTM_DY           : natural := 27;   -- the main menu and the Volume submenu: 27 lines each
+constant OPTM_DY           : natural := 28;   -- the main menu: 28 lines (with the frame 30: the whole OSM height)
 
 constant OPTM_ITEMS        : string :=
 
    " Atari Lynx for MEGA65\n"     &
    "\n"                           &
    " Cartridge:%s\n"              &  -- *.lnx, *.lyx, *.o; %s: OPTM_S_CRTROM or the file name; Space ejects
+   " Savestates: %s\n"            &  -- P3: Savestates submenu; %s: the slot
+   " Savestates\n"                &
+   "\n"                           &
+   " Slot 1\n"                    &
+   " Slot 2\n"                    &
+   " Slot 3\n"                    &
+   " Slot 4\n"                    &
+   "\n"                           &
+   " Save state  (F9)\n"          &  -- an action: m2m-rom.asm OSM_SEL_POST saves and clears the line
+   " Load state  (F11)\n"         &  -- an action, as Save state
+   "\n"                           &
+   " Back to main menu\n"         &
    "\n"                           &
    " Orientation: %s\n"           &  -- status[11:10]
    " Orientation\n"               &
@@ -417,7 +449,6 @@ constant OPTM_ITEMS        : string :=
    " 3:2  480p 59.94 Hz\n"        &
    " 4:3  600p 60 Hz\n"           &
    "\n"                           &
-   " HDMI: Flicker-free\n"        &
    " HDMI: DVI (no sound)\n"      &
    " Filter: %s\n"                &  -- HDMI Filter submenu, nested inside the HDMI submenu (LOAD_HDMI_FILTER)
    " HDMI Filter\n"               &
@@ -477,8 +508,10 @@ constant OPTM_G_FFSPEED       : integer := 9;
 constant OPTM_G_FFSOUND       : integer := 10;
 constant OPTM_G_PAUSE         : integer := 11;
 constant OPTM_G_IMPROVE_AUDIO : integer := 12;
+constant OPTM_G_SS_SLOT       : integer := 13;  -- P3, used in CORE/m2m-rom (savestates)
+constant OPTM_G_SS_SAVE       : integer := 14;
+constant OPTM_G_SS_LOAD       : integer := 15;
 constant OPTM_G_HDMI_MODES    : integer := 16;
-constant OPTM_G_HDMI_FF       : integer := 17;
 constant OPTM_G_HDMI_DVI      : integer := 18;
 constant OPTM_G_HDMI_FILTER   : integer := 19;  -- used in CORE/m2m-rom/m2m-rom.asm (LOAD_HDMI_FILTER)
 constant OPTM_G_HDMI_ZOOM     : integer := 20;
@@ -508,6 +541,18 @@ constant OPTM_GROUPS : OPTM_GTYPE := (
    OPTM_G_HEADLINE,                                               -- Atari Lynx for MEGA65
    OPTM_G_LINE,                                                   -- 
    OPTM_G_CART + OPTM_G_LOAD_ROM + OPTM_G_START,                  -- Cartridge:%s
+   OPTM_G_SUBMENU,                                                -- Savestates: %s
+   OPTM_G_HEADLINE,                                               -- Savestates
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_SS_SLOT + OPTM_G_STDSEL,                                -- Slot 1
+   OPTM_G_SS_SLOT,                                                -- Slot 2
+   OPTM_G_SS_SLOT,                                                -- Slot 3
+   OPTM_G_SS_SLOT,                                                -- Slot 4
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_SS_SAVE + OPTM_G_SINGLESEL,                             -- Save state  (F9)
+   OPTM_G_SS_LOAD + OPTM_G_SINGLESEL,                             -- Load state  (F11)
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
    OPTM_G_LINE,                                                   -- 
    OPTM_G_SUBMENU,                                                -- Orientation: %s
    OPTM_G_HEADLINE,                                               -- Orientation
@@ -592,7 +637,6 @@ constant OPTM_GROUPS : OPTM_GTYPE := (
    OPTM_G_HDMI_MODES,                                             -- 3:2  480p 59.94 Hz
    OPTM_G_HDMI_MODES,                                             -- 4:3  600p 60 Hz
    OPTM_G_LINE,                                                   -- 
-   OPTM_G_HDMI_FF + OPTM_G_SINGLESEL + OPTM_G_STDSEL,             -- HDMI: Flicker-free
    OPTM_G_HDMI_DVI + OPTM_G_SINGLESEL,                            -- HDMI: DVI (no sound)
    OPTM_G_SUBMENU,                                                -- Filter: %s
    OPTM_G_HEADLINE,                                               -- HDMI Filter

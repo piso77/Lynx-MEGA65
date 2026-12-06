@@ -113,7 +113,21 @@ entity main is
       ioctl_dout_i           : in    std_logic_vector(15 downto 0);
       bios_wr_i              : in    std_logic;
       bios_addr_i            : in    std_logic_vector(8 downto 0);
-      bios_data_i            : in    std_logic_vector(7 downto 0)
+      bios_data_i            : in    std_logic_vector(7 downto 0);
+
+      -- Savestates (P3): the savestate bus of the core, served by lynx_savestate.vhd (see
+      -- lynx_core.sv for the protocol)
+      ss_save_i              : in    std_logic;
+      ss_load_i              : in    std_logic;
+      ss_slot_i              : in    std_logic_vector(1 downto 0);
+      ss_loaded_o            : out   std_logic;
+      ss_addr_o              : out   std_logic_vector(25 downto 0);
+      ss_din_o               : out   std_logic_vector(63 downto 0);   -- core -> memory
+      ss_dout_i              : in    std_logic_vector(63 downto 0);   -- memory -> core
+      ss_rnw_o               : out   std_logic;
+      ss_req_o               : out   std_logic;
+      ss_be_o                : out   std_logic_vector(7 downto 0);
+      ss_ack_i               : in    std_logic
    );
 end entity main;
 
@@ -218,7 +232,18 @@ begin
          hbl            => video_hblank_o,
          vbl            => video_vblank_o,
          AUDIO_L        => audio_l,
-         AUDIO_R        => audio_r
+         AUDIO_R        => audio_r,
+         ss_save        => ss_save_i,
+         ss_load        => ss_load_i,
+         ss_slot        => ss_slot_i,
+         ss_loaded      => ss_loaded_o,
+         ss_addr        => ss_addr_o,
+         ss_din         => ss_din_o,
+         ss_dout        => ss_dout_i,
+         ss_rnw         => ss_rnw_o,
+         ss_req         => ss_req_o,
+         ss_be          => ss_be_o,
+         ss_ack         => ss_ack_i
       ); -- lynx_core_inst
 
    --------------------------------------------------------------------------------------------------

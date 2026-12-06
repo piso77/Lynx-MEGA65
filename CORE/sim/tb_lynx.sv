@@ -39,6 +39,14 @@
 // +keys             a second keyboard.vhd, every key alone (+keys_only: nothing else)
 // +load_delay_us=<us>  the cartridge load that much later (another phase of the Lynx frame
 //                   against the canvas: the lock-in of the sync)
+//
+// P3 (savestates):
+// +ss               the savestate test (with +tags +nohdmi): lynx_savestate.vhd behind main.vhd,
+//                   driven like the Shell drives it, a HyperRAM model behind it with a competitor
+//                   for ascal's traffic; a load of an empty slot, a save into each of the 4 slots,
+//                   loads that must bring the game back to the frame of the save (also after
+//                   another load and after a reset of the core), a new cartridge empties the
+//                   slots; +ss_stop: end at the first savestate error (mutant runs)
 // Run: CORE/sim/run_sim.sh
 
 `timescale 1ns / 1ps
@@ -49,7 +57,7 @@ logic clk_main = 0, qnice_clk = 0;
 always #7.792  clk_main  = ~clk_main;   // 64.1667 MHz (P2: clk.vhd 64 MHz + 0.26 %)
 always #10     qnice_clk = ~qnice_clk;  // 50 MHz
 
-logic rst_main = 1, qnice_rst = 1, reset_hard = 1;
+logic rst_main = 1, qnice_rst = 1, reset_hard = 1, reset_soft = 0;
 int   kb_key_num = 0;
 logic kb_key_pressed_n = 1;
 int   volume = 20;                                   // the menu: 100%
@@ -66,6 +74,13 @@ wire [19:0] ioctl_addr;
 wire [15:0] ioctl_dout;
 wire  [8:0] bios_addr;
 wire  [7:0] bios_data;
+
+// P3: the savestate bus between main.vhd and lynx_savestate.vhd
+wire        ss_save, ss_load, ss_loaded, ss_rnw, ss_req, ss_ack;
+wire  [1:0] ss_slot;
+wire [25:0] ss_addr;
+wire [63:0] ss_din, ss_dout;
+wire  [7:0] ss_be;
 
 // ================================================================== P2: picture and timing
 // Options of the menu (defaults = the P2 menu defaults): +orient=<0|1|2> (Horz, Vert,
@@ -95,7 +110,7 @@ wire        hdmi_vs_core;                          // the HDMI vsync in the core
 main dut (
    .clk_main_i(clk_main),
    .rst_main_i(rst_main),
-   .reset_soft_i(1'b0),
+   .reset_soft_i(reset_soft),
    .reset_hard_i(reset_hard),
    .pause_i(1'b0),
    .video_retro15khz_i(1'b0),
@@ -139,16 +154,29 @@ main dut (
    .ioctl_dout_i(ioctl_dout),
    .bios_wr_i(bios_wr),
    .bios_addr_i(bios_addr),
-   .bios_data_i(bios_data)
+   .bios_data_i(bios_data),
+   .ss_save_i(ss_save),
+   .ss_load_i(ss_load),
+   .ss_slot_i(ss_slot),
+   .ss_loaded_o(ss_loaded),
+   .ss_addr_o(ss_addr),
+   .ss_din_o(ss_din),
+   .ss_dout_i(ss_dout),
+   .ss_rnw_o(ss_rnw),
+   .ss_req_o(ss_req),
+   .ss_be_o(ss_be),
+   .ss_ack_i(ss_ack)
 );
 
 // ------------------------------------------------------------------ the loader, QNICE side
-logic        q_sel_cart = 0, q_sel_boot = 0;
+logic        q_sel_cart = 0, q_sel_boot = 0, q_sel_ss = 0;
 logic [27:0] q_addr = '0;
 logic [15:0] q_wdata = '0;
 logic        q_ce = 0, q_we = 0;
-wire  [15:0] q_rdata;
-wire         q_wait;
+wire  [15:0] q_rdata_ld, q_rdata_ss;
+wire         q_wait_ld;
+wire  [15:0] q_rdata = q_sel_ss ? q_rdata_ss : q_rdata_ld;
+wire         q_wait  = q_sel_ss ? 1'b0 : q_wait_ld;
 
 lynx_loader loader (
    .qnice_clk_i(qnice_clk),
@@ -159,8 +187,8 @@ lynx_loader loader (
    .qnice_data_i(q_wdata),
    .qnice_ce_i(q_ce),
    .qnice_we_i(q_we),
-   .qnice_data_o(q_rdata),
-   .qnice_wait_o(q_wait),
+   .qnice_data_o(q_rdata_ld),
+   .qnice_wait_o(q_wait_ld),
    .main_clk_i(clk_main),
    .main_rst_i(rst_main),
    .main_cart_download_o(cart_download),
@@ -177,13 +205,14 @@ lynx_loader loader (
 // The selects are the decoded device id register M2M$RAMROM_DEV (mega65.vhd registers them on
 // the falling edge): they change on the falling edge of a write state, followed by the
 // cs_fetch cycle of the next instruction.
-localparam int DEV_CART = 0, DEV_BOOT = 1;
+localparam int DEV_CART = 0, DEV_BOOT = 1, DEV_SS = 2;
 task automatic q_access(input int dev, input logic [27:0] addr, input logic we,
                         input logic [15:0] wdata, output logic [15:0] rdata);
-   if (q_sel_cart != (dev == DEV_CART) || q_sel_boot != (dev == DEV_BOOT)) begin
+   if (q_sel_cart != (dev == DEV_CART) || q_sel_boot != (dev == DEV_BOOT) || q_sel_ss != (dev == DEV_SS)) begin
       @(negedge qnice_clk);
       q_sel_cart <= (dev == DEV_CART);
       q_sel_boot <= (dev == DEV_BOOT);
+      q_sel_ss   <= (dev == DEV_SS);
       @(posedge qnice_clk);
    end
    @(posedge qnice_clk);
@@ -388,6 +417,8 @@ realtime cv_t_first = 0, cv_t_last = 0;
 int  hs_frames = 0, hs_tears = 0, hs_repeats = 0, hs_drops = 0, hs_first_tag = -1, hs_last_tag = -1;
 realtime hs_t_first = 0, hs_t_last = 0;
 int  cv_prev = -1, cv_seen_valid = 0;
+int  cv_now_tag = -1, cv_now_count = 0;             // P3: the tag of the last canvas frame (-1: none
+                                                    // or torn), canvas frames so far
 realtime cv_start_t[$], hvs_t[$];
 int  cv_tear_lines[$];
 
@@ -408,6 +439,8 @@ function automatic void canvas_frame_done();
       if (l == 0) first = t[l];
       else if (t[l] != t[l - 1]) begin n_distinct++; if (change_at < 0) change_at = l; end
    end
+   cv_now_tag = (ok && n_distinct == 0) ? first : -1;
+   cv_now_count++;
    if (!ok) begin cv_prev = -1; return; end
    cv_seen_valid++;
    if (cv_seen_valid <= st_skip) begin cv_prev = (n_distinct == 0) ? first : -1; return; end
@@ -940,6 +973,267 @@ task automatic reject_test();
 endtask
 
 
+
+// ================================================================== P3: savestates
+// lynx_savestate.vhd as mega65.vhd connects it (slot n at HyperRAM word 0x200000 + n * 64K),
+// its QNICE device driven like LYNX_SS_RUN in m2m-rom.asm drives it, and a HyperRAM model behind
+// it: the core port of the M2M arbiter, round robin with a competitor that stands for ascal (a
+// 64-word burst every 5.95 us = 21.5 MB/s, the 720p traffic of the P2 bench). Device timing as
+// the M2M HyperRAM controller at 100 MHz: a 4-word write burst takes the device for 16 clocks
+// (the 4 beats, then 12), a 4-word read 22 (the command, 17 clocks, the 4 data words), a
+// competitor burst 80. Words never written read as 16'hDEAD.
+localparam int HR_BASE = 32'h200000, HR_SLOT = 65536, SS_WORDS = 8320 * 4;
+localparam int HR_W_BUSY = 12, HR_R_LAT = 17, HR_C_BURST = 80, HR_C_PERIOD = 595;
+localparam int SS_SAVE = 1, SS_LOAD = 2;
+logic hr_clk = 0, hr_rst = 1;
+always #5 hr_clk = ~hr_clk;
+always @(posedge hr_clk) hr_rst <= rst_main;
+wire        hr_write, hr_read;
+wire [31:0] hr_address;
+wire [15:0] hr_writedata;
+wire  [1:0] hr_byteenable;
+wire  [7:0] hr_burstcount;
+logic [15:0] hr_readdata = '0;
+logic        hr_readdatavalid = 0, hr_waitrequest = 1;
+
+lynx_savestate #(.G_BASE(HR_BASE)) ss_bridge (
+   .qnice_clk_i(qnice_clk), .qnice_sel_i(q_sel_ss), .qnice_addr_i(q_addr), .qnice_data_i(q_wdata),
+   .qnice_ce_i(q_ce), .qnice_we_i(q_we), .qnice_data_o(q_rdata_ss),
+   .main_clk_i(clk_main), .main_rst_i(rst_main), .main_download_i(cart_download),
+   .main_ss_save_o(ss_save), .main_ss_load_o(ss_load), .main_ss_slot_o(ss_slot),
+   .main_ss_loaded_i(ss_loaded), .main_ss_addr_i(ss_addr), .main_ss_din_i(ss_din),
+   .main_ss_dout_o(ss_dout), .main_ss_rnw_i(ss_rnw), .main_ss_req_i(ss_req), .main_ss_be_i(ss_be),
+   .main_ss_ack_o(ss_ack),
+   .hr_clk_i(hr_clk), .hr_rst_i(hr_rst), .hr_write_o(hr_write), .hr_read_o(hr_read),
+   .hr_address_o(hr_address), .hr_writedata_o(hr_writedata), .hr_byteenable_o(hr_byteenable),
+   .hr_burstcount_o(hr_burstcount), .hr_readdata_i(hr_readdata),
+   .hr_readdatavalid_i(hr_readdatavalid), .hr_waitrequest_i(hr_waitrequest)
+);
+
+logic [15:0] hram [int unsigned];
+typedef enum {H_FREE, H_WRITE, H_READ, H_LAT, H_DATA, H_BUSY} t_hst;
+t_hst        h_st = H_FREE;
+int          h_cnt = 0, h_beats = 0;
+int unsigned h_addr = 0;
+bit          c_last = 0;                          // the competitor had the last grant
+int          c_timer = 0;
+realtime     c_req_t[$];                          // its bursts waiting for the device
+realtime     c_wait_max = 0;
+longint      c_bursts = 0, hr_wr_words = 0, hr_rd_words = 0, hr_ss_busy = 0;
+int unsigned hr_win_lo = 0, hr_win_hi = 32'hFFFFFFFF; // the slot of the command running
+int          hr_outside = 0, hr_burst_bad = 0;
+
+always @(posedge hr_clk) begin
+   int unsigned a;
+   if (c_timer == 0) begin c_timer = HR_C_PERIOD - 1; c_req_t.push_back($realtime); end
+   else c_timer--;
+   case (h_st)
+      H_FREE:
+         if ((hr_write || hr_read) && (c_req_t.size() == 0 || c_last)) begin
+            c_last = 0;
+            h_beats = 0;
+            hr_waitrequest <= 0;
+            h_st = hr_write ? H_WRITE : H_READ;
+         end else if (c_req_t.size() > 0) begin
+            realtime w;
+            w = $realtime - c_req_t.pop_front();
+            if (w > c_wait_max) c_wait_max = w;
+            c_last = 1;
+            c_bursts++;
+            h_cnt = HR_C_BURST;
+            h_st = H_BUSY;
+         end
+      H_WRITE: begin
+         hr_ss_busy++;
+         if (hr_write && !hr_waitrequest) begin
+            if (h_beats == 0) begin
+               h_addr = hr_address;
+               if (hr_burstcount != 8'd4) hr_burst_bad++;
+            end else if (hr_address != h_addr) hr_burst_bad++;
+            a = h_addr + h_beats;
+            if (a < hr_win_lo || a > hr_win_hi) hr_outside++;
+            if (!hram.exists(a)) hram[a] = 16'hDEAD;
+            if (hr_byteenable[0]) hram[a][7:0]  = hr_writedata[7:0];
+            if (hr_byteenable[1]) hram[a][15:8] = hr_writedata[15:8];
+            hr_wr_words++;
+            h_beats++;
+            if (h_beats == 4) begin hr_waitrequest <= 1; h_cnt = HR_W_BUSY; h_st = H_BUSY; end
+         end
+      end
+      H_READ: begin
+         hr_ss_busy++;
+         if (hr_read && !hr_waitrequest) begin
+            h_addr = hr_address;
+            if (hr_burstcount != 8'd4) hr_burst_bad++;
+            hr_waitrequest <= 1;
+            h_cnt = HR_R_LAT;
+            h_st = H_LAT;
+         end
+      end
+      H_LAT: begin
+         hr_ss_busy++;
+         h_cnt--;
+         if (h_cnt == 0) begin h_beats = 0; h_st = H_DATA; end
+      end
+      H_DATA: begin
+         hr_ss_busy++;
+         if (h_beats < 4) begin
+            a = h_addr + h_beats;
+            if (a < hr_win_lo || a > hr_win_hi) hr_outside++;
+            hr_readdata      <= hram.exists(a) ? hram[a] : 16'hDEAD;
+            hr_readdatavalid <= 1;
+            hr_rd_words++;
+            h_beats++;
+         end else begin
+            hr_readdatavalid <= 0;
+            h_st = H_FREE;
+         end
+      end
+      H_BUSY: begin
+         if (!c_last) hr_ss_busy++;
+         h_cnt--;
+         if (h_cnt <= 0) h_st = H_FREE;
+      end
+   endcase
+end
+
+int ss_errors = 0;
+
+task automatic ss_error(input string what);
+   $display("%0t ns: tb_lynx: ERROR savestate: %s", $time, what);
+   ss_errors++;
+   if ($test$plusargs("ss_stop")) begin
+      $display("tb_lynx: FAIL (the first savestate error, +ss_stop)");
+      $finish;
+   end
+endtask
+
+// a command as LYNX_SS_RUN gives it: write it, poll the busy bit every 2 us, then the result and
+// the time; checks that the HyperRAM traffic stays in the slot and has the expected size
+task automatic ss_cmd(input int op, input int slot, output int result, output int us);
+   logic [15:0] v;
+   realtime t0, dt;
+   longint w0, r0, b0, c0, words;
+   string what;
+   what = (op == SS_SAVE) ? "save" : "load";
+   w0 = hr_wr_words; r0 = hr_rd_words; b0 = hr_ss_busy; c0 = c_bursts;
+   hr_win_lo = HR_BASE + slot * HR_SLOT;
+   hr_win_hi = hr_win_lo + SS_WORDS - 1;
+   hr_outside = 0;
+   c_wait_max = 0;
+   t0 = $realtime;
+   q_access(DEV_SS, 28'h0, 1, 16'((slot << 4) | op), v);
+   do begin
+      repeat (100) @(posedge qnice_clk);
+      q_access(DEV_SS, 28'h0, 0, 16'h0, v);
+   end while (v[15] && $realtime - t0 < 50e6);
+   dt = $realtime - t0;
+   result = v[15] ? -1 : int'(v[1:0]);
+   if (!v[15] && v[5:4] != slot) ss_error($sformatf("the status gives slot %0d, expected %0d", v[5:4], slot));
+   q_access(DEV_SS, 28'h1, 0, 16'h0, v);
+   us = v;
+   words = (hr_wr_words - w0) + (hr_rd_words - r0);
+   $display("%0t ns: savestate %s slot %0d: result %0d, %0d us (the device's time), %.1f us (the bench), HyperRAM: %0d words written, %0d read (%.1f MB/s), the core port busy %.1f %% of the time, %0d competitor bursts, the longest waited %.2f us",
+            $time, what, slot + 1, result, us, dt / 1e3, hr_wr_words - w0, hr_rd_words - r0,
+            words * 2.0 / (dt / 1e3), (hr_ss_busy - b0) * 10.0 / dt * 100.0, c_bursts - c0, c_wait_max / 1e3);
+   if (result < 0) ss_error($sformatf("%s slot %0d: still busy after 50 ms", what, slot + 1));
+   if (hr_outside) ss_error($sformatf("%s slot %0d: %0d HyperRAM words outside the slot", what, slot + 1, hr_outside));
+   if (hr_burst_bad) ss_error($sformatf("%0d broken HyperRAM bursts", hr_burst_bad));
+   if (op == SS_SAVE && result == 1 && (hr_wr_words - w0 != SS_WORDS + 4 || hr_rd_words != r0))
+      ss_error($sformatf("save: %0d words written and %0d read, expected %0d and 0", hr_wr_words - w0, hr_rd_words - r0, SS_WORDS + 4));
+   if (op == SS_LOAD && result == 2 && (hr_rd_words - r0 != SS_WORDS || hr_wr_words != w0))
+      ss_error($sformatf("load: %0d words read and %0d written, expected %0d and 0", hr_rd_words - r0, hr_wr_words - w0, SS_WORDS));
+   if (op == SS_LOAD && result == 3 && (hr_rd_words - r0 != 4 || hr_wr_words != w0))
+      ss_error($sformatf("load of an empty slot: %0d words read and %0d written, expected 4 and 0", hr_rd_words - r0, hr_wr_words - w0));
+   hr_win_lo = 0;
+   hr_win_hi = 32'hFFFFFFFF;
+endtask
+
+// wait for n more canvas frames (at most 30 ms each)
+task automatic ss_frames(input int n);
+   int c;
+   realtime t0;
+   c = cv_now_count;
+   t0 = $realtime;
+   while (cv_now_count < c + n && $realtime - t0 < n * 30e6) #100000;
+   if (cv_now_count < c + n) ss_error("no canvas frames");
+endtask
+
+// load a slot; two canvas frames later the game must show the frame of the save again (the
+// program counts its frames in RAM and shows the count as the colour of the screen, so the
+// count of the frame on the screen tells the game state): 0 .. 4 frames after the tag that was
+// on the screen when the save ended. The game must have been elsewhere before the load.
+task automatic ss_load_check(input int slot, input int saved);
+   int res, us, tag0, d;
+   tag0 = cv_now_tag;
+   ss_cmd(SS_LOAD, slot, res, us);
+   if (res != 2) ss_error($sformatf("load slot %0d: result %0d, expected 2 (loaded)", slot + 1, res));
+   ss_frames(2);
+   if (cv_now_tag < 0) ss_frames(1);
+   d = (cv_now_tag - saved) & 1023;
+   $display("%0t ns: savestate: load slot %0d: the frame on the screen %0d before the load, %0d after it; saved at %0d: %0d frames on",
+            $time, slot + 1, tag0, cv_now_tag, saved, d);
+   if (cv_now_tag < 0 || d > 4)
+      ss_error($sformatf("load slot %0d: the game is not back at the frame of the save", slot + 1));
+   if (tag0 >= 0 && ((tag0 - saved) & 1023) <= 4)
+      ss_error($sformatf("load slot %0d: the test did not move the game far enough from the save", slot + 1));
+endtask
+
+task automatic ss_test();
+   int res, us, tag0, d, saved[4], code;
+   logic [15:0] v;
+   realtime t0;
+   $display("%0t ns: savestate test", $time);
+   t0 = $realtime;
+   while (cv_seen_valid < 3 && $realtime - t0 < 300e6) #100000;
+   if (cv_seen_valid < 3) ss_error("no frame tags");
+
+   // 1. a load from an empty slot does nothing (the slots are empty after the download)
+   tag0 = cv_now_tag;
+   ss_cmd(SS_LOAD, 3, res, us);
+   if (res != 3) ss_error($sformatf("load of the empty slot 4: result %0d, expected 3 (empty)", res));
+   ss_frames(2);
+   d = (cv_now_tag - tag0) & 1023;
+   $display("%0t ns: savestate: empty slot 4: the frame on the screen %0d before the load, %0d after it", $time, tag0, cv_now_tag);
+   if (tag0 < 0 || cv_now_tag < 0 || d < 1 || d > 3) ss_error("the load of an empty slot changed the game");
+
+   // 2. a save into each slot, two canvas frames apart
+   for (int k = 0; k < 4; k++) begin
+      ss_cmd(SS_SAVE, k, res, us);
+      if (res != 1) ss_error($sformatf("save slot %0d: result %0d, expected 1 (saved)", k + 1, res));
+      saved[k] = cv_now_tag;
+      ss_frames(2);
+   end
+
+   // 3. loads: slot 2, then slot 1 (a state survives the load of another one)
+   ss_load_check(1, saved[1]);
+   ss_load_check(0, saved[0]);
+
+   // 4. a reset of the core (the reset button, F3): the program starts again; the slots stay
+   @(posedge clk_main) reset_soft = 1;
+   repeat (200) @(posedge clk_main);
+   reset_soft = 0;
+   ss_frames(2);
+   $display("%0t ns: savestate: after the reset of the core: the frame on the screen %0d", $time, cv_now_tag);
+   ss_load_check(3, saved[3]);
+   ss_load_check(2, saved[2]);
+   ss_load_check(1, saved[1]);
+
+   // 5. a new cartridge (the same file again) empties the slots: a state belongs to its game
+   check_ioctl = 1;
+   csr_write(DEV_CART, 12'h000, 16'h0001);
+   for (int i = 0; i < file_data.size(); i++)
+      q_access(DEV_CART, 28'(i), 1, {8'h00, file_data[i]}, v);
+   csr_finish(file_data.size(), "", code);
+   check_ioctl = 0;
+   if (code != -1) ss_error("the cartridge load failed");
+   repeat (1000) @(posedge clk_main);
+   ss_cmd(SS_LOAD, 1, res, us);
+   if (res != 3) ss_error($sformatf("load slot 2 after a new cartridge: result %0d, expected 3 (empty)", res));
+   ss_frames(2);
+   $display("%0t ns: savestate test: %0d errors", $time, ss_errors);
+endtask
+
 initial begin
    string boot_name, cart_name, s;
    int run_ms, code, n0;
@@ -1032,6 +1326,8 @@ initial begin
       check_ioctl = 0;
    end
 
+   if ($test$plusargs("ss")) ss_test();
+
    // run the cartridge; the audio range of the last 20 ms
    t0 = $realtime;
    while ($realtime - t0 < (run_ms - 20) * 1e6) #1000000;
@@ -1105,7 +1401,7 @@ initial begin
       check_ioctl = 0;
    end
 
-   errors += ioctl_bad + key_errors;
+   errors += ioctl_bad + key_errors + ss_errors;
    $display("tb_lynx: %0d frames, %0d dumped, %0d ioctl words, %0d boot ROM writes", frame_idx, dumped,
             ioctl_words, bios_writes);
    if (errors == 0) $display("tb_lynx: PASS");

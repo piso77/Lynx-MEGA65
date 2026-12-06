@@ -86,7 +86,13 @@ constant VRAM_ADDR_WIDTH      : natural := f_log2(CHAR_MEM_SIZE);
 -- QNICE devices of the loader (lynx_loader.vhd)
 constant C_DEV_LYNX_CART      : std_logic_vector(15 downto 0) := x"0100";     -- cartridge: CRT/ROM loader protocol, CSR in window 0xFFFF
 constant C_DEV_LYNX_BOOT      : std_logic_vector(15 downto 0) := x"0101";     -- boot ROM (512 bytes): plain byte writes
+constant C_DEV_LYNX_SS        : std_logic_vector(15 downto 0) := x"0102";     -- savestates (P3): command and status (lynx_savestate.vhd)
 constant C_DEV_VFILTERS       : std_logic_vector(15 downto 0) := x"010B";     -- HDMI filter coefficients (read-only BRAM, video_filters.vhd)
+
+-- HyperRAM map (P3), in 4k-word windows of 8 KB as the C_HMAP_* constants of the M2M template:
+-- the framework (ascal's frame buffer, 1 MB at 0) owns the first 4 MB (x"0000" .. x"01FF"); the
+-- savestates are the core's only data in the HyperRAM: four slots of 128 KB (64K words) from 4 MB on
+constant C_HMAP_SAVESTATES    : std_logic_vector(15 downto 0) := x"0200";
 
 ----------------------------------------------------------------------------------------------------------
 -- Virtual Drive Management System

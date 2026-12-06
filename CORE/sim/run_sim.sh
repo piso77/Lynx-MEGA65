@@ -1,6 +1,7 @@
 #!/bin/bash
 # Boot bench (xsim): main.vhd (lynx_core.sv, the MiSTer Lynx core) and lynx_loader.vhd, driven
-# like the Shell drives them (tb_lynx.sv); P2: ascal with the HDMI fit behind it (tb_ascal.vhd). The test cartridge and the stub boot ROM come from
+# like the Shell drives them (tb_lynx.sv); P2: ascal with the HDMI fit behind it (tb_ascal.vhd);
+# P3: lynx_savestate.vhd with a HyperRAM model (tb_lynx.sv). The test cartridge and the stub boot ROM come from
 # CORE/sim/lynxtest/build.sh (run here when missing). Frames as PPM and PNG in CORE/sim/work.
 #
 #   ./run_sim.sh [compile|run|all] [xsim plusargs ...]
@@ -23,7 +24,8 @@ x = open(sys.argv[1]).read()
 keep = ('/AtariLynx_MiSTer/', '/xilinx/', '/rtl/lynx_core.sv', '/vhdl/keyboard.vhd',
         '/vhdl/lynx_loader.vhd', '/vhdl/main.vhd', '/vhdl/globals.vhd', '/QNICE/vhdl/tools.vhd',
         '/av_pipeline/video_modes_pkg.vhd', '/M2M/vhdl/cdc_stable.vhd', '/M2M/vhdl/qnice_csr.vhd',
-        '/vhdl/lynx_hdmi_fit.vhd', '/av_pipeline/ascal.vhd')
+        '/vhdl/lynx_hdmi_fit.vhd', '/av_pipeline/ascal.vhd',
+        '/vhdl/lynx_savestate.vhd', '/memory/avm_fifo.vhd', '/memory/axi_fifo.vhd')
 for m in re.finditer(r'<File Path="([^"]*)">(.*?)</File>', x, re.S):
     p = m.group(1).replace('$PPRDIR', sys.argv[2])
     if not any(k in p for k in keep):

@@ -243,52 +243,57 @@ architecture synthesis of mega65_core is
    -- OSM selections within qnice_osm_control_i and main_osm_control_i: the flat line numbers of
    -- OPTM_ITEMS in config.vhd. "python3 M2M/rom/tests/menu_test.py verify" checks them against the
    -- golden model of the menu, "python3 M2M/rom/tests/menu_test.py vhdl" prints them.
-   constant C_MENU_ORIENT_HORZ            : natural := 7;
-   constant C_MENU_ORIENT_VERT            : natural := 8;
-   constant C_MENU_ORIENT_VERT180         : natural := 9;
-   constant C_MENU_DOUBLE                 : natural := 12;
-   constant C_MENU_BLEND_OFF              : natural := 16;
-   constant C_MENU_BLEND_2                : natural := 17;
-   constant C_MENU_BLEND_3                : natural := 18;
-   constant C_MENU_BUFFER                 : natural := 21;
-   constant C_MENU_SYNC60                 : natural := 22;
-   constant C_MENU_FPS                    : natural := 23;
-   constant C_MENU_TURBO                  : natural := 24;
-   constant C_MENU_FF_400                 : natural := 28;
-   constant C_MENU_FF_133                 : natural := 29;
-   constant C_MENU_FF_160                 : natural := 30;
-   constant C_MENU_FF_200                 : natural := 31;
-   constant C_MENU_FF_SOUND               : natural := 34;
-   constant C_MENU_PAUSE                  : natural := 35;
-   constant C_MENU_IMPROVE_AUDIO          : natural := 36;
-   constant C_MENU_VOLUME_100             : natural := 40;
-   constant C_MENU_STEREO_MIX_FULL        : natural := 65;
-   constant C_MENU_STEREO_MIX_WIDE        : natural := 66;
-   constant C_MENU_STEREO_MIX_NARROW      : natural := 67;
-   constant C_MENU_STEREO_MIX_MONO        : natural := 68;
-   constant C_MENU_HDMI_16_9_50           : natural := 79;
-   constant C_MENU_HDMI_16_9_60           : natural := 80;
-   constant C_MENU_HDMI_4_3_50            : natural := 81;
-   constant C_MENU_HDMI_5_4_50            : natural := 82;
-   constant C_MENU_HDMI_640_60            : natural := 83;
-   constant C_MENU_HDMI_720_5994          : natural := 84;
-   constant C_MENU_HDMI_800_60            : natural := 85;
-   constant C_MENU_HDMI_FF                : natural := 87;
-   constant C_MENU_HDMI_DVI               : natural := 88;
-   constant C_MENU_HDMI_FLT_NO_FILTER     : natural := 92;
-   constant C_MENU_HDMI_FLT_SHARP         : natural := 93;
-   constant C_MENU_HDMI_FLT_BICUBIC       : natural := 94;
-   constant C_MENU_HDMI_FLT_SMOOTH        : natural := 95;
-   constant C_MENU_HDMI_FLT_LANCZOS       : natural := 96;
-   constant C_MENU_HDMI_FLT_SCANLINES     : natural := 97;
-   constant C_MENU_HDMI_FLT_CRT_SVIDEO    : natural := 98;
-   constant C_MENU_HDMI_FLT_CRT_COMPOSITE : natural := 99;
-   constant C_MENU_HDMI_ZOOM              : natural := 104;
-   constant C_MENU_VGA_STD                : natural := 108;
-   constant C_MENU_VGA_15KHZHSVS          : natural := 112;
-   constant C_MENU_VGA_15KHZCS            : natural := 113;
-   subtype  C_MENU_VOLUME is natural range 60 downto 40;  -- " 100%" (C_MENU_VOLUME_100) downto " 0%"
-   subtype  c_menu_osm_scaling is natural range 127 downto 119;  -- menu lines " 50%" downto " 100%"
+   constant C_MENU_SS_SLOT1               : natural := 6;    -- P3: the Shell only (m2m-rom.asm)
+   constant C_MENU_SS_SLOT2               : natural := 7;
+   constant C_MENU_SS_SLOT3               : natural := 8;
+   constant C_MENU_SS_SLOT4               : natural := 9;
+   constant C_MENU_SS_SAVE                : natural := 11;
+   constant C_MENU_SS_LOAD                : natural := 12;
+   constant C_MENU_ORIENT_HORZ            : natural := 19;
+   constant C_MENU_ORIENT_VERT            : natural := 20;
+   constant C_MENU_ORIENT_VERT180         : natural := 21;
+   constant C_MENU_DOUBLE                 : natural := 24;
+   constant C_MENU_BLEND_OFF              : natural := 28;
+   constant C_MENU_BLEND_2                : natural := 29;
+   constant C_MENU_BLEND_3                : natural := 30;
+   constant C_MENU_BUFFER                 : natural := 33;
+   constant C_MENU_SYNC60                 : natural := 34;
+   constant C_MENU_FPS                    : natural := 35;
+   constant C_MENU_TURBO                  : natural := 36;
+   constant C_MENU_FF_400                 : natural := 40;
+   constant C_MENU_FF_133                 : natural := 41;
+   constant C_MENU_FF_160                 : natural := 42;
+   constant C_MENU_FF_200                 : natural := 43;
+   constant C_MENU_FF_SOUND               : natural := 46;
+   constant C_MENU_PAUSE                  : natural := 47;
+   constant C_MENU_IMPROVE_AUDIO          : natural := 48;
+   constant C_MENU_VOLUME_100             : natural := 52;
+   constant C_MENU_STEREO_MIX_FULL        : natural := 77;
+   constant C_MENU_STEREO_MIX_WIDE        : natural := 78;
+   constant C_MENU_STEREO_MIX_NARROW      : natural := 79;
+   constant C_MENU_STEREO_MIX_MONO        : natural := 80;
+   constant C_MENU_HDMI_16_9_50           : natural := 91;
+   constant C_MENU_HDMI_16_9_60           : natural := 92;
+   constant C_MENU_HDMI_4_3_50            : natural := 93;
+   constant C_MENU_HDMI_5_4_50            : natural := 94;
+   constant C_MENU_HDMI_640_60            : natural := 95;
+   constant C_MENU_HDMI_720_5994          : natural := 96;
+   constant C_MENU_HDMI_800_60            : natural := 97;
+   constant C_MENU_HDMI_DVI               : natural := 99;
+   constant C_MENU_HDMI_FLT_NO_FILTER     : natural := 103;
+   constant C_MENU_HDMI_FLT_SHARP         : natural := 104;
+   constant C_MENU_HDMI_FLT_BICUBIC       : natural := 105;
+   constant C_MENU_HDMI_FLT_SMOOTH        : natural := 106;
+   constant C_MENU_HDMI_FLT_LANCZOS       : natural := 107;
+   constant C_MENU_HDMI_FLT_SCANLINES     : natural := 108;
+   constant C_MENU_HDMI_FLT_CRT_SVIDEO    : natural := 109;
+   constant C_MENU_HDMI_FLT_CRT_COMPOSITE : natural := 110;
+   constant C_MENU_HDMI_ZOOM              : natural := 115;
+   constant C_MENU_VGA_STD                : natural := 119;
+   constant C_MENU_VGA_15KHZHSVS          : natural := 123;
+   constant C_MENU_VGA_15KHZCS            : natural := 124;
+   subtype  C_MENU_VOLUME is natural range 72 downto 52;  -- " 100%" (C_MENU_VOLUME_100) downto " 0%"
+   subtype  c_menu_osm_scaling is natural range 138 downto 130;  -- menu lines " 50%" downto " 100%"
 
    -- Settings that main.vhd needs as numbers (main clock domain)
    signal   main_volume       : natural range 0 to 20 := 20;           -- 0 = 0% (mute) .. 20 = 100%, 5% each
@@ -319,6 +324,22 @@ architecture synthesis of mega65_core is
    signal   main_bios_addr      : std_logic_vector(8 downto 0);
    signal   main_bios_data      : std_logic_vector(7 downto 0);
 
+   -- Savestates (P3, lynx_savestate.vhd)
+   signal   qnice_sel_ss        : std_logic;
+   signal   qnice_ss_data       : std_logic_vector(15 downto 0);
+   signal   main_ss_rst         : std_logic;
+   signal   main_ss_save        : std_logic;
+   signal   main_ss_load        : std_logic;
+   signal   main_ss_slot        : std_logic_vector(1 downto 0);
+   signal   main_ss_loaded      : std_logic;
+   signal   main_ss_addr        : std_logic_vector(25 downto 0);
+   signal   main_ss_din         : std_logic_vector(63 downto 0);
+   signal   main_ss_dout        : std_logic_vector(63 downto 0);
+   signal   main_ss_rnw         : std_logic;
+   signal   main_ss_req         : std_logic;
+   signal   main_ss_be          : std_logic_vector(7 downto 0);
+   signal   main_ss_ack         : std_logic;
+
 begin
 
    -- MMCME2_ADV clock generator: 64.1667 MHz (64 MHz + 0.26 %, see globals.vhd)
@@ -338,13 +359,8 @@ begin
    -- hr_clk (HyperRAM clock)
    ---------------------------------------------------------------------------------------------
 
-   -- The core does not use the HyperRAM (the cartridge is in BRAM)
-   hr_core_write_o      <= '0';
-   hr_core_read_o       <= '0';
-   hr_core_address_o    <= (others => '0');
-   hr_core_writedata_o  <= (others => '0');
-   hr_core_byteenable_o <= (others => '0');
-   hr_core_burstcount_o <= (others => '0');
+   -- The core uses the HyperRAM for the savestates only (lynx_savestate_inst below; the
+   -- cartridge is in BRAM)
 
    -- Tristate all expansion port drivers that we can directly control
    -- @TODO: As soon as we support modules that can act as busmaster, we need to become more flexible here
@@ -485,8 +501,69 @@ begin
          ioctl_dout_i           => main_ioctl_dout,
          bios_wr_i              => main_bios_wr,
          bios_addr_i            => main_bios_addr,
-         bios_data_i            => main_bios_data
+         bios_data_i            => main_bios_data,
+
+         -- Savestates (lynx_savestate_inst below)
+         ss_save_i              => main_ss_save,
+         ss_load_i              => main_ss_load,
+         ss_slot_i              => main_ss_slot,
+         ss_loaded_o            => main_ss_loaded,
+         ss_addr_o              => main_ss_addr,
+         ss_din_o               => main_ss_din,
+         ss_dout_i              => main_ss_dout,
+         ss_rnw_o               => main_ss_rnw,
+         ss_req_o               => main_ss_req,
+         ss_be_o                => main_ss_be,
+         ss_ack_i               => main_ss_ack
       ); -- main_inst
+
+   ---------------------------------------------------------------------------------------------
+   -- Savestates (P3): four slots of 128 KB in the HyperRAM from C_HMAP_SAVESTATES on; the
+   -- Shell's commands come through the QNICE device C_DEV_LYNX_SS. Spans the QNICE, the core
+   -- and the HyperRAM clocks. Its FIFO restarts with the HyperRAM (M2M hard reset), not with a
+   -- reset of the core alone, which keeps the slots.
+   ---------------------------------------------------------------------------------------------
+
+   main_ss_rst <= sys_rst or main_reset_m2m_i;
+
+   lynx_savestate_inst : entity work.lynx_savestate
+      generic map (
+         G_BASE => to_integer(unsigned(C_HMAP_SAVESTATES & x"000"))
+      )
+      port map (
+         qnice_clk_i        => qnice_clk_i,
+         qnice_sel_i        => qnice_sel_ss,
+         qnice_addr_i       => qnice_dev_addr_i,
+         qnice_data_i       => qnice_dev_data_i,
+         qnice_ce_i         => qnice_dev_ce_i,
+         qnice_we_i         => qnice_dev_we_i,
+         qnice_data_o       => qnice_ss_data,
+         main_clk_i         => sys_clk,
+         main_rst_i         => main_ss_rst,
+         main_download_i    => main_cart_download,
+         main_ss_save_o     => main_ss_save,
+         main_ss_load_o     => main_ss_load,
+         main_ss_slot_o     => main_ss_slot,
+         main_ss_loaded_i   => main_ss_loaded,
+         main_ss_addr_i     => main_ss_addr,
+         main_ss_din_i      => main_ss_din,
+         main_ss_dout_o     => main_ss_dout,
+         main_ss_rnw_i      => main_ss_rnw,
+         main_ss_req_i      => main_ss_req,
+         main_ss_be_i       => main_ss_be,
+         main_ss_ack_o      => main_ss_ack,
+         hr_clk_i           => hr_clk_i,
+         hr_rst_i           => hr_rst_i,
+         hr_write_o         => hr_core_write_o,
+         hr_read_o          => hr_core_read_o,
+         hr_address_o       => hr_core_address_o,
+         hr_writedata_o     => hr_core_writedata_o,
+         hr_byteenable_o    => hr_core_byteenable_o,
+         hr_burstcount_o    => hr_core_burstcount_o,
+         hr_readdata_i      => hr_core_readdata_i,
+         hr_readdatavalid_i => hr_core_readdatavalid_i,
+         hr_waitrequest_i   => hr_core_waitrequest_i
+      ); -- lynx_savestate_inst
 
    ---------------------------------------------------------------------------------------------
    -- Loader: cartridge (manual load) and boot ROM (auto-load), see lynx_loader.vhd. Spans the
@@ -666,8 +743,10 @@ begin
 
    qnice_sel_cart <= '1' when qnice_dev_id_i = C_DEV_LYNX_CART else '0';
    qnice_sel_boot <= '1' when qnice_dev_id_i = C_DEV_LYNX_BOOT else '0';
+   qnice_sel_ss   <= '1' when qnice_dev_id_i = C_DEV_LYNX_SS   else '0';
 
    qnice_dev_data_o <= qnice_loader_data   when qnice_sel_cart = '1' or qnice_sel_boot = '1' else
+                       qnice_ss_data       when qnice_sel_ss = '1' else
                        qnice_vfilters_data when qnice_dev_id_i = C_DEV_VFILTERS else
                        x"EEEE";
 

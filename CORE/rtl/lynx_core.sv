@@ -15,8 +15,9 @@
 //     pause, fast-forward (hold or tap), mute during fast-forward
 //   * P3: the lock-in of "sync core to 60 Hz": a Lynx frame that ends well past the release line
 //     holds the Lynx until the release line of the next canvas frame (one repeated frame)
-// Savestates, rewind and cheats (DDR3 on the MiSTer) are not part of P1: their ports of
-// LynxTop are tied off.
+//   * P3: savestates: upstream's savestate bus (MiSTer: DDR3) on ports, served from the HyperRAM
+//     by lynx_savestate.vhd; save and load come from the Shell (menu, F9 / F11)
+// Rewind and cheats are not part of the port: their ports of LynxTop are tied off.
 //
 // The code that is the same as in AtariLynx.sv (upstream 3708e45) keeps its shape and names, so
 // that it can be compared; "MEGA65:" marks the changes.
@@ -79,7 +80,24 @@ module lynx_core (
     output            lynx_frame,
 
     output     [15:0] AUDIO_L,          // signed
-    output     [15:0] AUDIO_R
+    output     [15:0] AUDIO_R,
+
+    // MEGA65 (P3): savestates. ss_save / ss_load: one clock, slot ss_slot (stable from a clock
+    // before); ss_loaded: one clock when a load is complete. The bus is upstream's (AtariLynx.sv
+    // ss_*, ddram.sv ch1): 64-bit accesses at dword addresses (slot n at 58720256 + n * 32768),
+    // one request at a time, ss_ack one clock when a write is taken or the read data is valid
+    // (ss_dout then holds until the next read)
+    input             ss_save,
+    input             ss_load,
+    input       [1:0] ss_slot,
+    output            ss_loaded,
+    output     [25:0] ss_addr,
+    output     [63:0] ss_din,           // to the memory
+    input      [63:0] ss_dout,          // from the memory
+    output            ss_rnw,
+    output            ss_req,
+    output      [7:0] ss_be,
+    input             ss_ack
 );
 
 // MEGA65: declared before their first use (xsim makes undeclared nets 1 bit wide)
@@ -172,10 +190,17 @@ wire reset = (reset_in | cart_download);
 wire comlynx_tx;
 wire comlynx_rx = comlynx_tx;          // MEGA65: no ComLynx cable (P4), the line is idle high
 
+// MEGA65 (P3): a save waits for an idle point of the Lynx (savestates.vhd SAVE_WAITIDLE), which a
+// paused Lynx (menu open, or the sync) may never reach: from the save request to its first
+// memory access (the Lynx then sleeps for the save) the pause is lifted
 reg paused = 0;
+reg ss_wait = 0;
 always_ff @(posedge clk_sys) begin
-	paused <= syncpaused || pause_menu;  // MEGA65: no rewind capture
+	if (ss_save)     ss_wait <= 1;
+	else if (ss_req) ss_wait <= 0;
+	paused <= (syncpaused || pause_menu) && !ss_wait;  // MEGA65: no rewind capture
 end
+always_ff @(posedge clk_sys) ss_number <= ss_slot;
 
 // MEGA65: the boot ROM comes byte by byte (lynx_loader.vhd), not as 16-bit words
 reg [8:0]  bios_wraddr = 0;
@@ -236,20 +261,20 @@ LynxTop LynxTop (
 	.comm_rx          (comlynx_rx),
 	.comm_tx          (comlynx_tx),
 
-	// savestates: MEGA65: not in P1, idle
-	.increaseSSHeaderCount(1'b1),
-	.save_state       (1'b0),
-	.load_state       (1'b0),
+	// savestates: MEGA65 (P3): in the HyperRAM (lynx_savestate.vhd)
+	.increaseSSHeaderCount(1'b1),          // upstream: !status[36], 0 by default
+	.save_state       (ss_save),
+	.load_state       (ss_load),
 	.savestate_number (ss_number),         // integer port: an integer (xsim)
-	.state_loaded     (),
+	.state_loaded     (ss_loaded),
 
-	.SAVE_out_Din     (),
-	.SAVE_out_Dout    (64'd0),
-	.SAVE_out_Adr     (),
-	.SAVE_out_rnw     (),
-	.SAVE_out_ena     (),
-	.SAVE_out_be      (),
-	.SAVE_out_done    (1'b0),
+	.SAVE_out_Din     (ss_din),            // data written to the memory
+	.SAVE_out_Dout    (ss_dout),           // data read from the memory
+	.SAVE_out_Adr     (ss_addr),           // all addresses are DWORD addresses
+	.SAVE_out_rnw     (ss_rnw),            // read = 1, write = 0
+	.SAVE_out_ena     (ss_req),            // one cycle high for each access
+	.SAVE_out_be      (ss_be),
+	.SAVE_out_done    (ss_ack),            // one cycle high when the write is taken or the data is valid
 
 	.rewind_on        (1'b0),
 	.rewind_active    (1'b0),

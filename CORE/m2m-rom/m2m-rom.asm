@@ -286,9 +286,33 @@ HANDLE_CORE_IO  RET
 ;   R8: 0=OK, else pointer to string with error message
 ;   R9: 0=OK, else error code
 OSM_SEL_POST    INCRB
+                CMP     LYNX_OPTM_G_SS_SAVE, R8         ; P3: Save state
+                RBRA    _OSM_SEL_SAVE, Z
+                CMP     LYNX_OPTM_G_SS_LOAD, R8         ; P3: Load state
+                RBRA    _OSM_SEL_LOAD, Z
                 CMP     LYNX_OPTM_G_HDMI_FILTER, R8     ; HDMI Filter changed:
                 RBRA    _OSM_SEL_PST_R, !Z              ; new coefficients, no
                 RSUB    LOAD_HDMI_FILTER, 1             ; reset
+                RBRA    _OSM_SEL_PST_R, 1
+
+                ; Save state and Load state are actions, not settings: the
+                ; line is cleared again at once (never shown as selected,
+                ; never saved as selected), then the core saves or loads the
+                ; slot of the menu. The menu stays open; with Pause when menu
+                ; open the core stays paused (lynx_core.sv lifts the pause
+                ; while a save waits for an idle point of the Lynx).
+_OSM_SEL_SAVE   MOVE    LYNX_OSM_SS_SAVE, R8
+                MOVE    LYNX_SS_SAVE, R0
+                RBRA    _OSM_SEL_SS, 1
+_OSM_SEL_LOAD   MOVE    LYNX_OSM_SS_LOAD, R8
+                MOVE    LYNX_SS_LOAD, R0
+_OSM_SEL_SS     XOR     R9, R9
+                RSUB    M2M$FORCE_MENU, 1
+                RSUB    LYNX_SS_SLOT, 1                 ; R8: the slot
+                MOVE    R8, R9
+                MOVE    R0, R8
+                RSUB    LYNX_SS_RUN, 1
+
 _OSM_SEL_PST_R  XOR     R8, R8
                 XOR     R9, R9
                 DECRB
@@ -303,6 +327,222 @@ OSM_SEL_PRE     INCRB
                 XOR     R8, R8
                 XOR     R9, R9
                 DECRB
+                RET
+
+; ----------------------------------------------------------------------------
+; Savestates (P3): the core saves and loads its state itself, into four slots
+; in the HyperRAM (../vhdl/lynx_savestate.vhd, device LYNX_SS_DEV): register 0
+; takes a command (bits 1:0 = 1 save, 2 load; bits 5:4 = slot) and gives the
+; status (bit 15 = busy, bits 1:0 = result: 0 failed, 1 saved, 2 loaded,
+; 3 empty slot), register 1 the time of the last command in microseconds.
+; ----------------------------------------------------------------------------
+
+; LYNX_SS_RUN: run a save or a load in the core and wait for its end (a save
+; takes a few milliseconds; at most about 1.3 seconds, then it has failed)
+;
+; Input:  R8: LYNX_SS_SAVE or LYNX_SS_LOAD
+;         R9: slot (0 .. 3)
+; Output: R8: result: 0 = failed, 1 = saved, 2 = loaded, 3 = the slot is empty
+;         R9: time in microseconds (65535: 65 ms or more)
+LYNX_SS_RUN     SYSCALL(enter, 1)
+                MOVE    R8, R4                  ; R4: operation
+                MOVE    R9, R5                  ; R5: slot
+                MOVE    M2M$RAMROM_DEV, R0      ; select the device, window 0;
+                MOVE    @R0, R6                 ; R6, R7: restored at the end
+                MOVE    LYNX_SS_DEV, @R0
+                MOVE    M2M$RAMROM_4KWIN, R1
+                MOVE    @R1, R7
+                MOVE    0, @R1
+                MOVE    M2M$RAMROM_DATA, R2     ; R2: command and status
+
+                RSUB    _LSR_WAIT, 1            ; defensive: an older command
+                MOVE    R5, R3                  ; the command
+                SHL     4, R3
+                AND     0x0030, R3
+                OR      R4, R3
+                MOVE    R3, @R2
+                RSUB    _LSR_WAIT, 1            ; R8 = 0: done, 1: no answer
+                MOVE    R8, R3                  ; R3: no answer
+
+                MOVE    @R2, R8                 ; R8: result
+                AND     3, R8
+                CMP     0, R3
+                RBRA    _LSR_TIME, Z
+                XOR     R8, R8                  ; no answer: failed
+_LSR_TIME       MOVE    R2, R3
+                ADD     1, R3
+                MOVE    @R3, R9                 ; R9: time in microseconds
+
+                MOVE    R6, @R0                 ; restore device and window
+                MOVE    R7, @R1
+                MOVE    R8, @--SP               ; return R8 and R9 through leave
+                MOVE    R9, @--SP
+                SYSCALL(leave, 1)
+                MOVE    @SP++, R9
+                MOVE    @SP++, R8
+                RET
+
+; wait while the selected device is busy, at most 1000 ticks of IO$CYC_MID
+; (1.3 s); returns R8 = 0 (not busy) or 1 (no answer)
+_LSR_WAIT       INCRB
+                MOVE    IO$CYC_MID, R0
+                MOVE    @R0, R1                 ; R1: start
+                MOVE    M2M$RAMROM_DATA, R2
+_LSR_WAIT_L     XOR     R8, R8
+                MOVE    @R2, R3
+                AND     0x8000, R3
+                RBRA    _LSR_WAIT_R, Z          ; not busy
+                MOVE    1, R8
+                MOVE    @R0, R3
+                SUB     R1, R3                  ; ticks since the start
+                CMP     1000, R3
+                RBRA    _LSR_WAIT_L, N          ; less than 1000: wait on
+_LSR_WAIT_R     DECRB
+                RET
+
+; LYNX_SS_SLOT: the slot that the menu selects (Savestates: Slot 1 .. 4)
+;
+; Output: R8: slot (0 .. 3; 0 if none is selected); R9 unchanged
+LYNX_SS_SLOT    INCRB
+                MOVE    R9, R2
+                XOR     R0, R0                  ; R0: slot
+_LSS_LOOP       MOVE    LYNX_OSM_SS_SLOT1, R8
+                ADD     R0, R8
+                RSUB    M2M$GET_SETTING, 1      ; R9 = 1: selected
+                CMP     1, R9
+                RBRA    _LSS_RET, Z
+                ADD     1, R0
+                CMP     4, R0
+                RBRA    _LSS_LOOP, !Z
+                XOR     R0, R0                  ; none: slot 1
+_LSS_RET        MOVE    R0, R8
+                MOVE    R2, R9
+                DECRB
+                RET
+
+; LYNX_SS_TOAST: show the result of a savestate key for one second, e.g.
+; "Saved to slot 1 (2.9 ms)", "Loaded slot 2 (4.4 ms)", "Slot 3 is empty"
+;
+; Input:  R8: result (LYNX_SS_RUN), R9: time in microseconds, R10: slot
+; Output: all registers unchanged
+LYNX_SS_TOAST   SYSCALL(enter, 1)
+                MOVE    R8, R1                  ; R1: result
+                MOVE    R9, R2                  ; R2: time
+                SUB     16, SP                  ; R5: strings on the stack:
+                MOVE    SP, R5                  ; the slot digit at R5, the
+                MOVE    R10, R0                 ; decimal number at R5 + 2
+                AND     3, R0
+                ADD     0x0031, R0              ; "1" .. "4"
+                MOVE    R0, @R5
+                MOVE    R5, R0
+                ADD     1, R0
+                MOVE    0, @R0
+
+                CMP     1, R1
+                RBRA    _LST_SAVED, Z
+                CMP     2, R1
+                RBRA    _LST_LOADED, Z
+                CMP     3, R1
+                RBRA    _LST_EMPTY, Z
+                MOVE    LYNX_S_SS_FAIL, R8      ; no answer from the core
+                RSUB    SC$MSG_START, 1
+                RBRA    _LST_SHOW, 1
+
+_LST_EMPTY      MOVE    LYNX_S_SS_SLOT, R8      ; "Slot 3 is empty"
+                RSUB    SC$MSG_START, 1
+                MOVE    R5, R8
+                RSUB    SC$MSG_ADD, 1
+                MOVE    LYNX_S_SS_EMPTY, R8
+                RSUB    SC$MSG_ADD, 1
+                RBRA    _LST_SHOW, 1
+
+_LST_SAVED      MOVE    LYNX_S_SS_SAVED, R8
+                RBRA    _LST_TIME, 1
+_LST_LOADED     MOVE    LYNX_S_SS_LOADED, R8
+_LST_TIME       RSUB    SC$MSG_START, 1
+                MOVE    R5, R8
+                RSUB    SC$MSG_ADD, 1
+                MOVE    LYNX_S_SS_OPEN, R8
+                RSUB    SC$MSG_ADD, 1
+
+                ; the time in milliseconds with one decimal (cut, not
+                ; rounded): the decimal digits of the microseconds, a dot
+                ; before the last three, and only the first of these three
+                MOVE    R2, R8
+                XOR     R9, R9
+                MOVE    R5, R10
+                ADD     2, R10
+                SYSCALL(h2dstr, 1)              ; R11: the digits
+                MOVE    R11, R8
+                SYSCALL(strlen, 1)              ; R9: their number
+                CMP     4, R9
+                RBRA    _LST_MS, !N             ; 1 ms or more
+                MOVE    LYNX_S_SS_ZERO, R8      ; less: "0." and the digit of
+                RSUB    SC$MSG_ADD, 1           ; the tenths (0 below 100 us)
+                CMP     3, R9
+                RBRA    _LST_TENTH0, !Z
+                MOVE    R11, R0                 ; three digits: the first one
+                ADD     1, R0
+                MOVE    0, @R0
+                MOVE    R11, R8
+                RSUB    SC$MSG_ADD, 1
+                RBRA    _LST_UNIT, 1
+_LST_TENTH0     MOVE    LYNX_S_SS_DIGIT0, R8
+                RSUB    SC$MSG_ADD, 1
+                RBRA    _LST_UNIT, 1
+_LST_MS         MOVE    R11, R0                 ; R0: the third last digit
+                ADD     R9, R0
+                SUB     3, R0
+                MOVE    @R0, R1                 ; R1: that digit
+                MOVE    0, @R0
+                MOVE    R11, R8                 ; the whole milliseconds
+                RSUB    SC$MSG_ADD, 1
+                MOVE    LYNX_S_SS_DOT, R8
+                RSUB    SC$MSG_ADD, 1
+                MOVE    R1, @R0                 ; and the tenths digit
+                ADD     1, R0
+                MOVE    0, @R0
+                SUB     1, R0
+                MOVE    R0, R8
+                RSUB    SC$MSG_ADD, 1
+_LST_UNIT       MOVE    LYNX_S_SS_MS, R8
+                RSUB    SC$MSG_ADD, 1
+
+_LST_SHOW       RSUB    SC$MSG_SHOW, 1
+                ADD     16, SP
+                SYSCALL(leave, 1)
+                RET
+
+; LYNX_SS_NEXT: select the next slot (1, 2, 3, 4, 1, ...) in the menu, save
+; the settings a little later and show the slot for one second
+;
+; Output: all registers unchanged
+LYNX_SS_NEXT    SYSCALL(enter, 1)
+                RSUB    LYNX_SS_SLOT, 1         ; R8: slot
+                MOVE    R8, R0
+                ADD     LYNX_OSM_SS_SLOT1, R8   ; its line off
+                XOR     R9, R9
+                RSUB    M2M$SET_SETTING, 1
+                ADD     1, R0                   ; the next slot
+                AND     3, R0
+                MOVE    R0, R8
+                ADD     LYNX_OSM_SS_SLOT1, R8   ; its line on
+                MOVE    1, R9
+                RSUB    M2M$SET_SETTING, 1
+                RSUB    SC$SAVE_LATER, 1
+
+                SUB     2, SP                   ; "Savestate slot 2"
+                MOVE    SP, R1
+                ADD     0x0031, R0
+                MOVE    R0, @R1++
+                MOVE    0, @R1
+                MOVE    LYNX_S_SS_NEXT, R8
+                RSUB    SC$MSG_START, 1
+                MOVE    SP, R8
+                RSUB    SC$MSG_ADD, 1
+                RSUB    SC$MSG_SHOW, 1
+                ADD     2, SP
+                SYSCALL(leave, 1)
                 RET
 
 ; ----------------------------------------------------------------------------
@@ -540,6 +780,22 @@ LYNX_AUTO_BOOT  .EQU    0
 LYNX_MAX_HI     .EQU    0x0008
 LYNX_MAX_LO     .EQU    0x0040
 
+; savestates (P3)
+LYNX_SS_DEV     .EQU    0x0102                  ; C_DEV_LYNX_SS in ../vhdl/globals.vhd
+LYNX_SS_SAVE    .EQU    1
+LYNX_SS_LOAD    .EQU    2
+LYNX_S_SS_SAVED .ASCII_W "Saved to slot "
+LYNX_S_SS_LOADED .ASCII_W "Loaded slot "
+LYNX_S_SS_SLOT  .ASCII_W "Slot "
+LYNX_S_SS_EMPTY .ASCII_W " is empty"
+LYNX_S_SS_FAIL  .ASCII_W "Savestate: no answer from the core"
+LYNX_S_SS_NEXT  .ASCII_W "Savestate slot "
+LYNX_S_SS_OPEN  .ASCII_W " ("
+LYNX_S_SS_MS    .ASCII_W " ms)"
+LYNX_S_SS_ZERO  .ASCII_W "0."
+LYNX_S_SS_DOT   .ASCII_W "."
+LYNX_S_SS_DIGIT0 .ASCII_W "0"
+
 LYNX_EXT_LNX    .ASCII_W ".LNX"
 LYNX_EXT_LYX    .ASCII_W ".LYX"
 LYNX_EXT_O      .ASCII_W ".O"
@@ -574,26 +830,26 @@ END_OF_ROM      .DW 0
 ; The On-Screen-Menu uses the heap for several data structures. This heap
 ; is located before the main system heap in memory.
 ; You need to deduct MENU_HEAP_SIZE from the actual heap size below.
-; Example: If your HEAP_SIZE would be 30208, then you write 30208-2432=27776
+; Example: If your HEAP_SIZE would be 30208, then you write 30208-2592=27616
 ; instead, but when doing the sanity check calculations, you use 30208
 ;
-; 2432 words comfortably fit the current menu: 134 items, 9 submenus and a
-; 1389-character OPTM_ITEMS string give budget 1 = 22 + 1389 + 4*134 = 1947
+; 2592 words comfortably fit the current menu: 145 items, 10 submenus and a
+; 1499-character OPTM_ITEMS string give budget 1 = 22 + 1499 + 4*145 = 2101
 ; words (record header + item string + the groups/stdsel/lines/dependency
 ; arrays, one word per item each). Budget 2 = (2 * VDRIVES_NUM + submenus +
-; CRTROM_MAN_NUM) * OSM width = 10 x 26 = 260 words for the "%s" replacement
+; CRTROM_MAN_NUM) * OSM width = 11 x 26 = 286 words for the "%s" replacement
 ; strings and one parking slot per virtual drive (see HELP_MENU). It does
 ; NOT depend on the item count: it grows by one OSM width (26 words) per
 ; submenu and per manually loadable CRT/ROM and by two OSM widths per virtual
-; drive. Peak use is 1947 + 260 = 2207, leaving 225 words of headroom (see
+; drive. Peak use is 2101 + 286 = 2387, leaving 205 words of headroom (see
 ; LOG_HEAP1/LOG_HEAP2 on the serial console for the live numbers). Keep this
 ; as small as it safely can be: every word reserved here is one word less
 ; for the (sorted) file browser heap. Cross-check with
 ; "python3 M2M/rom/tests/menu_test.py verify".
 ;
 ; The OPTM_ITEMS string is read through a 4K window of config.vhd, so it must
-; stay below 4096 characters (1389 now).
-MENU_HEAP_SIZE  .EQU 2432
+; stay below 4096 characters (1499 now).
+MENU_HEAP_SIZE  .EQU 2592
 
 #ifndef RELEASE
 
@@ -601,14 +857,14 @@ MENU_HEAP_SIZE  .EQU 2432
 ; this needs to be the last variable before the monitor variables as it is
 ; only defined as "BLOCK 1" to avoid a large amount of null-values in
 ; the ROM file
-HEAP_SIZE       .EQU 4736                       ; 7168 - 2432 = 4736
+HEAP_SIZE       .EQU 4576                       ; 7168 - 2592 = 4576
 HEAP            .BLOCK 1
 
 ; in RELEASE mode: 27k of heap which leads to a better user experience when
 ; it comes to folders with a lot of files
 #else
 
-HEAP_SIZE       .EQU 27776                      ; 30208 - 2432 = 27776
+HEAP_SIZE       .EQU 27616                      ; 30208 - 2592 = 27616
 HEAP            .BLOCK 1
 
 ; The monitor variables use 22 words, round to 32 for being safe and subtract
@@ -621,7 +877,7 @@ HEAP            .BLOCK 1
 ; currently a stack size of 1603, which is more than 1.5k words, and therefore
 ; sufficient for this program.
 ; Mind the menu: OPTM_RUN and OPTM_SHOW each reserve one stack word per menu
-; line (134 lines today), so a much larger menu needs a larger stack.
+; line (145 lines today), so a much larger menu needs a larger stack.
 
                 .ORG    0xFEE0                  ; @TODO: automate calculation
 #endif
