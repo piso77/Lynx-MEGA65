@@ -181,17 +181,19 @@ New `+ss` test (`tb_lynx.sv`):
 | Run | Plusargs | Result |
 |---|---|---|
 | ss1 | `+tags +nohdmi +ss +run_ms=20` | **PASS**, 0 errors. Empty slot 4: result 3, 2 us, 4 words read, the game goes on (tag 3, 2 frames later 5). Saves: result 1, 2,077-2,078 us each, 33,284 words written (4 for the empty header + 33,280), 32.1 MB/s, the core port busy 65.7 % of the time, the competitor waited at most 0.17 us. Loads: result 2, 5,722 us each, 33,280 words read, 11.7 MB/s, port busy 33.5 %, competitor at most 0.23 us. Every load: the game is back 3 frames after the tag of its save (slot 2: saved at 7, 10 after the load; slot 1: 5 → 8; slot 4 after the reset: 11 → 14; slot 3: 9 → 12; slot 2 again: 7 → 10). After the cartridge again: slot 2 empty (result 3). |
+| ss1b | the same, with the bench fix of `359bdf4` | **PASS**, the same numbers: every save 2,078 us and 33,284 words, every load 5,722 us and 33,280 words, the competitor waited at most 0.23 us |
 | late_nobuf | `+tags +run_ms=260 +buffer=0 +load_delay_us=8870 +expect_smooth +expect_locked` | **PASS** (P2: free, every frame torn): locked, canvas 11 and HDMI 11 frames, 0 torn / 0 repeated / 0 dropped, step -117.8 .. 16.0 us |
 | late_buf (first run) | `+tags +run_ms=260 +load_delay_us=9310 +expect_smooth +expect_locked` | FAIL, as the fix predicts (P2: free, the frame end at canvas line ~251, behind the release line 241): now **locked** at once, with **1 repeated frame** (the hold), 0 torn, 0 dropped on the canvas and on HDMI; phase 98.16 .. 100.10 lines (spread 1.94, locked); step -117.8 .. 16.0 us. `+expect_smooth` allows no repeated frame, so the bench now has `+expect_lockin` (at most one repeated frame, nothing torn or dropped, the canvas locked) |
+| h720 | `+tags +run_ms=260 +expect_smooth +expect_locked` | **PASS**: canvas 11 / HDMI 10 frames, 0 torn, 0 repeated, 0 dropped; locked (step -80.2 .. 16.0 us), phase 98.16 .. 100.00 lines |
 | late_buf2 | `+tags +run_ms=260 +load_delay_us=9310 +expect_lockin +expect_locked` | (queued, lane A) |
 
 Mutants (copies of the repo, the diff in each folder; each must fail):
 
 | Mutant | Change | Result |
 |---|---|---|
-| M1 wrong slot address | `lynx_savestate.vhd`: the slot bits of the address dropped (`"00" & req_offset(14 downto 0)`) | **killed** at 97.6 ms: "load slot 4: 4 HyperRAM words outside the slot" |
-| M2 missing HyperRAM wait | `lynx_savestate.vhd`: a read is acknowledged when the command is taken, without waiting for the data | (rerun queued: the first run failed for the wrong reason, the bench race fixed in `359bdf4`: 33,274 words counted at the second save) |
-| M3 state not restored | `lynx_savestate.vhd`: every word read is zero except the header | (queued) |
+| M1 wrong slot address | `lynx_savestate.vhd`: the slot bits of the address dropped (`"00" & req_offset(14 downto 0)`) | **killed** (both runs) at 97.6 ms: "load slot 4: 4 HyperRAM words outside the slot" |
+| M2 missing HyperRAM wait | `lynx_savestate.vhd`: a read is acknowledged when the command is taken, without waiting for the data | **killed** at 262.3 ms: "load slot 2: result 3, expected 2 (loaded)" (the header is read before its data came, so the slot looks empty). Its first run, before the bench fix of `359bdf4`, had failed for the wrong reason (33,274 words counted at the second save) |
+| M3 state not restored | `lynx_savestate.vhd`: every word read is zero except the header | **killed** at 295.2 ms: "load slot 2: the game is not back at the frame of the save" |
 | ML lock-in off | `lynx_core.sv`: `sync_hold_wrap = 1'b0 && ...`; run late_nobuf with `+expect_smooth +expect_locked` | (queued) |
 
 Queued at the hand-over (two lanes, one xsim each):
@@ -345,6 +347,8 @@ Upstream captures a state every 320 ms into a ring of 256 slots of 128 KB (32 MB
 13. **Device id `0x0102`** for the savestates.
 14. **The bench's HyperRAM model** (16 / 22 / 80 clocks, 21.5 MB/s competitor) stands in for
     the M2M controller; the hardware shows the real times on screen.
+15. **late_buf expects the lock-in now:** `+expect_lockin +expect_locked` (at most one repeated
+    frame, nothing torn or dropped) instead of P2's `+expect_free`.
 
 ## Open issues / not verified
 
@@ -362,7 +366,7 @@ Upstream captures a state every 320 ms into a ring of 256 slots of 128 KB (32 MB
 
 ```
 scp -r 'nasone:builds/lynx/main-359bdf48/sd/lynx' /tmp/ && cp -r /tmp/lynx/* /media/$USER/MEGA65FDISK/lynx/
-scp 'nasone:builds/lynx/main-359bdf48/lynx-main-359bdf48-r6.bit' /tmp/ && m65 -q /tmp/lynx-main-359bdf48-r6.bit
+scp 'nasone:builds/lynx/main-359bdf48/lynx-main-359bdf48-r6.bit' /tmp/ && m65 -q '/tmp/lynx-main-359bdf48-r6.bit'
 ```
 
 P3 starts from the menu defaults (a new settings file, `lynxmega65-P3.cfg`). Every savestate
@@ -385,8 +389,8 @@ you see. xsim expects about 2 ms for a save and 6 ms for a load.
 3. **Slots** (same game):
    a. F11: "Savestate slot 2". F13: "Slot 2 is empty", and the game goes on unchanged.
    b. Ride on, F9: "Saved to slot 2 (x.x ms)".
-   c. F11 three times: "Savestate slot 3", "slot 4", "slot 1". F13: back to the moment of step
-      2. F11, F13: back to the moment of 3b.
+   c. F11 three times: "Savestate slot 3", "slot 4", "slot 1". F13: back to the moment of 2a.
+      F11, F13: back to the moment of 3b.
    d. Open the menu: the line reads "Savestates: Slot 2".
 4. **The menu** (same game; "Pause when menu open" is on by default):
    a. In the Savestates submenu select Slot 3, then "Save state  (F9)". The line does not stay
