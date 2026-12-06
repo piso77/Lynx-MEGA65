@@ -17,10 +17,11 @@ P1 and P2 are in `../p1/NOTES.md` and `../p2/NOTES.md`.
 | `10c9a1c` | sync: the lock-in (`lynx_core.sv`, `lockmodel.py`) |
 | `6095f0f` | savestates: `lynx_savestate.vhd`, the core's savestate bus, the Shell (menu, keys, messages), Help page 3; the menu without Flicker-free (settings version P3); the bench `+ss`; the Shell tests |
 | `05fb8ae` | the savestate keys as Paolo approved them: F9 save, F11 next slot, F13 load |
-| (next) | `mega65.vhd`: the generic of the savestate base without an ambiguous `&` (the first build stopped in synthesis, see "Build") |
+| `359bdf4` | `mega65.vhd`: the generic of the savestate base without an ambiguous `&` (the first build stopped in synthesis, see "Build"); the bench counts HyperRAM words once the port is quiet; these notes |
 
-- Build: see "Build" (pending).
-- xsim: see "Tests" (some runs still queued).
+- Build: `main-359bdf48` (R6), timing met at the first pass; see "Build". Untested on hardware.
+- xsim: see "Tests"; the picture regressions and three mutants were still running at the
+  hand-over (two lanes, results in "Tests" when done).
 
 ## Design
 
@@ -181,18 +182,32 @@ New `+ss` test (`tb_lynx.sv`):
 |---|---|---|
 | ss1 | `+tags +nohdmi +ss +run_ms=20` | **PASS**, 0 errors. Empty slot 4: result 3, 2 us, 4 words read, the game goes on (tag 3, 2 frames later 5). Saves: result 1, 2,077-2,078 us each, 33,284 words written (4 for the empty header + 33,280), 32.1 MB/s, the core port busy 65.7 % of the time, the competitor waited at most 0.17 us. Loads: result 2, 5,722 us each, 33,280 words read, 11.7 MB/s, port busy 33.5 %, competitor at most 0.23 us. Every load: the game is back 3 frames after the tag of its save (slot 2: saved at 7, 10 after the load; slot 1: 5 → 8; slot 4 after the reset: 11 → 14; slot 3: 9 → 12; slot 2 again: 7 → 10). After the cartridge again: slot 2 empty (result 3). |
 | late_nobuf | `+tags +run_ms=260 +buffer=0 +load_delay_us=8870 +expect_smooth +expect_locked` | **PASS** (P2: free, every frame torn): locked, canvas 11 and HDMI 11 frames, 0 torn / 0 repeated / 0 dropped, step -117.8 .. 16.0 us |
+| late_buf (first run) | `+tags +run_ms=260 +load_delay_us=9310 +expect_smooth +expect_locked` | FAIL, as the fix predicts (P2: free, the frame end at canvas line ~251, behind the release line 241): now **locked** at once, with **1 repeated frame** (the hold), 0 torn, 0 dropped on the canvas and on HDMI; phase 98.16 .. 100.10 lines (spread 1.94, locked); step -117.8 .. 16.0 us. `+expect_smooth` allows no repeated frame, so the bench now has `+expect_lockin` (at most one repeated frame, nothing torn or dropped, the canvas locked) |
+| late_buf2 | `+tags +run_ms=260 +load_delay_us=9310 +expect_lockin +expect_locked` | (queued, lane A) |
 
 Mutants (copies of the repo, the diff in each folder; each must fail):
 
 | Mutant | Change | Result |
 |---|---|---|
 | M1 wrong slot address | `lynx_savestate.vhd`: the slot bits of the address dropped (`"00" & req_offset(14 downto 0)`) | **killed** at 97.6 ms: "load slot 4: 4 HyperRAM words outside the slot" |
-| M2 missing HyperRAM wait | `lynx_savestate.vhd`: a read is acknowledged when the command is taken, without waiting for the data | (queued) |
+| M2 missing HyperRAM wait | `lynx_savestate.vhd`: a read is acknowledged when the command is taken, without waiting for the data | (rerun queued: the first run failed for the wrong reason, the bench race fixed in `359bdf4`: 33,274 words counted at the second save) |
 | M3 state not restored | `lynx_savestate.vhd`: every word read is zero except the header | (queued) |
 | ML lock-in off | `lynx_core.sv`: `sync_hold_wrap = 1'b0 && ...`; run late_nobuf with `+expect_smooth +expect_locked` | (queued) |
 
-Queued P2 runs (picture and sync, with the lock-in fix): late_buf, h720, v720, nobuf_h,
-h576_r50, r50, nosync; regressions p1exact, reject (+keys), p2def.
+Queued at the hand-over (two lanes, one xsim each):
+
+- lane A (`work_p3b`, then `work_p3a`): h720 `+tags +run_ms=260 +expect_smooth
+  +expect_locked`, v720 (`+orient=1`), nobuf_h (`+buffer=0`), p2def `+errors +eject`, then
+  late_buf2;
+- lane B (`work_p3c`, the mutants in their copies): ss1b (ss1 again with the fixed bench),
+  M1 again, M2, M3, ML, h576_r50 `+tags +run_ms=300 +hdmi=576 +rate=50 +expect_smooth
+  +expect_locked`, r50 `+tags +run_ms=260 +rate=50 +expect_repeats`, nosync `+tags +run_ms=260
+  +sync=0 +expect_free`, p1exact `+errors +eject +nohdmi +buffer=0 +sync=0`, reject `+tags
+  +run_ms=200 +nohdmi +reject +keys`.
+
+The lists, the script and the summary are in the scratchpad
+(`/tmp/claude-1000/s/157387556805/scratchpad/p3/`: `lane.sh`, `laneA.txt`, `laneB2.txt`,
+`summary.txt`); the logs are `xsim_<name>.log` in each work folder.
 
 ### Shell
 
@@ -266,11 +281,42 @@ Upstream captures a state every 320 ms into a ring of 256 slots of 128 KB (32 MB
   `main`. Fixed as `to_integer(unsigned(C_HMAP_SAVESTATES)) * 4096`; the OOC synthesis of all
   of `mega65_core` now runs before the build. The log is
   `~/builds/lynx/build-05fb8ae8-failed-mega65-vhd.log`; its folder is removed. No bitstream.
-- The build to test: (pending).
+- **`main-359bdf48`** (R6, from commit `359bdf4`, clean tree; built 2026-12-06
+  13:26-13:38, timing met at the first pass, no re-roll):
+
+| | P2 `main-f8796683` | P3 `main-359bdf48` | change |
+|---|---|---|---|
+| BRAM tiles | 258.5 | 260.5 | +2.0 |
+| DSP | 68 | 68 | 0 |
+| FF | 18,383 | 20,397 | +2,014 (+11.0 %) |
+| LUT | 22,996 | 25,039 | +2,043 (+8.9 %) |
+| WHS | 0.053 | 0.058 | |
+| WNS | 0.428 | 0.392 | |
+
+  Per clock (WNS / WHS, ns): main 3.287 / 0.058, HyperRAM 1.772 / 0.081, QNICE 0.736 / 0.080,
+  HDMI 2.225 / 0.063, 100 MHz 2.194 / 0.137. The worst path (0.392) is the framework's
+  HyperRAM PHY (`hr_rwds` to `hr_clk`).
+
+  Where the logic goes (out-of-context numbers): the bridge 379 LUT / 720 FF / 1.5 BRAM (its
+  FIFO; most FFs are the two `cdc_stable` words and the FIFO); upstream's `savestates`
+  622 LUT / 285 FF (P2 tied its bus off, so Vivado removed it). The rest, about 1,000 LUT and
+  1,000 FF, is not broken down; most of it should be the savestate read-back in the core's
+  modules (the `eReg_SavestateV` registers and the bus mux of each), which the tied-off bus
+  let Vivado remove in P2. The lock-in is 2 registers and a comparator. BRAM (the synthesis
+  mapping reports of both builds compared): +1.5 the bridge's FIFO, +0.5 upstream's 512-byte
+  register shadow (`memorymux` `ireg_shadow`), now a dual-port block RAM because the
+  savestate bus reads it.
 
 ## SD card
 
-(pending: P2's folder plus `lynxmega65-P3.cfg`, README for P3)
+`~/builds/lynx/main-359bdf48/sd/lynx/`:
+
+- copied from `main-f8796683`: `lynxboot.img`, `games/` (94 games),
+  `test/empty.lnx`, `test/too_big.lnx`, `test/rejected.lyx`;
+- from the build: `lynxmega65-P3.cfg` (145 bytes, the menu defaults) and `lynxtest.lnx` (the
+  same as P2's, MD5 65d01db5...);
+- `README.txt` for P3: the savestate keys and messages, the menu, the lock-in, Flicker-free
+  gone, the P3 settings file. `lynxmega65-P2.cfg` is left out (P3 does not read it).
 
 ## Decisions to review
 
@@ -312,11 +358,11 @@ Upstream captures a state every 320 ms into a ring of 256 slots of 128 KB (32 MB
   the whole Lynx (CPU, Mikey, Suzy, sound, timers, RAM); the hardware test covers games.
 - Fast-forward, turbo and pause together with a save or load: not simulated.
 
-## Hardware test list for `BUILDNAME`
+## Hardware test list for `main-359bdf48`
 
 ```
-scp -r 'nasone:builds/lynx/BUILDNAME/sd/lynx' /tmp/ && cp -r /tmp/lynx/* /media/$USER/MEGA65FDISK/lynx/
-scp 'nasone:builds/lynx/BUILDNAME/lynx-BUILDNAME-r6.bit' /tmp/ && m65 -q /tmp/lynx-BUILDNAME-r6.bit
+scp -r 'nasone:builds/lynx/main-359bdf48/sd/lynx' /tmp/ && cp -r /tmp/lynx/* /media/$USER/MEGA65FDISK/lynx/
+scp 'nasone:builds/lynx/main-359bdf48/lynx-main-359bdf48-r6.bit' /tmp/ && m65 -q /tmp/lynx-main-359bdf48-r6.bit
 ```
 
 P3 starts from the menu defaults (a new settings file, `lynxmega65-P3.cfg`). Every savestate
@@ -347,8 +393,9 @@ you see. xsim expects about 2 ms for a save and 6 ms for a load.
       marked. Close the menu: the game goes on from where it was.
    b. Play on, open the menu, Savestates, "Load state  (F13)", close the menu: the game is at
       the moment of 4a.
-5. **A reset keeps the states.** F9, then press the reset button shortly (the Lynx starts
-   again: boot logo, then the game's title). F13: the game is back at the saved moment.
+5. **A reset keeps the states.** F9, then press the reset button shortly (the core resets:
+   the game starts again from its title). F13: "Loaded slot n (x.x ms)", and the game is back
+   at the saved moment.
 6. **A new cartridge empties the slots.** Load Klax, F13: "Slot n is empty". Load California
    Games again, F13: "Slot n is empty" too (a state belongs to the load it was saved from).
 7. **More games.** In each: F9, play on a little, F13: back to the moment, sound and music go
@@ -357,15 +404,15 @@ you see. xsim expects about 2 ms for a save and 6 ms for a load.
    - Chip's Challenge, inside a level: walk around, F13, Chip is back.
    - Ninja Gaiden III (512 KB).
    - Gauntlet - The Third Encounter in Orientation "Vert".
-8. **Buffer video off after a load (the lock-in).** Video menu: Buffer video off (Sync core to
-   60 Hz on, Horz, double size). In California Games:
+8. **Buffer video off after a load (the lock-in).** In the main menu turn "Buffer video" off and
+   leave the rest at the defaults ("Sync core to 60 Hz" on). In California Games:
    - F9, ride on, F13: right after the load, at most one short glitch (one repeated or torn
      frame), then no tear line. In P2 a tear line could crawl through the picture for up to
      10 s.
    - The same after closing the menu, and after fast forward (Tab held for a second).
-   Then Buffer video on again.
+   Then turn "Buffer video" on again.
 9. **Power off.** Switch off and on, load California Games, F13: "Slot n is empty" (the states
-   are gone). The slot chosen in steps 3-4 is still selected (settings file).
+   are gone). The menu still shows "Savestates: Slot 3" (step 4; kept in the settings file).
 10. **Short P2 regression.**
     - `lynxtest.lnx`: one solid green block.
     - Klax in Vert: upright, filling the height.

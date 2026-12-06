@@ -31,8 +31,10 @@
 //                   repeated and dropped frames on the canvas and on HDMI, checks the HDMI
 //                   picture (size, position, the marker = orientation) and the phase of the
 //                   canvas to the HDMI vsync. +expect_smooth / +expect_tears / +expect_drops /
-//                   +expect_repeats: what must be seen; +expect_locked / +expect_free: the Lynx
-//                   frame held at the HDMI frame by "Sync core to 60 Hz", or running free
+//                   +expect_repeats: what must be seen; +expect_lockin: as +expect_smooth, but one
+//                   repeated frame is allowed (P3: the lock-in of a Lynx frame that ends late);
+//                   +expect_locked / +expect_free: the Lynx frame held at the HDMI frame by
+//                   "Sync core to 60 Hz", or running free
 // +reject           after the run: a file that the loader rejects after loading (headerless,
 //                   512 KB + 1 byte: "File too big"), then what the Shell does since the fix
 //                   (CRTROM_M_UNLD: status idle, the loader zero-fills), then the cartridge again
@@ -900,6 +902,16 @@ task automatic tag_summary();
       // before the vsync at 720p: the vsync's place in its line and the measured period of 263
       // or 264 lines); 2.05 leaves room for the 3-flip-flop synchronizer. Free-running it drifts
       // 3.16 lines a frame at 720p, 56 at 576p.
+      if (hdmi_mode >= 0 && (np < 5 || pmax - pmin > 2.05)) begin
+         $display("tb_lynx: ERROR the canvas is not locked to the HDMI vsync"); errors++;
+      end
+   end
+   if ($test$plusargs("expect_lockin")) begin
+      // P3: a Lynx frame that ends past the release line is held until the release line of the
+      // next canvas frame: one repeated frame, then every frame once, nothing torn or dropped
+      if (cv_tears || cv_drops || hs_tears || hs_drops || cv_repeats > 1 || hs_repeats > 1) begin
+         $display("tb_lynx: ERROR expected at most one repeated frame (the lock-in), nothing torn or dropped"); errors++;
+      end
       if (hdmi_mode >= 0 && (np < 5 || pmax - pmin > 2.05)) begin
          $display("tb_lynx: ERROR the canvas is not locked to the HDMI vsync"); errors++;
       end
