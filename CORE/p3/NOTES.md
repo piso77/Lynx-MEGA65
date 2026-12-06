@@ -18,10 +18,14 @@ P1 and P2 are in `../p1/NOTES.md` and `../p2/NOTES.md`.
 | `6095f0f` | savestates: `lynx_savestate.vhd`, the core's savestate bus, the Shell (menu, keys, messages), Help page 3; the menu without Flicker-free (settings version P3); the bench `+ss`; the Shell tests |
 | `05fb8ae` | the savestate keys as Paolo approved them: F9 save, F11 next slot, F13 load |
 | `359bdf4` | `mega65.vhd`: the generic of the savestate base without an ambiguous `&` (the first build stopped in synthesis, see "Build"); the bench counts HyperRAM words once the port is quiet; these notes |
+| `3b82a16` | the bench's `+expect_lockin`; notes: the build `main-359bdf48`, the SD folder |
+| `54045ab` | notes: the savestate mutants killed, ss1b and h720 pass |
 
 - Build: `main-359bdf48` (R6), timing met at the first pass; see "Build". Untested on hardware.
-- xsim: see "Tests"; the picture regressions and three mutants were still running at the
-  hand-over (two lanes, results in "Tests" when done).
+- xsim: every run passes and every mutant is killed (see "Tests"): savestates (ss1, ss1b), the
+  lock-in (late_nobuf, late_buf2), the P2 picture runs (h720, v720, h576_r50, r50, nobuf_h,
+  nosync), the P1/P2 regressions (p1exact, p2def, reject with the keys); mutants M1, M2, M3,
+  ML. Shell tests pass.
 
 ## Design
 
@@ -185,7 +189,15 @@ New `+ss` test (`tb_lynx.sv`):
 | late_nobuf | `+tags +run_ms=260 +buffer=0 +load_delay_us=8870 +expect_smooth +expect_locked` | **PASS** (P2: free, every frame torn): locked, canvas 11 and HDMI 11 frames, 0 torn / 0 repeated / 0 dropped, step -117.8 .. 16.0 us |
 | late_buf (first run) | `+tags +run_ms=260 +load_delay_us=9310 +expect_smooth +expect_locked` | FAIL, as the fix predicts (P2: free, the frame end at canvas line ~251, behind the release line 241): now **locked** at once, with **1 repeated frame** (the hold), 0 torn, 0 dropped on the canvas and on HDMI; phase 98.16 .. 100.10 lines (spread 1.94, locked); step -117.8 .. 16.0 us. `+expect_smooth` allows no repeated frame, so the bench now has `+expect_lockin` (at most one repeated frame, nothing torn or dropped, the canvas locked) |
 | h720 | `+tags +run_ms=260 +expect_smooth +expect_locked` | **PASS**: canvas 11 / HDMI 10 frames, 0 torn, 0 repeated, 0 dropped; locked (step -80.2 .. 16.0 us), phase 98.16 .. 100.00 lines |
-| late_buf2 | `+tags +run_ms=260 +load_delay_us=9310 +expect_lockin +expect_locked` | (queued, lane A) |
+| late_buf2 | `+tags +run_ms=260 +load_delay_us=9310 +expect_lockin +expect_locked` | **PASS**: locked at once; 1 repeated frame (the hold), 0 torn, 0 dropped on the canvas and on HDMI |
+| v720 | `+tags +run_ms=260 +orient=1 +expect_smooth +expect_locked` | **PASS**: 0 torn, 0 repeated, 0 dropped; the HDMI picture right in 10 frames; locked |
+| nobuf_h | `+tags +run_ms=260 +buffer=0 +expect_smooth +expect_locked` | **PASS**: 0 torn, 0 repeated, 0 dropped on the canvas and on HDMI; locked (frame end 15.2-15.3 ms before the vsync) |
+| h576_r50 | `+tags +run_ms=300 +hdmi=576 +rate=50 +expect_smooth +expect_locked` | **PASS**: 576p 50 Hz, 0 torn, 0 repeated, 0 dropped; locked (Lynx period 19.9993 ms) |
+| r50 | `+tags +run_ms=260 +rate=50 +expect_repeats` | **PASS**: a 50 Hz Lynx program on the 60 Hz canvas runs free, as in P2: 2 repeated, 0 torn, 0 dropped |
+| nosync | `+tags +run_ms=260 +sync=0 +expect_free` | **PASS**: free (60.056 Hz), buffered: 0 torn, 0 repeated, 0 dropped |
+| p2def | `+errors +eject` | **PASS** (the P2 defaults): the error paths (empty file, file too big, eject), lynxtest (512 KB): all 8 result bands green, nothing else on the screen; the eject at the end |
+| p1exact | `+errors +eject +nohdmi +buffer=0 +sync=0` | **PASS** (P1 settings): as p2def, all 8 result bands green |
+| reject | `+tags +run_ms=200 +nohdmi +reject +keys` | **PASS**: the rejected file (result 1), then no cartridge: the picture stands still; the cartridge again runs. Keys: 80 keys one by one and both fire buttons, 0 errors |
 
 Mutants (copies of the repo, the diff in each folder; each must fail):
 
@@ -194,22 +206,11 @@ Mutants (copies of the repo, the diff in each folder; each must fail):
 | M1 wrong slot address | `lynx_savestate.vhd`: the slot bits of the address dropped (`"00" & req_offset(14 downto 0)`) | **killed** (both runs) at 97.6 ms: "load slot 4: 4 HyperRAM words outside the slot" |
 | M2 missing HyperRAM wait | `lynx_savestate.vhd`: a read is acknowledged when the command is taken, without waiting for the data | **killed** at 262.3 ms: "load slot 2: result 3, expected 2 (loaded)" (the header is read before its data came, so the slot looks empty). Its first run, before the bench fix of `359bdf4`, had failed for the wrong reason (33,274 words counted at the second save) |
 | M3 state not restored | `lynx_savestate.vhd`: every word read is zero except the header | **killed** at 295.2 ms: "load slot 2: the game is not back at the frame of the save" |
-| ML lock-in off | `lynx_core.sv`: `sync_hold_wrap = 1'b0 && ...`; run late_nobuf with `+expect_smooth +expect_locked` | (queued) |
+| ML lock-in off | `lynx_core.sv`: `sync_hold_wrap = 1'b0 && ...`; run late_nobuf with `+expect_smooth +expect_locked` | **killed**: free, 11 of 11 frames torn on the canvas and on HDMI (P2's crawling tear): "the Lynx is not locked to the HDMI frame", "expected every Lynx frame exactly once, untorn" |
 
-Queued at the hand-over (two lanes, one xsim each):
-
-- lane A (`work_p3b`, then `work_p3a`): h720 `+tags +run_ms=260 +expect_smooth
-  +expect_locked`, v720 (`+orient=1`), nobuf_h (`+buffer=0`), p2def `+errors +eject`, then
-  late_buf2;
-- lane B (`work_p3c`, the mutants in their copies): ss1b (ss1 again with the fixed bench),
-  M1 again, M2, M3, ML, h576_r50 `+tags +run_ms=300 +hdmi=576 +rate=50 +expect_smooth
-  +expect_locked`, r50 `+tags +run_ms=260 +rate=50 +expect_repeats`, nosync `+tags +run_ms=260
-  +sync=0 +expect_free`, p1exact `+errors +eject +nohdmi +buffer=0 +sync=0`, reject `+tags
-  +run_ms=200 +nohdmi +reject +keys`.
-
-The lists, the script and the summary are in the scratchpad
-(`/tmp/claude-1000/s/157387556805/scratchpad/p3/`: `lane.sh`, `laneA.txt`, `laneB2.txt`,
-`summary.txt`); the logs are `xsim_<name>.log` in each work folder.
+All runs and mutants: two lanes, one xsim each, 13:04-16:03 (`lane.sh`, the lists and
+`summary.txt` in `/tmp/claude-1000/s/157387556805/scratchpad/p3/`, a scratchpad that the next
+boot wipes). The logs and the mutant diffs are kept in `~/builds/lynx/main-359bdf48/xsim-logs/`.
 
 ### Shell
 
@@ -264,13 +265,13 @@ instance now takes 622 LUT / 285 FF: P2 tied the bus off, so it was optimised aw
 Upstream captures a state every 320 ms into a ring of 256 slots of 128 KB (32 MB of DDR3,
 82 s). While rewinding, it loads one every 160 ms. On the MEGA65:
 
-- **Memory.** The 8 MB HyperRAM has about 3.5 MB free after the framework's 4 MB and these 4
-  slots: 27 slots of 128 KB, or 52 if packed at 66.6 KB. That is 8.6 s (or 16.6 s) of rewind
-  at upstream's rate.
+- **Memory.** The 8 MB HyperRAM has 3.5 MB free after the framework's 4 MB and these 4
+  slots (words `0x240000` to `0x3FFFFF`): 28 slots of 128 KB, or 55 if packed at 66,560 bytes.
+  That is 9.0 s (or 17.6 s) of rewind at upstream's rate.
 - **Time.** Each capture freezes the Lynx for about 2.1 ms. That is 0.65 % of the time, but
   with "Sync core to 60 Hz" every capture makes one repeated frame (3 a second).
 - **HyperRAM.** 0.2 MB/s for the captures; a load every 160 ms while rewinding (5.7 ms each).
-- **Logic.** `statemanager.vhd` already has the ring; it needs `REWIND_COUNT` 27 (an upstream
+- **Logic.** `statemanager.vhd` already has the ring; it needs `REWIND_COUNT` 28 (an upstream
   change), the rewind window in the bridge (another base), a held key for "rewind", and the
   pause rule of upstream (no pause while capture is on).
 
