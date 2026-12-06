@@ -13,7 +13,7 @@ HDMI filter, eject); Return is pressed at once. The trace, R8, R9 and the
 carry are compared with a model. Then mutants of the extracted code must make
 the comparison fail.
 P3: the savestates: OSM_SEL_POST (Save state, Load state), SC_KEY (F9 save, F11
-load, F13 next slot), the one-line messages and LYNX_SS_RUN, with the device as
+next slot, F13 load), the one-line messages and LYNX_SS_RUN, with the device as
 plain words of the testbed (a command reads back as "not busy" with result =
 the operation) and stubs for the menu settings and the messages. Each case
 also prints its instruction count (the emulator's cycle counter counts
@@ -459,6 +459,8 @@ MUTANTS = [
     ("ss_tenths_always_zero", "                RBRA    _LST_TENTH0, !Z", "                RBRA    _LST_TENTH0, 1"),
     ("ss_empty_as_saved", "                RBRA    _LST_EMPTY, Z", "                RBRA    _LST_SAVED, Z"),
     ("ss_key_repeats", "                AND     0xFFFB, SR              ; Carry = 0: no repeat", "                OR      0x0004, SR"),
+    ("ss_f11_f13_swapped_back", "                CMP     4, R8\n                RBRA    _SCK_LOAD, Z\n                CMP     2, R8\n",
+     "                CMP     2, R8\n                RBRA    _SCK_LOAD, Z\n                CMP     4, R8\n"),
 ]
 
 
@@ -493,8 +495,8 @@ def run_ss(mutant=None):
               LAST["dev"][:3] == [0x1234, 0x5678, (slot << 4) | op] and LAST["msg"] == "")
         check(ok, f"OSM_SEL_POST {grp}, slot {slot + 1}: {line} cleared, command {(slot << 4) | op:#06x}, device and window restored" + ("" if ok else got(r)))
         if r is not None: COUNTS[f"OSM_SEL_POST {grp}"] = LAST["count"]
-    # SC_KEY: F9 save, F11 load (a message with the time), F13 the next slot, the others nothing
-    for key, slot, us, cmd, msg in ((0, 2, 2950, 0x21, "SAVED TO SLOT 3 (2.9 MS)"), (2, 0, 4400, 0x02, "LOADED SLOT 1 (4.4 MS)")):
+    # SC_KEY: F9 save, F13 load (a message with the time), F11 the next slot, the others nothing
+    for key, slot, us, cmd, msg in ((0, 2, 2950, 0x21, "SAVED TO SLOT 3 (2.9 MS)"), (4, 0, 4400, 0x02, "LOADED SLOT 1 (4.4 MS)")):
         regs = f"                MOVE    {key}, R8\n                MOVE    0x4242, R9\n"
         r = run_case(*ss_case("SC_KEY", regs, slot, us), mutant)
         ok = (r is not None and r[0] == key and r[1] == 0x4242 and not r[2] and r[3] == [("M", 0)] and
@@ -502,12 +504,12 @@ def run_ss(mutant=None):
         check(ok, f"SC_KEY {key} (F{9 + key}), slot {slot + 1}: command {cmd:#06x}, '{msg}', no repeat" + ("" if ok else got(r)))
         if r is not None: COUNTS[f"SC_KEY F{9 + key}"] = LAST["count"]
     for slot, nxt in ((3, 0), (1, 2)):
-        r = run_case(*ss_case("SC_KEY", "                MOVE    4, R8\n", slot), mutant)
+        r = run_case(*ss_case("SC_KEY", "                MOVE    2, R8\n", slot), mutant)
         exp = [("S", (slot1 + slot) << 8), ("S", ((slot1 + nxt) << 8) | 1), ("D", 0), ("M", 0)]
-        ok = (r is not None and r[0] == 4 and not r[2] and r[3] == exp and LAST["dev"][2] == 0 and
+        ok = (r is not None and r[0] == 2 and not r[2] and r[3] == exp and LAST["dev"][2] == 0 and
               LAST["msg"] == f"SAVESTATE SLOT {nxt + 1}")
-        check(ok, f"SC_KEY 4 (F13), slot {slot + 1}: slot {nxt + 1} selected, saved later, 'Savestate slot {nxt + 1}'" + ("" if ok else got(r)))
-        if r is not None: COUNTS["SC_KEY F13"] = LAST["count"]
+        check(ok, f"SC_KEY 2 (F11), slot {slot + 1}: slot {nxt + 1} selected, saved later, 'Savestate slot {nxt + 1}'" + ("" if ok else got(r)))
+        if r is not None: COUNTS["SC_KEY F11"] = LAST["count"]
     for key in (1, 3, 5):
         r = run_case(*ss_case("SC_KEY", f"                MOVE    {key}, R8\n", 0), mutant)
         ok = r is not None and r[0] == key and not r[2] and r[3] == [] and LAST["dev"][2] == 0 and LAST["msg"] == ""

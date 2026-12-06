@@ -507,7 +507,7 @@ CORE_MENU = [
     (' Slot 4',                    'SS_SLOT',     []),
     ('',                           None,          ['LINE']),
     (' Save state  (F9)',          'SS_SAVE',     ['SINGLESEL']),
-    (' Load state  (F11)',         'SS_LOAD',     ['SINGLESEL']),
+    (' Load state  (F13)',         'SS_LOAD',     ['SINGLESEL']),
     ('',                           None,          ['LINE']),
     (' Back to main menu',         None,          CLOSE),
     ('',                           None,          ['LINE']),

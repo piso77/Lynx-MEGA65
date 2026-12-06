@@ -16,7 +16,7 @@
 //   * P3: the lock-in of "sync core to 60 Hz": a Lynx frame that ends well past the release line
 //     holds the Lynx until the release line of the next canvas frame (one repeated frame)
 //   * P3: savestates: upstream's savestate bus (MiSTer: DDR3) on ports, served from the HyperRAM
-//     by lynx_savestate.vhd; save and load come from the Shell (menu, F9 / F11)
+//     by lynx_savestate.vhd; save and load come from the Shell (menu, F9 / F13)
 // Rewind and cheats are not part of the port: their ports of LynxTop are tied off.
 //
 // The code that is the same as in AtariLynx.sv (upstream 3708e45) keeps its shape and names, so

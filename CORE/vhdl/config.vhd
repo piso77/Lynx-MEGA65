@@ -142,8 +142,8 @@ constant HELP_3 : string :=
    "\n Atari Lynx for MEGA65 " & CORE_VERSION & "\n\n" &
    " Savestates: 4 slots\n\n" &
    " F9:   Save the state\n" &
-   " F11:  Load the state\n" &
-   " F13:  Next slot\n" &
+   " F11:  Next slot\n" &
+   " F13:  Load the state\n" &
    " Menu: Savestates\n\n" &
    " A load of an empty slot does\n" &
    " nothing. The states stay in\n" &
@@ -362,7 +362,7 @@ constant OPTM_ITEMS        : string :=
    " Slot 4\n"                    &
    "\n"                           &
    " Save state  (F9)\n"          &  -- an action: m2m-rom.asm OSM_SEL_POST saves and clears the line
-   " Load state  (F11)\n"         &  -- an action, as Save state
+   " Load state  (F13)\n"         &  -- an action, as Save state
    "\n"                           &
    " Back to main menu\n"         &
    "\n"                           &
@@ -550,7 +550,7 @@ constant OPTM_GROUPS : OPTM_GTYPE := (
    OPTM_G_SS_SLOT,                                                -- Slot 4
    OPTM_G_LINE,                                                   -- 
    OPTM_G_SS_SAVE + OPTM_G_SINGLESEL,                             -- Save state  (F9)
-   OPTM_G_SS_LOAD + OPTM_G_SINGLESEL,                             -- Load state  (F11)
+   OPTM_G_SS_LOAD + OPTM_G_SINGLESEL,                             -- Load state  (F13)
    OPTM_G_LINE,                                                   -- 
    OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
    OPTM_G_LINE,                                                   -- 

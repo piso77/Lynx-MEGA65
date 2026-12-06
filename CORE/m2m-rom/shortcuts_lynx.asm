@@ -5,11 +5,14 @@
 ; detection, invisible menu sessions, messages, deferred saving) is in
 ; M2M/rom/shortcuts.asm.
 ;
-; P3: the savestate keys, proposed as the common savestate keys of the
-; console cores (CORE/p3/NOTES.md): F9 saves the state into the slot of the
-; menu (Savestates), F11 loads it, F13 selects the next slot; each shows a
-; one-line message for a second. The Shift layer (F10, F12, F14) does
-; nothing. keyboard.vhd does not map the function keys to the Lynx.
+; P3: the savestate keys, the common savestate keys of the console cores
+; (port-studies/CONSOLE-KEYS.md, approved by Paolo on 2026-12-06): F9 saves
+; the state into the slot of the menu (Savestates), F11 selects the next
+; slot, F13 loads the state; each shows a one-line message for a second.
+; F9, F11 and F13 are neighbours (F9 F11 F13 HELP): the slot key sits
+; between save and load, so a slip only changes the slot. The Shift layer
+; (F10, F12, F14) does nothing. keyboard.vhd does not map the function keys
+; to the Lynx.
 ;
 ; done in 2026 and licensed under GPL v3
 ; ****************************************************************************
@@ -25,16 +28,16 @@
 SC_KEY          SYSCALL(enter, 1)
                 CMP     0, R8
                 RBRA    _SCK_SAVE, Z
-                CMP     2, R8
-                RBRA    _SCK_LOAD, Z
                 CMP     4, R8
+                RBRA    _SCK_LOAD, Z
+                CMP     2, R8
                 RBRA    _SCK_RET, !Z
-                RSUB    LYNX_SS_NEXT, 1         ; F13: the next slot
+                RSUB    LYNX_SS_NEXT, 1         ; F11: the next slot
                 RBRA    _SCK_RET, 1
 
 _SCK_SAVE       MOVE    LYNX_SS_SAVE, R0        ; F9: save
                 RBRA    _SCK_RUN, 1
-_SCK_LOAD       MOVE    LYNX_SS_LOAD, R0        ; F11: load
+_SCK_LOAD       MOVE    LYNX_SS_LOAD, R0        ; F13: load
 _SCK_RUN        RSUB    LYNX_SS_SLOT, 1         ; R8: slot
                 MOVE    R8, R10                 ; R10: slot for the message
                 MOVE    R8, R9
