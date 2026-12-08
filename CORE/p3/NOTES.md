@@ -21,7 +21,8 @@ P1 and P2 are in `../p1/NOTES.md` and `../p2/NOTES.md`.
 | `3b82a16` | the bench's `+expect_lockin`; notes: the build `main-359bdf48`, the SD folder |
 | `54045ab` | notes: the savestate mutants killed, ss1b and h720 pass |
 
-- Build: `main-359bdf48` (R6), timing met at the first pass; see "Build". Untested on hardware.
+- Build: `main-359bdf48` (R6), timing met at the first pass; see "Build". **Passed on hardware
+  2026-12-08** (see "Hardware result" at the end).
 - xsim: every run passes and every mutant is killed (see "Tests"): savestates (ss1, ss1b), the
   lock-in (late_nobuf, late_buf2), the P2 picture runs (h720, v720, h576_r50, r50, nobuf_h,
   nosync), the P1/P2 regressions (p1exact, p2def, reject with the keys); mutants M1, M2, M3,
@@ -353,7 +354,8 @@ Upstream captures a state every 320 ms into a ring of 256 slots of 128 KB (32 MB
 
 ## Open issues / not verified
 
-- The real HyperRAM times: the messages show them (expected near 2 ms and 6 ms).
+- The real HyperRAM times: the messages show them (expected near 2 ms and 6 ms). On hardware
+  (2026-12-08): save about 2 ms, load about 5 ms.
 - `mega65.vhd` is checked by synthesis only: xsim instantiates the bridge in the bench, as
   `mega65.vhd` does.
 - The Shell code ran in the QNICE emulator with stubs. The real `M2M$FORCE_MENU`,
@@ -424,3 +426,11 @@ you see. xsim expects about 2 ms for a save and 6 ms for a load.
     - California Games at 720p 60 Hz with the defaults: smooth, no judder, no tear.
     - Keys: X = A, Z = B, Return = Pause, Tab = fast forward.
     - `test/rejected.lyx`: "File too big"; afterwards the Cartridge line is empty.
+
+## Hardware result of `main-359bdf48` (2026-12-08)
+
+Paolo: **all tests passed** (steps 1-10 of the hardware test list). The savestate times on the
+screen: **save about 2 ms, load about 5 ms**, in line with the xsim HyperRAM model (2.08 ms and
+5.72 ms, see "Performance").
+
+**P3 is done on R6.** `main-359bdf48` is the P3 reference build.
