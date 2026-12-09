@@ -72,7 +72,8 @@ entity lynx_savestate is
 
       -- core clock domain
       main_clk_i       : in    std_logic;
-      main_rst_i       : in    std_logic;         -- MMCM not locked or M2M hard reset
+      main_rst_i       : in    std_logic;         -- MMCM not locked, M2M hard reset, or (P4) the
+                                                  -- HyperRAM restarts (the reset button)
       main_ss_save_o   : out   std_logic;         -- lynx_core.sv ss_*
       main_ss_load_o   : out   std_logic;
       main_ss_slot_o   : out   std_logic_vector(1 downto 0);
@@ -448,9 +449,11 @@ begin
             mask(to_integer(unsigned(main_cmd(3 downto 2)))) := '1';
          end if;
 
-         -- a hard reset (the FIFO and the HyperRAM controller restart): a burst is dropped; an
-         -- access of the core is acknowledged all the same (a read gives garbage), so that the
-         -- core never waits for ever, and the slot of the command is made empty again afterwards
+         -- a hard reset, or (P4) the reset button (the FIFO and the HyperRAM controller restart;
+         -- P3 did not see the button, and a read that it lost left this side waiting for ever):
+         -- a burst is dropped; an access of the core is acknowledged all the same (a read gives
+         -- garbage), so that the core never waits for ever, and the slot of the command is made
+         -- empty again afterwards
          if main_rst_i = '1' then
             avm_state   <= A_IDLE;
             m_avm_write <= '0';

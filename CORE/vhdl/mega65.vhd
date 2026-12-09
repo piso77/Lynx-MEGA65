@@ -328,6 +328,7 @@ architecture synthesis of mega65_core is
    signal   qnice_sel_ss        : std_logic;
    signal   qnice_ss_data       : std_logic_vector(15 downto 0);
    signal   main_ss_rst         : std_logic;
+   signal   main_hr_rst         : std_logic;          -- P4: hr_rst_i in the core clock domain
    signal   main_ss_save        : std_logic;
    signal   main_ss_load        : std_logic;
    signal   main_ss_slot        : std_logic_vector(1 downto 0);
@@ -562,13 +563,30 @@ begin
    ---------------------------------------------------------------------------------------------
    -- Savestates (P3): four slots of 128 KB in the HyperRAM from C_HMAP_SAVESTATES on; the
    -- Shell's commands come through the QNICE device C_DEV_LYNX_SS. Spans the QNICE, the core
-   -- and the HyperRAM clocks. Its FIFO restarts with the HyperRAM (M2M hard reset), not with a
-   -- reset of the core alone, which keeps the slots.
+   -- and the HyperRAM clocks. Its FIFO restarts with the M2M hard reset, not with a reset of the
+   -- core alone, which keeps the slots.
    -- P4: the slots are the mount buffer of the states file (ss_file_inst below); the two share
    -- the core's HyperRAM port through avm_arbit.
+   -- P4: and with the HyperRAM: the reset button (short and long) restarts the HyperRAM side
+   -- (hr_rst_i: controller, arbiters, the HyperRAM half of the FIFOs; M2M/vhdl/clk_m2m.vhd),
+   -- which loses an access on its way. P3 restarted the bridge only with the M2M hard reset, so
+   -- a press during a load could leave it waiting for data for ever (every later command:
+   -- "no answer from the core"). Now the bridge acknowledges the access and the command fails.
    ---------------------------------------------------------------------------------------------
 
-   main_ss_rst <= sys_rst or main_reset_m2m_i;
+   cdc_hr_rst_inst : xpm_cdc_single
+      generic map (
+         DEST_SYNC_FF   => 2,
+         SRC_INPUT_REG  => 0                -- hr_rst_i is a register of the HyperRAM clock domain
+      )
+      port map (
+         src_clk  => hr_clk_i,
+         src_in   => hr_rst_i,
+         dest_clk => sys_clk,
+         dest_out => main_hr_rst
+      ); -- cdc_hr_rst_inst
+
+   main_ss_rst <= sys_rst or main_reset_m2m_i or main_hr_rst;
 
    lynx_savestate_inst : entity work.lynx_savestate
       generic map (

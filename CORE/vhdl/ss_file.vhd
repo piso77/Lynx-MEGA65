@@ -30,13 +30,34 @@
 --   * the commit of a save: the bridge of the core reports the start of a save into a slot
 --     (the slot is not valid any more) and its successful end; then the module reads the
 --     slot back, computes the CRC of the state and writes the record; the slot is valid
---     and belongs to the game that runs now.
+--     and belongs to the game that runs now. The read starts G_DRAIN clocks after the end:
+--     the bridge reports the end when the FIFO of its HyperRAM port has taken the last
+--     write (the header of the state, at the start of the slot), not when the write is in
+--     the HyperRAM; the FIFO holds at most 16 words, which reach the HyperRAM within a few
+--     microseconds even behind the video traffic.
 --   * the game: the CRC-32 of the bytes of the cartridge as the Shell loads it (reset when a
 --     new load starts or the cartridge is ejected).
 --   * the answers for the bridge: per slot "valid" and "of the game that runs now"; "busy"
---     while a check or a commit runs (the bridge then takes no command).
+--     while a check or a commit runs or the HyperRAM restarts (the bridge then takes no
+--     command).
 -- At the configuration of the FPGA (QNICE reset) no slot is valid. A reset of the core and
 -- the hard reset of the framework do not touch this module.
+--
+-- The reset button of the MEGA65 restarts the HyperRAM side (hr_rst_i: the controller, the
+-- arbiters, the HyperRAM half of the FIFOs) for as long as it is pressed (+50 ms), but not
+-- QNICE: an access on its way is lost then, without an answer. Seen on the QNICE side
+-- (qnice_hr_rst), the module therefore
+--   * holds a QNICE access of the mount buffer in wait until the HyperRAM is back and then
+--     sends it again (a read in flight would otherwise keep the CPU waiting for ever), once
+--     the request FIFO, reset with it, takes requests again (qnice_buf_up: qnice2hyperram
+--     acts on the falling edge and would drop a request that the FIFO did not take);
+--   * empties the QNICE half of its FIFOs, so that no request of before the reset gets a
+--     second answer afterwards (a posted write of the mount buffer is lost: a slot that the
+--     copy of a file at its mount was writing then fails the check);
+--   * stops the engine: a check starts again when the HyperRAM is back; a commit is dropped
+--     (the slot stays empty: the last writes of the save may be lost, too);
+--   * reports busy until the HyperRAM is back, so that the next command of the Shell waits
+--     instead of failing in the bridge, which the restart holds in reset.
 --
 -- HyperRAM: the mount buffer (qnice2hyperram) and the check/commit engine each cross into
 -- the HyperRAM clock domain with avm_fifo and share the module's port through avm_arbit.
@@ -49,12 +70,16 @@ library ieee;
    use ieee.std_logic_1164.all;
    use ieee.numeric_std.all;
 
+library xpm;
+   use xpm.vcomponents.all;
+
 entity ss_file is
    generic (
       G_SLOTS        : natural := 4;          -- slots in the file
       G_SLOT_BYTES   : natural := 131072;     -- bytes per slot (file and HyperRAM), a multiple of 512
       G_STATE_BYTES  : natural := 66560;      -- bytes of a state (even); its check record follows
-      G_HR_BASE      : natural := 16#200000#  -- HyperRAM word address of slot 0
+      G_HR_BASE      : natural := 16#200000#; -- HyperRAM word address of slot 0
+      G_DRAIN        : natural := 2500        -- QNICE clocks from the end of a save to its commit (50 us)
    );
    port (
       qnice_clk_i          : in    std_logic;
@@ -82,7 +107,7 @@ entity ss_file is
       qnice_slot_i         : in    natural range 0 to G_SLOTS - 1;
       qnice_save_i         : in    std_logic;     -- one clock: a save into the slot starts
       qnice_saved_i        : in    std_logic;     -- one clock: that save is complete in the HyperRAM
-      qnice_busy_o         : out   std_logic;     -- a check or a commit runs
+      qnice_busy_o         : out   std_logic;     -- a check or a commit runs, or the HyperRAM restarts
       qnice_valid_o        : out   std_logic_vector(G_SLOTS - 1 downto 0);  -- holds a complete state
       qnice_same_o         : out   std_logic_vector(G_SLOTS - 1 downto 0);  -- of the game that runs now
 
@@ -127,6 +152,12 @@ architecture synthesis of ss_file is
    type   t_words  is array (natural range <>) of std_logic_vector(15 downto 0);
    type   t_games  is array (0 to G_SLOTS - 1) of std_logic_vector(31 downto 0);
 
+   -- the HyperRAM side restarts (the reset button), seen in the QNICE clock domain
+   signal qnice_hr_rst       : std_logic;
+   signal qnice_fifo_rst     : std_logic;
+   signal qnice_buf_up       : std_logic := '0';  -- the request FIFO of the mount buffer takes requests
+   signal qnice_q2h_rst      : std_logic;
+
    -- mount buffer
    signal qnice_sel_r        : std_logic := '0';
    signal qnice_buf_ce       : std_logic;
@@ -155,7 +186,7 @@ architecture synthesis of ss_file is
    signal same               : std_logic_vector(G_SLOTS - 1 downto 0) := (others => '0');
 
    -- the engine: check of a file, commit of a save
-   type   t_eng is (E_IDLE, E_STATE_RD, E_STATE_DATA, E_REC_RD, E_REC_DATA, E_CHECK, E_REC_WR);
+   type   t_eng is (E_IDLE, E_DRAIN, E_STATE_RD, E_STATE_DATA, E_REC_RD, E_REC_DATA, E_CHECK, E_REC_WR);
    signal eng                : t_eng := E_IDLE;
    signal img_mounted_d      : std_logic := '0';
    signal mount_pend         : std_logic := '0';
@@ -168,6 +199,7 @@ architecture synthesis of ss_file is
    signal eng_beats          : natural range 0 to C_BURST := 0;         -- words of the burst to come
    signal eng_crc            : std_logic_vector(31 downto 0) := (others => '1');
    signal eng_idx            : natural range 0 to 7 := 0;
+   signal eng_wait           : natural range 0 to G_DRAIN := 0;
    signal eng_rec            : t_words(0 to 7) := (others => (others => '0'));
 
    signal eng_avm_write         : std_logic := '0';
@@ -245,15 +277,36 @@ begin
    qnice_data_o  <= x"00" & qnice_hr_rdata(15 downto 8) when qnice_hr_cs = '1' and qnice_addr_i(0) = '1' else
                     x"00" & qnice_hr_rdata(7 downto 0)  when qnice_hr_cs = '1' else
                     x"0000";
-   qnice_wait_o  <= qnice_hr_wait when qnice_buf_ce = '1' else '0';
+   -- while the HyperRAM restarts, an access waits; afterwards qnice2hyperram (reset until then)
+   -- sends it again
+   qnice_wait_o  <= (qnice_hr_wait or qnice_hr_rst or not qnice_buf_up) when qnice_hr_cs = '1' else '0';
+
+   -- After its reset the request FIFO (avm_fifo_buf_inst) takes no request for some clocks
+   -- (waitrequest high). qnice2hyperram acts on the falling edge: it would drop its request at
+   -- the first falling edge that sees waitrequest low, also when waitrequest fell only at the
+   -- rising edge before, at which the FIFO took nothing. So after a reset qnice2hyperram stays
+   -- in reset until a falling edge sees waitrequest low, and sends its request at that edge
+   -- (the FIFO takes it at the next rising edge); the access waits until then (qnice_buf_up).
+   qnice_buf_up_proc : process (qnice_clk_i)
+   begin
+      if falling_edge(qnice_clk_i) then
+         if qnice_fifo_rst = '1' then
+            qnice_buf_up <= '0';
+         elsif buf_avm_waitrequest = '0' then
+            qnice_buf_up <= '1';
+         end if;
+      end if;
+   end process qnice_buf_up_proc;
+
+   qnice_q2h_rst <= qnice_fifo_rst or (not qnice_buf_up and buf_avm_waitrequest);
 
    qnice2hyperram_inst : entity work.qnice2hyperram
       port map (
          clk_i                 => qnice_clk_i,
-         rst_i                 => qnice_rst_i,
+         rst_i                 => qnice_q2h_rst,
          s_qnice_wait_o        => qnice_hr_wait,
          s_qnice_address_i     => qnice_hr_addr,
-         s_qnice_cs_i          => qnice_hr_cs,
+         s_qnice_cs_i          => qnice_hr_cs,       -- nothing new while rst_i holds it
          s_qnice_write_i       => qnice_we_i,
          s_qnice_writedata_i   => qnice_data_i(7 downto 0) & qnice_data_i(7 downto 0),
          s_qnice_byteenable_i  => qnice_hr_be,
@@ -270,13 +323,34 @@ begin
       ); -- qnice2hyperram_inst
 
    ---------------------------------------------------------------------------------------------
+   -- The reset of the HyperRAM side (the reset button), into the QNICE clock domain
+   ---------------------------------------------------------------------------------------------
+
+   cdc_hr_rst_inst : xpm_cdc_single
+      generic map (
+         DEST_SYNC_FF   => 2,
+         SRC_INPUT_REG  => 0                -- hr_rst_i is a register of the HyperRAM clock domain
+      )
+      port map (
+         src_clk  => hr_clk_i,
+         src_in   => hr_rst_i,
+         dest_clk => qnice_clk_i,
+         dest_out => qnice_hr_rst
+      ); -- cdc_hr_rst_inst
+
+   qnice_fifo_rst <= qnice_rst_i or qnice_hr_rst;
+
+   ---------------------------------------------------------------------------------------------
    -- The slots, the game and the engine
    ---------------------------------------------------------------------------------------------
 
    cur_game      <= not game_crc;
    qnice_valid_o <= valid;
    qnice_same_o  <= same;
-   qnice_busy_o  <= '1' when eng /= E_IDLE or mount_pend = '1' or commit_pend = '1' else '0';
+   -- busy also while the HyperRAM restarts (the reset button): the bridge, held in reset then
+   -- (main_hr_rst in mega65.vhd), would fail a command; LYNX_SS_RUN waits while busy before it
+   -- sends one
+   qnice_busy_o  <= '1' when eng /= E_IDLE or mount_pend = '1' or commit_pend = '1' or qnice_hr_rst = '1' else '0';
 
    eng_proc : process (qnice_clk_i)
       variable crc_v : std_logic_vector(31 downto 0);
@@ -312,7 +386,9 @@ begin
 
          case eng is
             when E_IDLE =>
-               if mount_pend = '1' then                          -- a new file: check every slot
+               if qnice_hr_rst = '1' then                        -- the HyperRAM restarts: wait
+                  null;
+               elsif mount_pend = '1' then                       -- a new file: check every slot
                   mount_pend    <= '0';
                   valid         <= (others => '0');
                   eng_scan      <= '1';
@@ -328,7 +404,15 @@ begin
                   eng_addr      <= slot_base(commit_slot);
                   eng_left      <= C_STATE_WORDS;
                   eng_crc       <= (others => '1');
-                  eng           <= E_STATE_RD;
+                  eng_wait      <= G_DRAIN;
+                  eng           <= E_DRAIN;
+               end if;
+
+            when E_DRAIN =>                                      -- the last writes of the save
+               if eng_wait = 0 then                              -- are in the HyperRAM now
+                  eng <= E_STATE_RD;
+               else
+                  eng_wait <= eng_wait - 1;
                end if;
 
             when E_STATE_RD =>                                   -- a burst of the state
@@ -419,6 +503,18 @@ begin
                end if;
          end case;
 
+         -- the HyperRAM restarts (the reset button): the access on its way is lost. A check
+         -- starts again afterwards (it only reads); a commit is dropped, its slot stays empty
+         if qnice_hr_rst = '1' then
+            if eng /= E_IDLE and eng_scan = '1' then
+               mount_pend <= '1';
+            end if;
+            commit_pend   <= '0';
+            eng           <= E_IDLE;
+            eng_avm_read  <= '0';
+            eng_avm_write <= '0';
+         end if;
+
          if qnice_rst_i = '1' then
             eng           <= E_IDLE;
             eng_avm_read  <= '0';
@@ -445,7 +541,7 @@ begin
       )
       port map (
          s_clk_i               => qnice_clk_i,
-         s_rst_i               => qnice_rst_i,
+         s_rst_i               => qnice_fifo_rst,     -- no request of before a HyperRAM reset
          s_avm_waitrequest_o   => buf_avm_waitrequest,
          s_avm_write_i         => buf_avm_write,
          s_avm_read_i          => buf_avm_read,
@@ -478,7 +574,7 @@ begin
       )
       port map (
          s_clk_i               => qnice_clk_i,
-         s_rst_i               => qnice_rst_i,
+         s_rst_i               => qnice_fifo_rst,     -- no request of before a HyperRAM reset
          s_avm_waitrequest_o   => eng_avm_waitrequest,
          s_avm_write_i         => eng_avm_write,
          s_avm_read_i          => eng_avm_read,
