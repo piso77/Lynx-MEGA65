@@ -179,6 +179,8 @@ wire  [15:0] q_rdata_ld, q_rdata_ss;
 wire         q_wait_ld;
 wire  [15:0] q_rdata = q_sel_ss ? q_rdata_ss : q_rdata_ld;
 wire         q_wait  = q_sel_ss ? 1'b0 : q_wait_ld;
+wire         q_game_rst, q_game_we;
+wire  [7:0]  q_game_data;
 
 lynx_loader loader (
    .qnice_clk_i(qnice_clk),
@@ -199,7 +201,11 @@ lynx_loader loader (
    .main_ioctl_dout_o(ioctl_dout),
    .main_bios_wr_o(bios_wr),
    .main_bios_addr_o(bios_addr),
-   .main_bios_data_o(bios_data)
+   .main_bios_data_o(bios_data),
+   // P4: the bytes of the cartridge for the game CRC of ss_file.vhd (tested in tb_m65ss.vhd)
+   .qnice_game_rst_o(q_game_rst),
+   .qnice_game_we_o(q_game_we),
+   .qnice_game_data_o(q_game_data)
 );
 
 // QNICE bus model: an access starts at a rising edge, the device acts on the falling edge,
@@ -1008,10 +1014,22 @@ wire  [7:0] hr_burstcount;
 logic [15:0] hr_readdata = '0;
 logic        hr_readdatavalid = 0, hr_waitrequest = 1;
 
+// P4: the valid flags of ss_file.vhd (CORE/sim/tb_m65ss.vhd tests ss_file itself): a save makes
+// its slot invalid, its end valid again (ss_file: after the commit); every slot is of the game
+// that runs (the game check is in tb_m65ss.vhd)
+int         q_ss_slot;                 // natural range 0 to 3 (xelab: a size mismatch warning)
+wire        q_ss_save, q_ss_saved;
+logic [3:0] q_ss_valid = 4'b0000;
+always @(posedge qnice_clk)
+   if (q_ss_save) q_ss_valid[q_ss_slot] <= 1'b0;
+   else if (q_ss_saved) q_ss_valid[q_ss_slot] <= 1'b1;
+
 lynx_savestate #(.G_BASE(HR_BASE)) ss_bridge (
    .qnice_clk_i(qnice_clk), .qnice_sel_i(q_sel_ss), .qnice_addr_i(q_addr), .qnice_data_i(q_wdata),
    .qnice_ce_i(q_ce), .qnice_we_i(q_we), .qnice_data_o(q_rdata_ss),
-   .main_clk_i(clk_main), .main_rst_i(rst_main), .main_download_i(cart_download),
+   .qnice_ss_slot_o(q_ss_slot), .qnice_ss_save_o(q_ss_save), .qnice_ss_saved_o(q_ss_saved),
+   .qnice_ss_busy_i(1'b0), .qnice_ss_valid_i(q_ss_valid), .qnice_ss_same_i(4'b1111),
+   .main_clk_i(clk_main), .main_rst_i(rst_main),
    .main_ss_save_o(ss_save), .main_ss_load_o(ss_load), .main_ss_slot_o(ss_slot),
    .main_ss_loaded_i(ss_loaded), .main_ss_addr_i(ss_addr), .main_ss_din_i(ss_din),
    .main_ss_dout_o(ss_dout), .main_ss_rnw_i(ss_rnw), .main_ss_req_i(ss_req), .main_ss_be_i(ss_be),
@@ -1146,7 +1164,7 @@ task automatic ss_cmd(input int op, input int slot, output int result, output in
    // "saved" comes when the FIFO has taken the header (the last write): the last words may still
    // be on their way to the HyperRAM, so the counts wait until the core port is quiet for 2 us
    while ($realtime - hr_last_t < 2000 && $realtime - t0 < 60e6) #100;
-   result = v[15] ? -1 : int'(v[1:0]);
+   result = v[15] ? -1 : int'(v[2:0]);       // P4: 3 bits (4: another game)
    if (!v[15] && v[5:4] != slot) ss_error($sformatf("the status gives slot %0d, expected %0d", v[5:4], slot));
    q_access(DEV_SS, 28'h1, 0, 16'h0, v);
    us = v;
@@ -1161,8 +1179,9 @@ task automatic ss_cmd(input int op, input int slot, output int result, output in
       ss_error($sformatf("save: %0d words written and %0d read, expected %0d and 0", hr_wr_words - w0, hr_rd_words - r0, SS_WORDS + 4));
    if (op == SS_LOAD && result == 2 && (hr_rd_words - r0 != SS_WORDS || hr_wr_words != w0))
       ss_error($sformatf("load: %0d words read and %0d written, expected %0d and 0", hr_rd_words - r0, hr_wr_words - w0, SS_WORDS));
-   if (op == SS_LOAD && result == 3 && (hr_rd_words - r0 != 4 || hr_wr_words != w0))
-      ss_error($sformatf("load of an empty slot: %0d words read and %0d written, expected 4 and 0", hr_rd_words - r0, hr_wr_words - w0));
+   // P4: the bridge refuses a load of a slot that ss_file does not know as valid at once
+   if (op == SS_LOAD && result == 3 && (hr_rd_words != r0 || hr_wr_words != w0))
+      ss_error($sformatf("load of an empty slot: %0d words read and %0d written, expected 0 and 0", hr_rd_words - r0, hr_wr_words - w0));
    hr_win_lo = 0;
    hr_win_hi = 32'hFFFFFFFF;
 endtask
@@ -1206,7 +1225,7 @@ task automatic ss_test();
    while (cv_seen_valid < 3 && $realtime - t0 < 300e6) #100000;
    if (cv_seen_valid < 3) ss_error("no frame tags");
 
-   // 1. a load from an empty slot does nothing (the slots are empty after the download)
+   // 1. a load from an empty slot does nothing (P4: no slot is valid at the configuration)
    tag0 = cv_now_tag;
    ss_cmd(SS_LOAD, 3, res, us);
    if (res != 3) ss_error($sformatf("load of the empty slot 4: result %0d, expected 3 (empty)", res));
@@ -1237,7 +1256,8 @@ task automatic ss_test();
    ss_load_check(2, saved[2]);
    ss_load_check(1, saved[1]);
 
-   // 5. a new cartridge (the same file again) empties the slots: a state belongs to its game
+   // 5. P4: the same cartridge again keeps the slots (the game check of ss_file decides, not the
+   //    load: P3 emptied them here)
    check_ioctl = 1;
    csr_write(DEV_CART, 12'h000, 16'h0001);
    for (int i = 0; i < file_data.size(); i++)
@@ -1246,9 +1266,8 @@ task automatic ss_test();
    check_ioctl = 0;
    if (code != -1) ss_error("the cartridge load failed");
    repeat (1000) @(posedge clk_main);
-   ss_cmd(SS_LOAD, 1, res, us);
-   if (res != 3) ss_error($sformatf("load slot 2 after a new cartridge: result %0d, expected 3 (empty)", res));
-   ss_frames(2);
+   ss_frames(3);
+   ss_load_check(1, saved[1]);
    $display("%0t ns: savestate test: %0d errors", $time, ss_errors);
 endtask
 

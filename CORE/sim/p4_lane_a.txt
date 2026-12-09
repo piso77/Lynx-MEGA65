@@ -1,0 +1,5 @@
+# P4: the P3 benches again (tb_lynx.sv with the P4 bridge ports), lane A
+ss|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4a|-|+tags +nohdmi +ss +run_ms=20
+h720|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4a|-|+tags +run_ms=260 +expect_smooth +expect_locked
+v720|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4a|-|+tags +run_ms=260 +orient=1 +expect_smooth +expect_locked
+nobuf_h|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4a|-|+tags +run_ms=260 +buffer=0 +expect_smooth +expect_locked

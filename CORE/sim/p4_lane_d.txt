@@ -1,0 +1,5 @@
+# P4: the P3 mutants (each must fail), each in its own copy of the repo
+mut_M1|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_mut_M1|M1|+tags +nohdmi +ss +ss_stop +run_ms=20
+mut_M2|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_mut_M2|M2|+tags +nohdmi +ss +ss_stop +run_ms=20
+mut_M3|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_mut_M3|M3|+tags +nohdmi +ss +ss_stop +run_ms=20
+mut_ML|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_mut_ML|ML|+tags +run_ms=260 +buffer=0 +load_delay_us=8870 +expect_smooth +expect_locked

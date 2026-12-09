@@ -47,3 +47,4 @@ M2M/rom/tests/shortcuts_tbgen_*.asm
 CORE/vhdl/video_filters.rom
 CORE/sim/work_top/
 CORE/sim/work_*/
+CORE/sim/*.summary
