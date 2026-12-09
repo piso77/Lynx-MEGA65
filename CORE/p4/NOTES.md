@@ -348,8 +348,9 @@ summaries, the diff of each mutant).
 
 ### Shell (QNICE emulator; outputs in `xsim-logs/shell/` of the build)
 
-All on the Shell code of `77c455e` (unchanged since): 2026-12-09 11:48-11:51, `loadcopy_test.py`
-and the mutants of `vdsector_test.py` again at 13:40.
+`CORE/sim/run_shell_tests.sh` runs them all, one after the other (logs in
+`CORE/sim/work/shell_logs/`); last run 2026-12-09 13:49-13:54 on the Shell code of `77c455e`
+(unchanged since), 5 minutes.
 
 - `CORE/m2m-rom/tests/lynx_callbacks_test.py`: **PASS**, 90 checks (P3: 53), 55 mutants
   killed (P3: 28). New in P4:
@@ -370,9 +371,9 @@ and the mutants of `vdsector_test.py` again at 13:40.
   start (`LI_COPY`, sector-wise). The numbers are in "Performance".
 - `M2M/rom/tests/menu_test.py`: `run` ALL TESTS PASSED; `verify` OK (`OPTM_SIZE` 147, menu
   heap 2,466 of 2,656 words at the peak, headroom 190); `mutate`: all 46 mutants killed.
-- `M2M/rom/tests/vdsector_test.py` (with its mutants), `vdwrite_test.py` (the import of
-  `0a1b57b`), `mount_reject_test.py` and `loadcopy_test.py` (12 files copied into a device,
-  sector-wise 15.0 instructions per byte, byte-wise 159.5): PASS.
+- `M2M/rom/tests/vdsector_test.py` (13 mutants caught) and `vdwrite_test.py` (6 mutants
+  caught), the import of `0a1b57b`; `mount_reject_test.py`; `loadcopy_test.py` (12 files
+  copied into a device, sector-wise 15.0 instructions per byte, byte-wise 159.5): PASS.
 - `strrom_test.py`: 1 of 4 checks fails, as in P2 and P3 (it pins C64 names).
 - `make_rom.sh`: Shell ROM 20,538 / 28,672 words, string ROM 8,175 / 16,384 characters in
   180 strings.
