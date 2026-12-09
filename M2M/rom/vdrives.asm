@@ -39,6 +39,9 @@ _VDI_L1         MOVE    @R8++, R0               ; double indirection leads..
                 SUB     1, R9
                 RBRA    _VDI_L1, !Z
 
+                ; sector write-back: no image in any drive
+                RSUB    VDS_INIT, 1
+
                 ; make sure to initialize also in case of zero vdrives
                 MOVE    OPTM_MNT_STATUS, R8
                 MOVE    0, @R8
@@ -423,6 +426,9 @@ VD_MOUNTED      INCRB
 ;          R12: disk image type
 ; Returns: R8 .. R12: unchanged
 VD_STROBE_IM    INCRB
+
+                ; sector write-back: the new image (or none) starts clean
+                RSUB    VDS_MOUNT, 1
 
                 ; save original register values
                 MOVE    R8, R0                  ; R0: drive number
