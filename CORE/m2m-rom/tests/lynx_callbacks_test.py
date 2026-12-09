@@ -18,6 +18,12 @@ plain words of the testbed (a command reads back as "not busy" with result =
 the operation) and stubs for the menu settings and the messages. Each case
 also prints its instruction count (the emulator's cycle counter counts
 instructions; the stubs are counted too).
+P4: the states file /lynx/states.sav: PREP_START mounts it in an invisible
+session (LYNX_SS_AUTO, with stubs for the SD card, HANDLE_MOUNTING and the
+drive registers), PREP_LOAD_IMAGE (exactly 512 KB), FILTER_FILES (*.sav),
+LYNX_SS_RUN marks the sectors of a saved slot with the real VDS_MARK of
+M2M/rom/vdsector.asm (the bitmap is checked) and sets the dirty flag of the
+drive, the result "another game" and its message.
 
 Usage:  python3 lynx_callbacks_test.py     (ends with "RESULT: PASS")
 Needs:  the QNICE assembler, emulator and monitor.out (M2M/rom/tests/README.md)
@@ -73,6 +79,13 @@ def extract(mutant=None):
     b = s.index("LYNX_SS_SLOT    INCRB")
     blk = s[a:b].replace("M2M$RAMROM_DEV", "TB_DEV").replace("M2M$RAMROM_4KWIN", "TB_WIN")
     s = s[:a] + blk.replace("M2M$RAMROM_DATA", "TB_SS") + s[b:]
+    # P4: the SD card calls of LYNX_SS_AUTO go to stubs of the testbed
+    a = s.index("LYNX_SS_AUTO    INCRB")
+    b = s.index("_LSA_RET        MOVE    R6, R8")
+    blk = s[a:b]
+    for call, stub in (("f32_mnt_sd", "TB_F32_MNT"), ("f32_cd", "TB_F32_CD"), ("f32_fopen", "TB_F32_FOPEN")):
+        blk = blk.replace(f"SYSCALL({call}, 1)", f"RSUB    {stub}, 1")
+    s = s[:a] + blk + s[b:]
     if mutant:
         if s.count(mutant[1]) != 1:
             sys.exit(f"mutant {mutant[0]}: pattern found {s.count(mutant[1])} times")
@@ -85,6 +98,19 @@ def chk_ext():
     a = t.index("M2M$CHK_EXT     INCRB")
     b = t.index("\n; ---", a)
     return t[a:b]
+
+
+def vds_mark():
+    t = open(os.path.join(REPO, "M2M", "rom", "vdsector.asm")).read()
+    out = []
+    for name in ("VDS_WORDS       .EQU", "VDS_BITS        .EQU"):
+        a = t.index(name)
+        out.append(t[a:t.index("\n", a)])
+    for name, end in (("VDS_MARK        INCRB", "\n; ---"), ("VDS_BASE        INCRB", "\n; VDS_SHR32"),
+                      ("VDS_SHR32       INCRB", "\n; VDS_SHL32")):
+        a = t.index(name)
+        out.append(t[a:t.index(end, a)])
+    return "\n".join(out)
 
 
 def testbed(code, data, mutant=None):
@@ -120,7 +146,7 @@ def testbed(code, data, mutant=None):
                 SYSCALL(crlf, 1)
                 MOVE    TB_ADDRS, R0            ; the addresses of the strings
                 ADD     1, R0
-                MOVE    5, R1
+                MOVE    {len(ADDR_NAMES)}, R1
 _TB_ADDR        MOVE    TB_S_A, R8
                 SYSCALL(puts, 1)
                 MOVE    @R0++, R8
@@ -163,6 +189,28 @@ _TB_DEVS        MOVE    @R0++, R8
                 MOVE    TB_COUNT, R8
                 MOVE    @R8, R8
                 SYSCALL(puthex, 1)
+                SYSCALL(crlf, 1)
+                MOVE    TB_S_Q, R8              ; P4: SD_CHANGED, HANDLE_DEV, VD_SDGEN,
+                SYSCALL(puts, 1)                ; HM_PRESELECT, TB_MOUNTED
+                MOVE    SD_CHANGED, R0
+                MOVE    5, R1
+_TB_QS          MOVE    @R0++, R8
+                SYSCALL(puthex, 1)
+                MOVE    TB_S_SP, R8
+                SYSCALL(puts, 1)
+                SUB     1, R1
+                RBRA    _TB_QS, !Z
+                SYSCALL(crlf, 1)
+                MOVE    TB_S_B, R8              ; P4: the bitmap of drive 0
+                SYSCALL(puts, 1)
+                MOVE    VDS_BITMAP, R0
+                MOVE    VDS_WORDS, R1
+_TB_BS          MOVE    @R0++, R8
+                SYSCALL(puthex, 1)
+                MOVE    TB_S_SP, R8
+                SYSCALL(puts, 1)
+                SUB     1, R1
+                RBRA    _TB_BS, !Z
                 SYSCALL(crlf, 1)
                 MOVE    TB_S_END, R8
                 SYSCALL(puts, 1)
@@ -248,6 +296,121 @@ TB_LOG1         INCRB
                 DECRB
                 RET
 
+; P4 stubs: the session, the SD card, the mount, the drive registers
+SC$SESSION      MOVE    R8, @--SP               ; "E": an invisible session of the routine R8
+                MOVE    R9, @--SP
+                MOVE    R8, R9
+                MOVE    0x0045, R8
+                RSUB    TB_LOG1, 1
+                MOVE    @SP++, R9
+                MOVE    @SP++, R8
+                RET
+FB_RE_INIT      MOVE    R8, @--SP               ; "R": the file browser starts anew
+                MOVE    R9, @--SP
+                MOVE    0x0052, R8
+                XOR     R9, R9
+                RSUB    TB_LOG1, 1
+                MOVE    @SP++, R9
+                MOVE    @SP++, R8
+                RET
+WAIT_FOR_SD     MOVE    R8, @--SP               ; "Y": wait for the SD card
+                MOVE    R9, @--SP
+                MOVE    0x0059, R8
+                XOR     R9, R9
+                RSUB    TB_LOG1, 1
+                MOVE    @SP++, R9
+                MOVE    @SP++, R8
+                RET
+TB_F32_MNT      MOVE    R8, @--SP               ; "1": f32_mnt_sd: R8 the device, R9 the
+                MOVE    0x0031, R8              ; partition; R9: TB_MNT_ERR, the device
+                RSUB    TB_LOG1, 1              ; is filled in any case
+                MOVE    @SP++, R8
+                MOVE    1, @R8
+                MOVE    TB_MNT_ERR, R9
+                MOVE    @R9, R9
+                RET
+TB_F32_CD       MOVE    R8, @--SP               ; "2": f32_cd: R9 the path; R9: TB_CD_ERR
+                MOVE    0x0032, R8
+                RSUB    TB_LOG1, 1
+                MOVE    @SP++, R8
+                MOVE    TB_CD_ERR, R9
+                MOVE    @R9, R9
+                RET
+TB_F32_FOPEN    MOVE    R8, @--SP               ; "3": f32_fopen: R9 the handle, R10 the
+                MOVE    R9, @--SP               ; name; the size TB_FSIZE in the handle,
+                MOVE    0x0033, R8              ; R10: TB_FO_ERR
+                MOVE    R10, R9
+                RSUB    TB_LOG1, 1
+                MOVE    @SP++, R9
+                MOVE    @SP++, R8
+                MOVE    TB_FSIZE, R10
+                MOVE    R9, R11
+                ADD     FAT32$FDH_SIZE_LO, R11
+                MOVE    @R10++, @R11
+                MOVE    R9, R11
+                ADD     FAT32$FDH_SIZE_HI, R11
+                MOVE    @R10, @R11
+                MOVE    TB_FO_ERR, R10
+                MOVE    @R10, R10
+                RET
+HANDLE_MOUNTING INCRB                           ; "N": the preselected name, "n": R8, R9,
+                MOVE    R8, R0                  ; R10 as nibbles; the drive is mounted
+                MOVE    R9, R1                  ; if TB_MNT_OK is 1
+                MOVE    R10, R2
+                MOVE    0x004E, R8
+                MOVE    HM_PRESELECT, R9
+                MOVE    @R9, R9
+                RSUB    TB_LOG1, 1
+                MOVE    R0, R9
+                SHL     8, R9
+                MOVE    R1, R3
+                SHL     4, R3
+                OR      R3, R9
+                OR      R2, R9
+                MOVE    0x006E, R8
+                RSUB    TB_LOG1, 1
+                MOVE    TB_MNT_OK, R3
+                MOVE    TB_MOUNTED, R4
+                MOVE    @R3, @R4
+                MOVE    R0, R8
+                MOVE    R1, R9
+                MOVE    R2, R10
+                DECRB
+                RET
+VD_MOUNTED      INCRB                           ; Carry = 1 if TB_MOUNTED is 1, R8 unchanged
+                MOVE    TB_MOUNTED, R0
+                CMP     0, @R0
+                RBRA    _TB_VDM0, Z
+                DECRB
+                OR      0x0004, SR
+                RET
+_TB_VDM0        DECRB
+                AND     0xFFFB, SR
+                RET
+VD_MENGRP       MOVE    R8, R9                  ; "G": the drive R8; Carry = 1, R8: the
+                MOVE    0x0047, R8              ; group, R9: the menu index 14
+                RSUB    TB_LOG1, 1
+                MOVE    LYNX_OPTM_G_SS_FILE, R8
+                MOVE    14, R9
+                OR      0x0004, SR
+                RET
+VD_DRV_WRITE    INCRB                           ; "V": the register R9, "v": the drive R8
+                MOVE    R8, R0                  ; (bits 15:12) and the value R10
+                MOVE    R9, R1
+                MOVE    0x0056, R8
+                RSUB    TB_LOG1, 1
+                MOVE    R0, R9
+                SHL     12, R9
+                OR      R10, R9
+                MOVE    0x0076, R8
+                RSUB    TB_LOG1, 1
+                MOVE    R0, R8
+                MOVE    R1, R9
+                DECRB
+                RET
+
+{vds_mark()}
+
 ; stubs of the Shell
 START_SHELL     HALT
 SCR$OSM_OFF     RET
@@ -301,17 +464,21 @@ TB_S_M          .ASCII_W "M["
 TB_S_M2         .ASCII_W "]\\n"
 TB_S_D          .ASCII_W "D "
 TB_S_C          .ASCII_W "C "
+TB_S_Q          .ASCII_W "Q "
+TB_S_B          .ASCII_W "B "
 TB_COUNT        .DW     0
 TB_KEY_DOWN     .DW     0x0000                  ; Return pressed (low active)
 TB_KEY_UP       .DW     0xFFFF                  ; and released
 TB_LOGPTR       .DW     TB_LOGBUF
 TB_ADDRS        .DW     0                       ; (qasm: the first symbol of this line came out wrong)
                 .DW     LYNX_S_NO_BOOT, LYNX_S_PRESS, LYNX_S_TOO_BIG, LYNX_S_EMPTY, LYNX_L_NO_BOOT
+                .DW     LYNX_S_SS_SIZE, LYNX_SS_AUTO, LYNX_SS_DIR, LYNX_SS_FILE
 TB_LOGBUF       .DW     0
 '''
 
 
-ADDR_NAMES = ["LYNX_S_NO_BOOT", "LYNX_S_PRESS", "LYNX_S_TOO_BIG", "LYNX_S_EMPTY", "LYNX_L_NO_BOOT"]
+ADDR_NAMES = ["LYNX_S_NO_BOOT", "LYNX_S_PRESS", "LYNX_S_TOO_BIG", "LYNX_S_EMPTY", "LYNX_L_NO_BOOT",
+              "LYNX_S_SS_SIZE", "LYNX_SS_AUTO", "LYNX_SS_DIR", "LYNX_SS_FILE"]
 
 
 def run_case(code, data, mutant=None):
@@ -339,12 +506,17 @@ def run_case(code, data, mutant=None):
         LAST["msg"] = msg[2:msg.rindex("]")]
         LAST["dev"] = [int(x, 16) for x in next(l for l in lines if l.startswith("D ")).split()[1:]]
         LAST["count"] = int(next(l for l in lines if l.startswith("C ")).split()[1], 16)
+        LAST["q"] = [int(x, 16) for x in next(l for l in lines if l.startswith("Q ")).split()[1:]]
+        words = [int(x, 16) for x in next(l for l in lines if l.startswith("B ")).split()[1:]]
+        LAST["bits"] = {16 * i + b for i, w in enumerate(words) for b in range(16) if w >> b & 1}
         addr = dict(zip(ADDR_NAMES, (int(l.split()[1], 16) for l in lines if l.startswith("A "))))
         names = {v: k for k, v in addr.items()}
         trace = []
         for t, v in log:
             trace.append({0x46: ("F",), 0x48: ("H",), 0x50: ("P", names.get(v, f"{v:04X}")),
-                          0x55: ("U", v)}.get(t, (chr(t), v)))
+                          0x55: ("U", v), 0x45: ("E", names.get(v, f"{v:04X}")), 0x52: ("R",), 0x59: ("Y",),
+                          0x32: ("2", names.get(v, f"{v:04X}")), 0x33: ("3", names.get(v, f"{v:04X}")),
+                          0x4E: ("N", names.get(v, f"{v:04X}"))}.get(t, (chr(t), v)))
         return r8, r9, c != 0, trace, addr
 
 
@@ -355,54 +527,75 @@ TB_SS           .DW     0x0000, {us}                  ; time
 TB_MSGPTR       .DW     TB_MSG
 TB_MSG          .BLOCK  80
 TB_SETTINGS     .BLOCK  200
+SD_CHANGED      .DW     {sdch}                  ; P4: printed as "Q": SD_CHANGED .. TB_MOUNTED
+HANDLE_DEV      .DW     {hdev}
+VD_SDGEN        .DW     0
+HM_PRESELECT    .DW     0
+TB_MOUNTED      .DW     {mounted}               ; the drive is mounted (VD_MOUNTED)
+TB_MNT_OK       .DW     {mnt_ok}                ; HANDLE_MOUNTING mounts the drive
+TB_MNT_ERR      .DW     {mnt_err}               ; the error codes of f32_mnt_sd, f32_cd and
+TB_CD_ERR       .DW     {cd_err}                ; f32_fopen
+TB_FO_ERR       .DW     {fo_err}
+TB_FSIZE        .DW     {size_lo}
+                .DW     {size_hi}
+_DIRBR_FH       .BLOCK  FAT32$FDH_STRUCT_SIZE
+VDS_K           .DW     9                       ; drive 0: 512 KB, one sector per group
+VDS_NGRP        .DW     {ngrp}
+VDS_BITMAP      .BLOCK  VDS_WORDS
 '''
 LAST = {}
 
+
+def data(ldf=1, us=0, sdch=0, hdev=1, mounted=0, mnt_ok=1, mnt_err=0, cd_err=0, fo_err=0, size=0x80000,
+         ngrp=1024):
+    return DATA.format(ldf=ldf, us=us, sdch=sdch, hdev=hdev, mounted=mounted, mnt_ok=mnt_ok, mnt_err=mnt_err,
+                       cd_err=cd_err, fo_err=fo_err, size_lo=size & 0xFFFF, size_hi=size >> 16, ngrp=ngrp)
+
 # ------------------------------------------------------------------ the cases and the model
 def prep_start(boot_loaded):
-    return "                RSUB    PREP_START, 1", DATA.format(ldf=1 if boot_loaded else 0, us=0)
+    return "                RSUB    PREP_START, 1", data(ldf=1 if boot_loaded else 0)
 
 
 def size_case(size, ctx="CTX_LOAD_ROM"):
-    data = f'''TB_FDH          .BLOCK  5
+    d = f'''TB_FDH          .BLOCK  5
                 .DW     0x{size & 0xFFFF:04X}, 0x{size >> 16:04X}
                 .BLOCK  10
-''' + DATA.format(ldf=1, us=0)
+''' + data()
     code = f'''                MOVE    TB_FDH, R8
                 MOVE    {ctx}, R9
                 MOVE    LYNX_OPTM_G_CART, R10
                 RSUB    PREP_LOAD_IMAGE, 1'''
-    return code, data
+    return code, d
 
 
 def filter_case(name, is_dir=0, ctx="CTX_LOAD_ROM"):
     words = ", ".join(f"0x{ord(c):04X}" for c in name) + ", 0"
-    data = f"TB_NAME         .DW     {words}\n" + DATA.format(ldf=1, us=0)
+    d = f"TB_NAME         .DW     {words}\n" + data()
     code = f'''                MOVE    TB_NAME, R8
                 MOVE    {is_dir}, R9
                 MOVE    {ctx}, R10
                 MOVE    LYNX_OPTM_G_CART, R11
                 RSUB    FILTER_FILES, 1'''
-    return code, data
+    return code, d
 
 
 def unload_case(crt_id):
     code = f'''                MOVE    {crt_id}, R8
                 MOVE    0x1234, R9
                 RSUB    UNLOAD_CRTROM, 1'''
-    return code, DATA.format(ldf=1, us=0)
+    return code, data()
 
 
 def sel_post_case(group):
     code = f'''                MOVE    {group}, R8
                 MOVE    1, R9
                 RSUB    OSM_SEL_POST, 1'''
-    return code, DATA.format(ldf=1, us=0)
+    return code, data()
 
 
 # P3: savestates. regs: the inputs (R8 ..), slot: the selected slot line (0..3, None: none),
 # us: the time that the device gives
-def ss_case(target, regs, slot=None, us=0):
+def ss_case(target, regs, slot=None, us=0, mounted=0):
     pre = ""
     if slot is not None:
         pre = f'''                MOVE    TB_SETTINGS, R0
@@ -414,7 +607,7 @@ def ss_case(target, regs, slot=None, us=0):
                 MOVE    IO$CYC_STATE, R1        ; the instruction count starts here
                 MOVE    1, @R1
                 RSUB    {target}, 1'''
-    return code, DATA.format(ldf=1, us=us)
+    return code, data(us=us, mounted=mounted)
 
 
 SIZES = [(LIMIT, True), (LIMIT + 1, False), (LIMIT - 1, True), (0x80000, True), (0x7FFFF, True),
@@ -424,7 +617,14 @@ FILTERS = [("GAME.LNX", 0, "CTX_LOAD_ROM", 0), ("GAME.LYX", 0, "CTX_LOAD_ROM", 0
            ("HOMEBREW.O", 0, "CTX_LOAD_ROM", 0), ("GAME.TXT", 0, "CTX_LOAD_ROM", 1),
            ("GAME.ROM", 0, "CTX_LOAD_ROM", 1), ("GAMELNX", 0, "CTX_LOAD_ROM", 1),
            ("LYNXBOOT.IMG", 0, "CTX_LOAD_ROM", 1), ("GAMES", 1, "CTX_LOAD_ROM", 0),
-           ("GAME.TXT", 0, "CTX_MOUNT_DISKIMG", 0)]
+           # P4: the states file: only *.sav (and folders)
+           ("STATES.SAV", 0, "CTX_MOUNT_DISKIMG", 0), ("COPY2.SAV", 0, "CTX_MOUNT_DISKIMG", 0),
+           ("GAME.TXT", 0, "CTX_MOUNT_DISKIMG", 1), ("GAME.LNX", 0, "CTX_MOUNT_DISKIMG", 1),
+           ("STATESSAV", 0, "CTX_MOUNT_DISKIMG", 1), ("SAVES", 1, "CTX_MOUNT_DISKIMG", 0),
+           ("STATES.SAV", 0, "CTX_LOAD_ROM", 1), ("GAME.TXT", 0, "0x0300", 0)]
+# P4: the size of the states file: exactly 512 KB
+SS_SIZES = [(0x80000, True), (0x7FFFF, False), (0x80001, False), (0, False), (0x100000, False),
+            (0x90000, False), (0x70000, False), (0x10000, False), (LIMIT, False), (0x180000, False)]
 
 MUTANTS = [
     ("limit_low_word", "LYNX_MAX_LO     .EQU    0x0040", "LYNX_MAX_LO     .EQU    0x003F"),
@@ -441,14 +641,14 @@ MUTANTS = [
      "_UNL_EJECT      RSUB    CRTROM_M_UNLD, 1\n                AND     0xFFFB, SR\n"),
     ("no_boot_screen_never", "                RBRA    _MPS_RET, !Z\n", "                RBRA    _MPS_RET, 1\n"),
     ("no_boot_screen_always", "                RBRA    _MPS_RET, !Z\n", "                NOP\n"),
-    ("no_hdmi_filter_at_start", "                RSUB    LOAD_HDMI_FILTER, 1\n\n                MOVE    CRTROM_AUT_LDF, R0",
-     "\n                MOVE    CRTROM_AUT_LDF, R0"),
+    ("no_hdmi_filter_at_start", "                RSUB    LOAD_HDMI_FILTER, 1\n\n                MOVE    LYNX_SS_AUTO, R8",
+     "\n                MOVE    LYNX_SS_AUTO, R8"),
     ("hdmi_filter_on_any_group", "                RBRA    _OSM_SEL_PST_R, !Z              ; new coefficients, no\n", ""),
     ("no_press_string", "LYNX_L_NO_BOOT  .DW     LYNX_S_NO_BOOT, LYNX_S_PRESS, 0", "LYNX_L_NO_BOOT  .DW     LYNX_S_NO_BOOT, 0, 0"),
     # P3: savestates
     ("ss_f9_loads", "_SCK_SAVE       MOVE    LYNX_SS_SAVE, R0", "_SCK_SAVE       MOVE    LYNX_SS_LOAD, R0"),
     ("ss_slot_not_shifted", "                SHL     4, R3\n", "                SHL     3, R3\n"),
-    ("ss_device_not_restored", "                MOVE    R6, @R0                 ; restore device and window\n", ""),
+    ("ss_device_not_restored", "_LSR_RESTORE    MOVE    R6, @R0                 ; restore device and window\n", "_LSR_RESTORE    NOP\n"),
     ("ss_menu_line_left_on", "_OSM_SEL_SS     XOR     R9, R9", "_OSM_SEL_SS     MOVE    1, R9"),
     ("ss_load_clears_save_line", "_OSM_SEL_LOAD   MOVE    LYNX_OSM_SS_LOAD, R8", "_OSM_SEL_LOAD   MOVE    LYNX_OSM_SS_SAVE, R8"),
     ("ss_next_no_wrap", "                ADD     1, R0                   ; the next slot\n                AND     3, R0\n",
@@ -457,10 +657,49 @@ MUTANTS = [
     ("ss_time_wrong_digit", "                SUB     3, R0\n                MOVE    @R0, R1                 ; R1: that digit",
      "                SUB     2, R0\n                MOVE    @R0, R1                 ; R1: that digit"),
     ("ss_tenths_always_zero", "                RBRA    _LST_TENTH0, !Z", "                RBRA    _LST_TENTH0, 1"),
-    ("ss_empty_as_saved", "                RBRA    _LST_EMPTY, Z", "                RBRA    _LST_SAVED, Z"),
+    ("ss_empty_as_saved", "                CMP     3, R1\n                RBRA    _LST_SLOT, Z", "                CMP     3, R1\n                RBRA    _LST_SAVED, Z"),
     ("ss_key_repeats", "                AND     0xFFFB, SR              ; Carry = 0: no repeat", "                OR      0x0004, SR"),
     ("ss_f11_f13_swapped_back", "                CMP     4, R8\n                RBRA    _SCK_LOAD, Z\n                CMP     2, R8\n",
      "                CMP     2, R8\n                RBRA    _SCK_LOAD, Z\n                CMP     4, R8\n"),
+    # P4: the states file
+    ("p4_result_2bit", "                MOVE    @R2, R8                 ; R8: result\n                AND     7, R8",
+     "                MOVE    @R2, R8                 ; R8: result\n                AND     3, R8"),
+    ("p4_no_mark", "                MOVE    LYNX_SS_HALF, R11\n                RSUB    VDS_MARK, 1\n", "                MOVE    LYNX_SS_HALF, R11\n"),
+    ("p4_one_half", "                ADD     R11, R9                 ; the second half\n                RSUB    VDS_MARK, 1\n", ""),
+    ("p4_no_dirty", "                MOVE    VD_CACHE_DIRTY, R9\n                MOVE    1, R10\n                RSUB    VD_DRV_WRITE, 1\n", ""),
+    ("p4_mark_unmounted", "                RBRA    _LSR_KEEP, !C\n", ""),
+    ("p4_mark_on_any_result", "                CMP     1, R8                   ; saved?\n                RBRA    _LSR_RESTORE, !Z\n", ""),
+    ("p4_slot_offset_64k", "                MOVE    R5, R10\n                ADD     R10, R10\n", "                MOVE    R5, R10\n"),
+    ("p4_record_sector_unmarked", "LYNX_SS_HALF    .EQU    33536", "LYNX_SS_HALF    .EQU    33280"),
+    ("p4_result_lost", "_LSR_KEEP       MOVE    R2, R8\n                MOVE    R3, R9\n", "_LSR_KEEP       NOP\n"),
+    ("p4_toast_other_as_empty", "                MOVE    LYNX_S_SS_OTHER, R6", "                MOVE    LYNX_S_SS_EMPTY, R6"),
+    ("p4_toast_other_as_fail", "                CMP     4, R1\n                RBRA    _LST_SLOT, Z\n", ""),
+    ("p4_no_auto_mount", "                MOVE    LYNX_SS_AUTO, R8        ; P4: the states file, in an\n"
+     "                XOR     R9, R9                  ; invisible menu session\n                RSUB    SC$SESSION, 1\n", ""),
+    ("p4_auto_size_unchecked", "                MOVE    LYNX_OPTM_G_SS_FILE, R10\n                RSUB    PREP_LOAD_IMAGE, 1\n"
+     "                CMP     0, R8\n                RBRA    _LSA_RET, !Z\n", ""),
+    ("p4_auto_preselect_kept", "                RSUB    HANDLE_MOUNTING, 1\n                MOVE    0, @R0                  ; the preselection is used up",
+     "                RSUB    HANDLE_MOUNTING, 1"),
+    ("p4_auto_no_menu_bit", "                RSUB    M2M$FORCE_MENU, 1\n                XOR     R6, R6                  ; R6: result: mounted",
+     "                XOR     R6, R6                  ; R6: result: mounted"),
+    ("p4_auto_unmounted_ok", "                RSUB    VD_MOUNTED, 1           ; Carry = 1: the drive is mounted\n                RBRA    _LSA_RET, !C\n",
+     "                RSUB    VD_MOUNTED, 1           ; Carry = 1: the drive is mounted\n"),
+    ("p4_auto_sdgen_kept", "                MOVE    VD_SDGEN, R0            ; a new mount of the card\n                ADD     1, @R0\n", ""),
+    ("p4_auto_changed_card_ignored", "                MOVE    SD_CHANGED, R0\n                CMP     0, @R0\n                RBRA    _LSA_MNT, Z\n",
+     "                RBRA    _LSA_MNT, 1\n"),
+    ("p4_auto_failed_card_kept", "                MOVE    HANDLE_DEV, R0          ; failed: not mounted\n                MOVE    0, @R0\n", ""),
+    ("p4_auto_wrong_partition", "                MOVE    1, R9                   ; partition 1\n", "                MOVE    2, R9                   ; partition 1\n"),
+    ("p4_auto_cd_error_ignored", "                CMP     0, R9\n                RBRA    _LSA_RET, !Z\n                MOVE    HANDLE_DEV, R8\n",
+     "                MOVE    HANDLE_DEV, R8\n"),
+    ("p4_auto_fopen_error_ignored", "                CMP     0, R10\n                RBRA    _LSA_RET, !Z\n                MOVE    R9, R8                  ; R8: file handle",
+     "                MOVE    R9, R8                  ; R8: file handle"),
+    ("p4_auto_drive_1", "                XOR     R8, R8                  ; R8: drive 0\n                XOR     R9, R9                  ; R9: no Space",
+     "                MOVE    1, R8                   ; R8: drive 0\n                XOR     R9, R9                  ; R9: no Space"),
+    ("p4_pli_low_word_ignored", "_PLI_SS         CMP     0, R0                   ; 0x0008:0000 bytes?\n                RBRA    _PLI_SSBAD, !Z\n",
+     "_PLI_SS         NOP\n"),
+    ("p4_pli_any_size", "                CMP     CTX_MOUNT_DISKIMG, R9   ; the states file?\n                RBRA    _PLI_SS, Z\n", ""),
+    ("p4_filter_no_sav", 'LYNX_EXT_SAV    .ASCII_W ".SAV"', 'LYNX_EXT_SAV    .ASCII_W ".SAX"'),
+    ("p4_filter_mount_unfiltered", "                CMP     CTX_MOUNT_DISKIMG, R10  ; the states file?\n                RBRA    _FF_LAST, Z\n", ""),
 ]
 
 
@@ -477,7 +716,8 @@ SS_TOASTS = [(1, 999, 0, "SAVED TO SLOT 1 (0.9 MS)"), (1, 50, 1, "SAVED TO SLOT 
              (1, 100, 2, "SAVED TO SLOT 3 (0.1 MS)"), (2, 1000, 3, "LOADED SLOT 4 (1.0 MS)"),
              (2, 9999, 0, "LOADED SLOT 1 (9.9 MS)"), (2, 12345, 0, "LOADED SLOT 1 (12.3 MS)"),
              (2, 65535, 1, "LOADED SLOT 2 (65.5 MS)"), (1, 0, 0, "SAVED TO SLOT 1 (0.0 MS)"),
-             (3, 777, 2, "SLOT 3 IS EMPTY"), (0, 777, 1, "SAVESTATE: NO ANSWER FROM THE CORE")]
+             (3, 777, 2, "SLOT 3 IS EMPTY"), (0, 777, 1, "SAVESTATE: NO ANSWER FROM THE CORE"),
+             (4, 0, 3, "SLOT 4 IS FROM ANOTHER GAME"), (4, 2950, 0, "SLOT 1 IS FROM ANOTHER GAME")]
 COUNTS = {}
 
 
@@ -521,11 +761,69 @@ def run_ss(mutant=None):
         ok = r is not None and r[0] == res and r[1] == us and r[3] == [("M", 0)] and LAST["msg"] == msg
         check(ok, f"LYNX_SS_TOAST {res}, {us} us, slot {slot + 1}: '{msg}'" + ("" if ok else got(r)))
         if r is not None and res == 2 and us == 12345: COUNTS["LYNX_SS_TOAST 12345 us"] = LAST["count"]
+    # P4: LYNX_SS_RUN: a save marks the 131 sectors of its slot (the bitmap of the real VDS_MARK)
+    # and sets the dirty flag of drive 0 (VD_CACHE_DIRTY = 0x700C), only with a mounted file;
+    # op 4 stands for the result 4 (the testbed's device answers with the command)
+    for op, slot, mounted in ((1, 0, 1), (1, 3, 1), (1, 1, 1), (1, 2, 0), (2, 1, 1), (4, 2, 1)):
+        regs = f"                MOVE    {op}, R8\n                MOVE    {slot}, R9\n"
+        r = run_case(*ss_case("LYNX_SS_RUN", regs, None, 1234, mounted), mutant)
+        marks = op == 1 and mounted == 1
+        exp = [("V", 0x700C), ("v", 1)] if marks else []
+        bits = set(range(slot * 256, slot * 256 + 131)) if marks else set()
+        ok = (r is not None and r[0] == op and r[1] == 1234 and r[3] == exp and LAST["bits"] == bits and
+              LAST["dev"][:3] == [0x1234, 0x5678, (slot << 4) | op])
+        what = "sectors " + (f"{slot * 256}..{slot * 256 + 130} marked, dirty" if marks else "nothing marked")
+        check(ok, f"LYNX_SS_RUN op {op}, slot {slot + 1}, file mounted={mounted}: result {op}, {what}" +
+              ("" if ok else got(r) + f" bits {sorted(LAST.get('bits', []))[:3]}..{len(LAST.get('bits', []))}"))
+        if r is not None and op == 1 and mounted: COUNTS[f"LYNX_SS_RUN save, slot {slot + 1}, file mounted"] = LAST["count"]
+    # P4: F9 with a mounted file: the marks, the dirty flag, then the message
+    regs = "                MOVE    0, R8\n                MOVE    0x4242, R9\n"
+    r = run_case(*ss_case("SC_KEY", regs, 1, 2950, 1), mutant)
+    ok = (r is not None and r[0] == 0 and not r[2] and r[3] == [("V", 0x700C), ("v", 1), ("M", 0)] and
+          LAST["bits"] == set(range(256, 387)) and LAST["msg"] == "SAVED TO SLOT 2 (2.9 MS)")
+    check(ok, "SC_KEY 0 (F9), slot 2, file mounted: sectors 256..386 marked, dirty, 'Saved to slot 2 (2.9 ms)'" +
+          ("" if ok else got(r)))
+    if r is not None: COUNTS["SC_KEY F9, file mounted"] = LAST["count"]
     # the slot of the menu; none selected: slot 1
     for slot in (None, 0, 2, 3):
         r = run_case(*ss_case("LYNX_SS_SLOT", "                MOVE    0x4242, R9\n", slot), mutant)
         ok = r is not None and r[0] == (slot or 0) and r[1] == 0x4242
         check(ok, f"LYNX_SS_SLOT {slot}: {slot or 0}" + ("" if ok else got(r)))
+
+# P4: LYNX_SS_AUTO, the mount of /lynx/states.sav at the start
+T_CD = [("2", "LYNX_SS_DIR")]
+T_OPEN = [("3", "LYNX_SS_FILE")]
+T_MOUNT = [("N", "LYNX_SS_FILE"), ("n", 0)]
+T_MENU = [("G", 0), ("Z", (14 << 8) | 1)]
+T_CARD = [("Y",), ("1", 1)]
+# (what, data, result, trace, [SD_CHANGED, HANDLE_DEV, VD_SDGEN, HM_PRESELECT, TB_MOUNTED] at the end)
+AUTO_CASES = [
+    ("card mounted, file of 512 KB", {}, 0, T_CD + T_OPEN + T_MOUNT + T_MENU, [0, 1, 0, 0, 1]),
+    ("card not mounted yet", dict(hdev=0), 0, T_CARD + T_CD + T_OPEN + T_MOUNT + T_MENU, [0, 1, 1, 0, 1]),
+    ("card changed", dict(sdch=1), 0, [("R",)] + T_CARD + T_CD + T_OPEN + T_MOUNT + T_MENU, [0, 1, 1, 0, 1]),
+    ("no card", dict(hdev=0, mnt_err=0x0E), 1, T_CARD, [0, 0, 1, 0, 0]),
+    ("no folder /lynx", dict(cd_err=0x0F), 1, T_CD, [0, 1, 0, 0, 0]),
+    ("no file states.sav", dict(fo_err=0x10), 1, T_CD + T_OPEN, [0, 1, 0, 0, 0]),
+    ("file of 0x7FFFF bytes", dict(size=0x7FFFF), 1, T_CD + T_OPEN, [0, 1, 0, 0, 0]),
+    ("file of 0x80001 bytes", dict(size=0x80001), 1, T_CD + T_OPEN, [0, 1, 0, 0, 0]),
+    ("empty file", dict(size=0), 1, T_CD + T_OPEN, [0, 1, 0, 0, 0]),
+    ("file of 1 MB", dict(size=0x100000), 1, T_CD + T_OPEN, [0, 1, 0, 0, 0]),
+    ("HANDLE_MOUNTING does not mount", dict(mnt_ok=0), 1, T_CD + T_OPEN + T_MOUNT, [0, 1, 0, 0, 0]),
+]
+
+
+def run_auto(mutant=None):
+    code = '''                MOVE    0x4242, R8
+                MOVE    IO$CYC_STATE, R1        ; the instruction count starts here
+                MOVE    1, @R1
+                RSUB    LYNX_SS_AUTO, 1'''
+    for what, kw, res, trace, q in AUTO_CASES:
+        r = run_case(code, data(**kw), mutant)
+        ok = r is not None and r[0] == res and r[3] == trace and LAST["q"] == q
+        check(ok, f"LYNX_SS_AUTO, {what}: result {res}, {len(trace)} steps, the variables {q}" +
+              ("" if ok else ("" if r is None else f"\n        got R8={r[0]:#x} trace {r[3]} variables {LAST['q']}")))
+        if r is not None and res == 0 and not kw: COUNTS["LYNX_SS_AUTO, card mounted (stubs)"] = LAST["count"]
+
 
 def run_all(mutant=None):
     # PREP_START
@@ -535,7 +833,7 @@ def run_all(mutant=None):
             check(False, f"PREP_START boot ROM {loaded}: the testbed did not finish")
             continue
         r8, r9, c, trace, addr = r
-        exp = [("H",)] + ([] if loaded else [("F",), ("P", "LYNX_S_NO_BOOT"), ("P", "LYNX_S_PRESS")])
+        exp = [("H",), ("E", "LYNX_SS_AUTO")] + ([] if loaded else [("F",), ("P", "LYNX_S_NO_BOOT"), ("P", "LYNX_S_PRESS")])
         check(trace == exp and r8 == 0 and r9 == 0, f"PREP_START boot ROM loaded={loaded}: {exp}"
               + ("" if trace == exp else f"\n        got {trace}"))
     # PREP_LOAD_IMAGE
@@ -549,8 +847,17 @@ def run_all(mutant=None):
         check(r8 == (0 if ok else 1) and r9 == want_r9 and trace == [],
               f"PREP_LOAD_IMAGE {size:#x}: {'OK' if ok else 'rejected'}")
     for size in (0, LIMIT + 1):
+        r = run_case(*size_case(size, "0x0300"), mutant)
+        check(r is not None and r[0] == 0 and r[1] == 0, f"PREP_LOAD_IMAGE {size:#x} in another context (0x0300): OK")
+    # P4: the states file (CTX_MOUNT_DISKIMG): exactly 512 KB
+    for size, ok in SS_SIZES:
         r = run_case(*size_case(size, "CTX_MOUNT_DISKIMG"), mutant)
-        check(r is not None and r[0] == 0 and r[1] == 0, f"PREP_LOAD_IMAGE {size:#x} in another context: OK")
+        if r is None:
+            check(False, f"PREP_LOAD_IMAGE states file {size:#x}: the testbed did not finish")
+            continue
+        want_r9 = 0 if ok else r[4]["LYNX_S_SS_SIZE"]
+        check(r[0] == (0 if ok else 1) and r[1] == want_r9 and r[3] == [],
+              f"PREP_LOAD_IMAGE states file {size:#x}: {'OK' if ok else 'rejected, the size message'}")
     # FILTER_FILES
     for name, is_dir, ctx, filtered in FILTERS:
         r = run_case(*filter_case(name, is_dir, ctx), mutant)
@@ -567,6 +874,7 @@ def run_all(mutant=None):
         check(r is not None and r[3] == ([("H",)] if loads else []) and r[0] == 0 and r[1] == 0,
               f"OSM_SEL_POST {group}: {'new HDMI filter' if loads else 'nothing'}")
     run_ss(mutant)
+    run_auto(mutant)
 
 
 def main():

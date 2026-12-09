@@ -249,51 +249,51 @@ architecture synthesis of mega65_core is
    constant C_MENU_SS_SLOT4               : natural := 9;
    constant C_MENU_SS_SAVE                : natural := 11;
    constant C_MENU_SS_LOAD                : natural := 12;
-   constant C_MENU_ORIENT_HORZ            : natural := 19;
-   constant C_MENU_ORIENT_VERT            : natural := 20;
-   constant C_MENU_ORIENT_VERT180         : natural := 21;
-   constant C_MENU_DOUBLE                 : natural := 24;
-   constant C_MENU_BLEND_OFF              : natural := 28;
-   constant C_MENU_BLEND_2                : natural := 29;
-   constant C_MENU_BLEND_3                : natural := 30;
-   constant C_MENU_BUFFER                 : natural := 33;
-   constant C_MENU_SYNC60                 : natural := 34;
-   constant C_MENU_FPS                    : natural := 35;
-   constant C_MENU_TURBO                  : natural := 36;
-   constant C_MENU_FF_400                 : natural := 40;
-   constant C_MENU_FF_133                 : natural := 41;
-   constant C_MENU_FF_160                 : natural := 42;
-   constant C_MENU_FF_200                 : natural := 43;
-   constant C_MENU_FF_SOUND               : natural := 46;
-   constant C_MENU_PAUSE                  : natural := 47;
-   constant C_MENU_IMPROVE_AUDIO          : natural := 48;
-   constant C_MENU_VOLUME_100             : natural := 52;
-   constant C_MENU_STEREO_MIX_FULL        : natural := 77;
-   constant C_MENU_STEREO_MIX_WIDE        : natural := 78;
-   constant C_MENU_STEREO_MIX_NARROW      : natural := 79;
-   constant C_MENU_STEREO_MIX_MONO        : natural := 80;
-   constant C_MENU_HDMI_16_9_50           : natural := 91;
-   constant C_MENU_HDMI_16_9_60           : natural := 92;
-   constant C_MENU_HDMI_4_3_50            : natural := 93;
-   constant C_MENU_HDMI_5_4_50            : natural := 94;
-   constant C_MENU_HDMI_640_60            : natural := 95;
-   constant C_MENU_HDMI_720_5994          : natural := 96;
-   constant C_MENU_HDMI_800_60            : natural := 97;
-   constant C_MENU_HDMI_DVI               : natural := 99;
-   constant C_MENU_HDMI_FLT_NO_FILTER     : natural := 103;
-   constant C_MENU_HDMI_FLT_SHARP         : natural := 104;
-   constant C_MENU_HDMI_FLT_BICUBIC       : natural := 105;
-   constant C_MENU_HDMI_FLT_SMOOTH        : natural := 106;
-   constant C_MENU_HDMI_FLT_LANCZOS       : natural := 107;
-   constant C_MENU_HDMI_FLT_SCANLINES     : natural := 108;
-   constant C_MENU_HDMI_FLT_CRT_SVIDEO    : natural := 109;
-   constant C_MENU_HDMI_FLT_CRT_COMPOSITE : natural := 110;
-   constant C_MENU_HDMI_ZOOM              : natural := 115;
-   constant C_MENU_VGA_STD                : natural := 119;
-   constant C_MENU_VGA_15KHZHSVS          : natural := 123;
-   constant C_MENU_VGA_15KHZCS            : natural := 124;
-   subtype  C_MENU_VOLUME is natural range 72 downto 52;  -- " 100%" (C_MENU_VOLUME_100) downto " 0%"
-   subtype  c_menu_osm_scaling is natural range 138 downto 130;  -- menu lines " 50%" downto " 100%"
+   constant C_MENU_ORIENT_HORZ            : natural := 21;
+   constant C_MENU_ORIENT_VERT            : natural := 22;
+   constant C_MENU_ORIENT_VERT180         : natural := 23;
+   constant C_MENU_DOUBLE                 : natural := 26;
+   constant C_MENU_BLEND_OFF              : natural := 30;
+   constant C_MENU_BLEND_2                : natural := 31;
+   constant C_MENU_BLEND_3                : natural := 32;
+   constant C_MENU_BUFFER                 : natural := 35;
+   constant C_MENU_SYNC60                 : natural := 36;
+   constant C_MENU_FPS                    : natural := 37;
+   constant C_MENU_TURBO                  : natural := 38;
+   constant C_MENU_FF_400                 : natural := 42;
+   constant C_MENU_FF_133                 : natural := 43;
+   constant C_MENU_FF_160                 : natural := 44;
+   constant C_MENU_FF_200                 : natural := 45;
+   constant C_MENU_FF_SOUND               : natural := 48;
+   constant C_MENU_PAUSE                  : natural := 49;
+   constant C_MENU_IMPROVE_AUDIO          : natural := 50;
+   constant C_MENU_VOLUME_100             : natural := 54;
+   constant C_MENU_STEREO_MIX_FULL        : natural := 79;
+   constant C_MENU_STEREO_MIX_WIDE        : natural := 80;
+   constant C_MENU_STEREO_MIX_NARROW      : natural := 81;
+   constant C_MENU_STEREO_MIX_MONO        : natural := 82;
+   constant C_MENU_HDMI_16_9_50           : natural := 93;
+   constant C_MENU_HDMI_16_9_60           : natural := 94;
+   constant C_MENU_HDMI_4_3_50            : natural := 95;
+   constant C_MENU_HDMI_5_4_50            : natural := 96;
+   constant C_MENU_HDMI_640_60            : natural := 97;
+   constant C_MENU_HDMI_720_5994          : natural := 98;
+   constant C_MENU_HDMI_800_60            : natural := 99;
+   constant C_MENU_HDMI_DVI               : natural := 101;
+   constant C_MENU_HDMI_FLT_NO_FILTER     : natural := 105;
+   constant C_MENU_HDMI_FLT_SHARP         : natural := 106;
+   constant C_MENU_HDMI_FLT_BICUBIC       : natural := 107;
+   constant C_MENU_HDMI_FLT_SMOOTH        : natural := 108;
+   constant C_MENU_HDMI_FLT_LANCZOS       : natural := 109;
+   constant C_MENU_HDMI_FLT_SCANLINES     : natural := 110;
+   constant C_MENU_HDMI_FLT_CRT_SVIDEO    : natural := 111;
+   constant C_MENU_HDMI_FLT_CRT_COMPOSITE : natural := 112;
+   constant C_MENU_HDMI_ZOOM              : natural := 117;
+   constant C_MENU_VGA_STD                : natural := 121;
+   constant C_MENU_VGA_15KHZHSVS          : natural := 125;
+   constant C_MENU_VGA_15KHZCS            : natural := 126;
+   subtype  C_MENU_VOLUME is natural range 74 downto 54;  -- " 100%" (C_MENU_VOLUME_100) downto " 0%"
+   subtype  c_menu_osm_scaling is natural range 140 downto 132;  -- menu lines " 50%" downto " 100%"
 
    -- Settings that main.vhd needs as numbers (main clock domain)
    signal   main_volume       : natural range 0 to 20 := 20;           -- 0 = 0% (mute) .. 20 = 100%, 5% each
@@ -339,6 +339,48 @@ architecture synthesis of mega65_core is
    signal   main_ss_req         : std_logic;
    signal   main_ss_be          : std_logic_vector(7 downto 0);
    signal   main_ss_ack         : std_logic;
+
+   -- P4: the states file (vdrives.vhd drive 0, ss_file.vhd): QNICE clock domain
+   signal   qnice_sel_vd        : std_logic;
+   signal   qnice_sel_ssbuf     : std_logic;
+   signal   qnice_vd_data       : std_logic_vector(15 downto 0);
+   signal   qnice_ssbuf_data    : std_logic_vector(15 downto 0);
+   signal   qnice_ssbuf_wait    : std_logic;
+   signal   qnice_vd_mounted    : std_logic_vector(0 downto 0);
+   signal   qnice_vd_size       : std_logic_vector(31 downto 0);
+   signal   qnice_vd_dirty      : std_logic_vector(0 downto 0);
+   signal   qnice_game_rst      : std_logic;
+   signal   qnice_game_we       : std_logic;
+   signal   qnice_game_data     : std_logic_vector(7 downto 0);
+   signal   qnice_ss_slot       : natural range 0 to 3;
+   signal   qnice_ss_save       : std_logic;
+   signal   qnice_ss_saved      : std_logic;
+   signal   qnice_ss_busy       : std_logic;
+   signal   qnice_ss_valid      : std_logic_vector(3 downto 0);
+   signal   qnice_ss_same       : std_logic_vector(3 downto 0);
+   signal   main_vd_dirty       : std_logic;
+   signal   main_led            : std_logic;
+   signal   main_led_col        : std_logic_vector(23 downto 0);
+
+   -- P4: the two HyperRAM masters of the core (hr_clk): the savestate bus and ss_file
+   signal   hr_ss_write         : std_logic;
+   signal   hr_ss_read          : std_logic;
+   signal   hr_ss_address       : std_logic_vector(31 downto 0);
+   signal   hr_ss_writedata     : std_logic_vector(15 downto 0);
+   signal   hr_ss_byteenable    : std_logic_vector(1 downto 0);
+   signal   hr_ss_burstcount    : std_logic_vector(7 downto 0);
+   signal   hr_ss_readdata      : std_logic_vector(15 downto 0);
+   signal   hr_ss_readdatavalid : std_logic;
+   signal   hr_ss_waitrequest   : std_logic;
+   signal   hr_sf_write         : std_logic;
+   signal   hr_sf_read          : std_logic;
+   signal   hr_sf_address       : std_logic_vector(31 downto 0);
+   signal   hr_sf_writedata     : std_logic_vector(15 downto 0);
+   signal   hr_sf_byteenable    : std_logic_vector(1 downto 0);
+   signal   hr_sf_burstcount    : std_logic_vector(7 downto 0);
+   signal   hr_sf_readdata      : std_logic_vector(15 downto 0);
+   signal   hr_sf_readdatavalid : std_logic;
+   signal   hr_sf_waitrequest   : std_logic;
 
 begin
 
@@ -490,9 +532,9 @@ begin
          audio_volume_i         => main_volume,
          audio_stereo_mix_i     => main_stereo_mix,
 
-         -- Status
-         drive_led_o            => main_drive_led_o,
-         drive_led_col_o        => main_drive_led_col_o,
+         -- Status (P4: combined with the states file below)
+         drive_led_o            => main_led,
+         drive_led_col_o        => main_led_col,
 
          -- Download stream (lynx_loader_inst below)
          cart_download_i        => main_cart_download,
@@ -522,6 +564,8 @@ begin
    -- Shell's commands come through the QNICE device C_DEV_LYNX_SS. Spans the QNICE, the core
    -- and the HyperRAM clocks. Its FIFO restarts with the HyperRAM (M2M hard reset), not with a
    -- reset of the core alone, which keeps the slots.
+   -- P4: the slots are the mount buffer of the states file (ss_file_inst below); the two share
+   -- the core's HyperRAM port through avm_arbit.
    ---------------------------------------------------------------------------------------------
 
    main_ss_rst <= sys_rst or main_reset_m2m_i;
@@ -538,9 +582,14 @@ begin
          qnice_ce_i         => qnice_dev_ce_i,
          qnice_we_i         => qnice_dev_we_i,
          qnice_data_o       => qnice_ss_data,
+         qnice_ss_slot_o    => qnice_ss_slot,
+         qnice_ss_save_o    => qnice_ss_save,
+         qnice_ss_saved_o   => qnice_ss_saved,
+         qnice_ss_busy_i    => qnice_ss_busy,
+         qnice_ss_valid_i   => qnice_ss_valid,
+         qnice_ss_same_i    => qnice_ss_same,
          main_clk_i         => sys_clk,
          main_rst_i         => main_ss_rst,
-         main_download_i    => main_cart_download,
          main_ss_save_o     => main_ss_save,
          main_ss_load_o     => main_ss_load,
          main_ss_slot_o     => main_ss_slot,
@@ -554,16 +603,156 @@ begin
          main_ss_ack_o      => main_ss_ack,
          hr_clk_i           => hr_clk_i,
          hr_rst_i           => hr_rst_i,
-         hr_write_o         => hr_core_write_o,
-         hr_read_o          => hr_core_read_o,
-         hr_address_o       => hr_core_address_o,
-         hr_writedata_o     => hr_core_writedata_o,
-         hr_byteenable_o    => hr_core_byteenable_o,
-         hr_burstcount_o    => hr_core_burstcount_o,
-         hr_readdata_i      => hr_core_readdata_i,
-         hr_readdatavalid_i => hr_core_readdatavalid_i,
-         hr_waitrequest_i   => hr_core_waitrequest_i
+         hr_write_o         => hr_ss_write,
+         hr_read_o          => hr_ss_read,
+         hr_address_o       => hr_ss_address,
+         hr_writedata_o     => hr_ss_writedata,
+         hr_byteenable_o    => hr_ss_byteenable,
+         hr_burstcount_o    => hr_ss_burstcount,
+         hr_readdata_i      => hr_ss_readdata,
+         hr_readdatavalid_i => hr_ss_readdatavalid,
+         hr_waitrequest_i   => hr_ss_waitrequest
       ); -- lynx_savestate_inst
+
+   ---------------------------------------------------------------------------------------------
+   -- The states file (P4): /lynx/states.sav, 512 KB = the four slots, drive 0 of vdrives.vhd.
+   -- The core side of vdrives.vhd runs on the QNICE clock, as ss_file.vhd: only the mount
+   -- events, the size and the dirty flag are used (the core never reads or writes sectors:
+   -- the Shell marks the sectors of a saved slot itself). Two rules of the framework's drives
+   -- (SMS and MSX P3): vdrives.vhd ignores its CE, so its write enable is gated with the
+   -- device select; and it is reset only by the QNICE reset (here on its own clock), never
+   -- by the hard reset of the core (reset_hard_i, M2M$CSR_RESET), which would unmount the
+   -- file at every reset of the core.
+   ---------------------------------------------------------------------------------------------
+
+   vdrives_inst : entity work.vdrives
+      generic map (
+         VDNUM => C_VDNUM,
+         BLKSZ => 2
+      )
+      port map (
+         clk_qnice_i      => qnice_clk_i,
+         clk_core_i       => qnice_clk_i,
+         reset_core_i     => qnice_rst_i,
+         img_mounted_o    => qnice_vd_mounted,
+         img_readonly_o   => open,
+         img_size_o       => qnice_vd_size,
+         img_type_o       => open,
+         drive_mounted_o  => open,
+         cache_dirty_o    => qnice_vd_dirty,
+         cache_flushing_o => open,
+         sd_lba_i         => (others => (others => '0')),
+         sd_blk_cnt_i     => (others => (others => '0')),
+         sd_rd_i          => (others => '0'),
+         sd_wr_i          => (others => '0'),
+         sd_ack_o         => open,
+         sd_buff_addr_o   => open,
+         sd_buff_dout_o   => open,
+         sd_buff_din_i    => (others => (others => '0')),
+         sd_buff_wr_o     => open,
+         qnice_addr_i     => qnice_dev_addr_i,
+         qnice_data_i     => qnice_dev_data_i,
+         qnice_data_o     => qnice_vd_data,
+         qnice_ce_i       => qnice_dev_ce_i and qnice_sel_vd,
+         qnice_we_i       => qnice_dev_we_i and qnice_sel_vd
+      ); -- vdrives_inst
+
+   ss_file_inst : entity work.ss_file
+      generic map (
+         G_SLOTS        => 4,
+         G_SLOT_BYTES   => 131072,
+         G_STATE_BYTES  => 66560,                                   -- 8,320 words of 64 bits
+         G_HR_BASE      => to_integer(unsigned(C_HMAP_SAVESTATES)) * 4096
+      )
+      port map (
+         qnice_clk_i         => qnice_clk_i,
+         qnice_rst_i         => qnice_rst_i,
+         qnice_buf_sel_i     => qnice_sel_ssbuf,
+         qnice_addr_i        => qnice_dev_addr_i,
+         qnice_data_i        => qnice_dev_data_i,
+         qnice_ce_i          => qnice_dev_ce_i,
+         qnice_we_i          => qnice_dev_we_i,
+         qnice_data_o        => qnice_ssbuf_data,
+         qnice_wait_o        => qnice_ssbuf_wait,
+         qnice_img_mounted_i => qnice_vd_mounted(0),
+         qnice_img_size_i    => qnice_vd_size,
+         qnice_game_rst_i    => qnice_game_rst,
+         qnice_game_we_i     => qnice_game_we,
+         qnice_game_data_i   => qnice_game_data,
+         qnice_slot_i        => qnice_ss_slot,
+         qnice_save_i        => qnice_ss_save,
+         qnice_saved_i       => qnice_ss_saved,
+         qnice_busy_o        => qnice_ss_busy,
+         qnice_valid_o       => qnice_ss_valid,
+         qnice_same_o        => qnice_ss_same,
+         hr_clk_i            => hr_clk_i,
+         hr_rst_i            => hr_rst_i,
+         hr_write_o          => hr_sf_write,
+         hr_read_o           => hr_sf_read,
+         hr_address_o        => hr_sf_address,
+         hr_writedata_o      => hr_sf_writedata,
+         hr_byteenable_o     => hr_sf_byteenable,
+         hr_burstcount_o     => hr_sf_burstcount,
+         hr_readdata_i       => hr_sf_readdata,
+         hr_readdatavalid_i  => hr_sf_readdatavalid,
+         hr_waitrequest_i    => hr_sf_waitrequest
+      ); -- ss_file_inst
+
+   hr_arbit_inst : entity work.avm_arbit
+      generic map (
+         G_PREFER_SWAP  => false,
+         G_ADDRESS_SIZE => 32,
+         G_DATA_SIZE    => 16
+      )
+      port map (
+         clk_i                  => hr_clk_i,
+         rst_i                  => hr_rst_i,
+         s0_avm_write_i         => hr_ss_write,
+         s0_avm_read_i          => hr_ss_read,
+         s0_avm_address_i       => hr_ss_address,
+         s0_avm_writedata_i     => hr_ss_writedata,
+         s0_avm_byteenable_i    => hr_ss_byteenable,
+         s0_avm_burstcount_i    => hr_ss_burstcount,
+         s0_avm_readdata_o      => hr_ss_readdata,
+         s0_avm_readdatavalid_o => hr_ss_readdatavalid,
+         s0_avm_waitrequest_o   => hr_ss_waitrequest,
+         s1_avm_write_i         => hr_sf_write,
+         s1_avm_read_i          => hr_sf_read,
+         s1_avm_address_i       => hr_sf_address,
+         s1_avm_writedata_i     => hr_sf_writedata,
+         s1_avm_byteenable_i    => hr_sf_byteenable,
+         s1_avm_burstcount_i    => hr_sf_burstcount,
+         s1_avm_readdata_o      => hr_sf_readdata,
+         s1_avm_readdatavalid_o => hr_sf_readdatavalid,
+         s1_avm_waitrequest_o   => hr_sf_waitrequest,
+         m_avm_write_o          => hr_core_write_o,
+         m_avm_read_o           => hr_core_read_o,
+         m_avm_address_o        => hr_core_address_o,
+         m_avm_writedata_o      => hr_core_writedata_o,
+         m_avm_byteenable_o     => hr_core_byteenable_o,
+         m_avm_burstcount_o     => hr_core_burstcount_o,
+         m_avm_readdata_i       => hr_core_readdata_i,
+         m_avm_readdatavalid_i  => hr_core_readdatavalid_i,
+         m_avm_waitrequest_i    => hr_core_waitrequest_i
+      ); -- hr_arbit_inst
+
+   -- The drive LED: green while a cartridge loads (main.vhd), yellow while a save is not yet in
+   -- the file on the SD card (the cache of drive 0 is dirty: from the save until the end of the
+   -- write-back; do not switch off then)
+   cdc_vd_dirty_inst : xpm_cdc_single
+      generic map (
+         DEST_SYNC_FF   => 2,
+         SRC_INPUT_REG  => 0
+      )
+      port map (
+         src_clk  => qnice_clk_i,
+         src_in   => qnice_vd_dirty(0),
+         dest_clk => sys_clk,
+         dest_out => main_vd_dirty
+      ); -- cdc_vd_dirty_inst
+
+   main_drive_led_o     <= main_led or main_vd_dirty;
+   main_drive_led_col_o <= x"FFFF00" when main_vd_dirty = '1' else main_led_col;
 
    ---------------------------------------------------------------------------------------------
    -- Loader: cartridge (manual load) and boot ROM (auto-load), see lynx_loader.vhd. Spans the
@@ -582,6 +771,9 @@ begin
          qnice_we_i           => qnice_dev_we_i,
          qnice_data_o         => qnice_loader_data,
          qnice_wait_o         => qnice_loader_wait,
+         qnice_game_rst_o     => qnice_game_rst,
+         qnice_game_we_o      => qnice_game_we,
+         qnice_game_data_o    => qnice_game_data,
          main_clk_i           => sys_clk,
          main_rst_i           => sys_rst,
          main_cart_download_o => main_cart_download,
@@ -744,9 +936,13 @@ begin
    qnice_sel_cart <= '1' when qnice_dev_id_i = C_DEV_LYNX_CART else '0';
    qnice_sel_boot <= '1' when qnice_dev_id_i = C_DEV_LYNX_BOOT else '0';
    qnice_sel_ss   <= '1' when qnice_dev_id_i = C_DEV_LYNX_SS   else '0';
+   qnice_sel_vd   <= '1' when qnice_dev_id_i = C_DEV_LYNX_VD   else '0';    -- P4
+   qnice_sel_ssbuf <= '1' when qnice_dev_id_i = C_DEV_LYNX_SSBUF else '0';  -- P4 (registered in ss_file)
 
    qnice_dev_data_o <= qnice_loader_data   when qnice_sel_cart = '1' or qnice_sel_boot = '1' else
                        qnice_ss_data       when qnice_sel_ss = '1' else
+                       qnice_vd_data       when qnice_sel_vd = '1' else
+                       qnice_ssbuf_data    when qnice_sel_ssbuf = '1' else
                        qnice_vfilters_data when qnice_dev_id_i = C_DEV_VFILTERS else
                        x"EEEE";
 
@@ -758,6 +954,6 @@ begin
          qnice_addr_i      => qnice_dev_addr_i(9 downto 0),
          qnice_data_o      => qnice_vfilters_data
       ); -- i_video_filters
-   qnice_dev_wait_o <= qnice_loader_wait;
+   qnice_dev_wait_o <= qnice_loader_wait or qnice_ssbuf_wait;
 
 end architecture synthesis;

@@ -23,6 +23,9 @@
 -- Eject: a download of 512 KB of zeros (8.2 ms) that clears the cartridge memory and the
 -- header flags of the core, with size 0: the Lynx then runs without a cartridge, as the
 -- MiSTer core does at power-up.
+-- P4: the cartridge bytes as they are accepted (qnice_game_*), for the CRC-32 of the game in
+-- ss_file.vhd: every status write other than "OK" (a load starts, an eject, an error) starts
+-- it anew.
 --
 -- done by Paolo Pisati <p.pisati@gmail.com> in 2026 and licensed under GPL v3
 ----------------------------------------------------------------------------------
@@ -52,6 +55,9 @@ entity lynx_loader is
       qnice_we_i           : in    std_logic;
       qnice_data_o         : out   std_logic_vector(15 downto 0);
       qnice_wait_o         : out   std_logic;
+      qnice_game_rst_o     : out   std_logic;      -- one clock: a load starts, an eject, an error (P4)
+      qnice_game_we_o      : out   std_logic;      -- one clock: a byte of the cartridge (P4)
+      qnice_game_data_o    : out   std_logic_vector(7 downto 0);
 
       -- Core (clk_main)
       main_clk_i           : in    std_logic;
@@ -183,6 +189,8 @@ begin
       variable addr_v : unsigned(27 downto 0);
    begin
       if falling_edge(qnice_clk_i) then
+         qnice_game_rst_o <= '0';
+         qnice_game_we_o  <= '0';
          if qnice_dev_ce = '0' then
             qnice_accepted <= '0';
          end if;
@@ -200,6 +208,9 @@ begin
             addr_v         := unsigned(qnice_addr_i);
             if qnice_status_wr = '1' then
                qnice_req_status <= qnice_data_i(3 downto 0);
+               if qnice_data_i(3 downto 0) /= C_CSR_REQ_OK then
+                  qnice_game_rst_o <= '1';
+               end if;
                qnice_kind       <= C_K_STATUS;
                qnice_istatus    <= qnice_data_i(3 downto 0);
                qnice_ilength    <= qnice_req_length;
@@ -213,6 +224,8 @@ begin
                end if;
             else
                if addr_v < G_CART_BYTES + G_HEADER then   -- beyond: dropped ("too big" at "OK")
+                  qnice_game_we_o   <= '1';
+                  qnice_game_data_o <= qnice_data_i(7 downto 0);
                   qnice_kind  <= C_K_CART;
                   qnice_iaddr <= std_logic_vector(addr_v(19 downto 0));
                   qnice_idata <= qnice_data_i(7 downto 0);

@@ -80,7 +80,7 @@ type WHS_RECORD_ARRAY_TYPE is array (0 to WHS_RECORDS - 1) of WHS_RECORD_TYPE;
 -- HELP_2, CORENAME and CFG_FILE below. Development stages are named P<n> until
 -- the first release; the settings file carries the stage, so a new menu layout
 -- never meets the file of an older stage.
-constant CORE_VERSION : string := "P3";
+constant CORE_VERSION : string := "P4";
 
 constant SCR_WELCOME : string :=
 
@@ -137,7 +137,7 @@ constant HELP_2 : string :=
    " Cursor left/right: pages (2 of 3)\n" &
    " Space closes the help.";
 
--- P3: savestates
+-- P3: savestates; P4: the states file on the SD card
 constant HELP_3 : string :=
    "\n Atari Lynx for MEGA65 " & CORE_VERSION & "\n\n" &
    " Savestates: 4 slots\n\n" &
@@ -145,14 +145,16 @@ constant HELP_3 : string :=
    " F11:  Next slot\n" &
    " F13:  Load the state\n" &
    " Menu: Savestates\n\n" &
-   " A load of an empty slot does\n" &
-   " nothing. The states stay in\n" &
-   " memory until the power is\n" &
-   " switched off or another\n" &
-   " cartridge is loaded (or the\n" &
-   " cartridge is ejected); a reset\n" &
-   " keeps them. They are not saved\n" &
-   " on the SD card.\n\n" &
+   " The slots are kept in the file\n" &
+   " /lynx/states.sav (512 KB) on\n" &
+   " the SD card: Savestates, line\n" &
+   " States file. The drive LED is\n" &
+   " yellow until a save is on the\n" &
+   " card: do not switch off then.\n" &
+   " A slot of another game or an\n" &
+   " empty slot is not loaded.\n" &
+   " Without the file the states\n" &
+   " stay in memory only.\n\n" &
    " Cursor left to go back. (3 of 3)\n" &
    " Space closes the help.";
 
@@ -329,7 +331,7 @@ constant OPTM_GTC          : natural := 30;                -- Amount of signific
 --------------------------------------------------------------------------------------------------------------------
 
 -- Strings with which %s will be replaced in case the menu item is of type OPTM_G_MOUNT_DRV
-constant OPTM_S_MOUNT      : string := "<Mount Drive>";     -- no disk image mounted, yet
+constant OPTM_S_MOUNT      : string := "<Not saved>";       -- P4: no states file: the savestates stay in memory
 constant OPTM_S_CRTROM     : string := "<Load>";            -- no ROM/CRT loaded, yet
 constant OPTM_S_SAVING     : string := "<Saving>";          -- the internal write cache is dirty and not yet written back to the SD card
 
@@ -338,7 +340,7 @@ constant OPTM_S_SAVING     : string := "<Saving>";          -- the internal writ
 --             Do use a lower case \n. If you forget one of them or if you use upper case, you will run into undefined behavior.
 --          2. Start each line that contains an actual menu item (multi- or single-select) with a Space character,
 --             otherwise you will experience visual glitches.
-constant OPTM_SIZE         : natural := 145;  -- amount of items including empty lines:
+constant OPTM_SIZE         : natural := 147;  -- amount of items including empty lines:
                                              -- needs to be equal to the number of lines in OPTM_ITEMS and amount of items in OPTM_GROUPS
                                              -- IMPORTANT: If SAVE_SETTINGS is true and OPTM_SIZE changes: Make sure to re-generate and
                                              -- and re-distribute the config file. You can make a new one using M2M/tools/make_config.sh
@@ -363,6 +365,8 @@ constant OPTM_ITEMS        : string :=
    "\n"                           &
    " Save state  (F9)\n"          &  -- an action: m2m-rom.asm OSM_SEL_POST saves and clears the line
    " Load state  (F13)\n"         &  -- an action, as Save state
+   "\n"                           &
+   " States file:%s\n"            &  -- P4: drive 0, /lynx/states.sav; Space: no file (memory only)
    "\n"                           &
    " Back to main menu\n"         &
    "\n"                           &
@@ -511,6 +515,7 @@ constant OPTM_G_IMPROVE_AUDIO : integer := 12;
 constant OPTM_G_SS_SLOT       : integer := 13;  -- P3, used in CORE/m2m-rom (savestates)
 constant OPTM_G_SS_SAVE       : integer := 14;
 constant OPTM_G_SS_LOAD       : integer := 15;
+constant OPTM_G_SS_FILE       : integer := 24;  -- P4: the states file (drive 0)
 constant OPTM_G_HDMI_MODES    : integer := 16;
 constant OPTM_G_HDMI_DVI      : integer := 18;
 constant OPTM_G_HDMI_FILTER   : integer := 19;  -- used in CORE/m2m-rom/m2m-rom.asm (LOAD_HDMI_FILTER)
@@ -551,6 +556,8 @@ constant OPTM_GROUPS : OPTM_GTYPE := (
    OPTM_G_LINE,                                                   -- 
    OPTM_G_SS_SAVE + OPTM_G_SINGLESEL,                             -- Save state  (F9)
    OPTM_G_SS_LOAD + OPTM_G_SINGLESEL,                             -- Load state  (F13)
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_SS_FILE + OPTM_G_MOUNT_DRV,                             -- States file:%s (P4)
    OPTM_G_LINE,                                                   -- 
    OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
    OPTM_G_LINE,                                                   -- 

@@ -87,11 +87,14 @@ constant VRAM_ADDR_WIDTH      : natural := f_log2(CHAR_MEM_SIZE);
 constant C_DEV_LYNX_CART      : std_logic_vector(15 downto 0) := x"0100";     -- cartridge: CRT/ROM loader protocol, CSR in window 0xFFFF
 constant C_DEV_LYNX_BOOT      : std_logic_vector(15 downto 0) := x"0101";     -- boot ROM (512 bytes): plain byte writes
 constant C_DEV_LYNX_SS        : std_logic_vector(15 downto 0) := x"0102";     -- savestates (P3): command and status (lynx_savestate.vhd)
+constant C_DEV_LYNX_VD        : std_logic_vector(15 downto 0) := x"0103";     -- P4: vdrives.vhd (drive 0: the states file)
+constant C_DEV_LYNX_SSBUF     : std_logic_vector(15 downto 0) := x"0104";     -- P4: mount buffer of the states file = the slots (ss_file.vhd)
 constant C_DEV_VFILTERS       : std_logic_vector(15 downto 0) := x"010B";     -- HDMI filter coefficients (read-only BRAM, video_filters.vhd)
 
 -- HyperRAM map (P3), in 4k-word windows of 8 KB as the C_HMAP_* constants of the M2M template:
 -- the framework (ascal's frame buffer, 1 MB at 0) owns the first 4 MB (x"0000" .. x"01FF"); the
--- savestates are the core's only data in the HyperRAM: four slots of 128 KB (64K words) from 4 MB on
+-- savestates are the core's only data in the HyperRAM: four slots of 128 KB (64K words) from 4 MB on.
+-- P4: the same 512 KB are the mount buffer of the states file /lynx/states.sav (ss_file.vhd)
 constant C_HMAP_SAVESTATES    : std_logic_vector(15 downto 0) := x"0200";
 
 ----------------------------------------------------------------------------------------------------------
@@ -106,9 +109,11 @@ constant C_HMAP_SAVESTATES    : std_logic_vector(15 downto 0) := x"0200";
 -- Otherwise make sure that you wire C_VD_DEVICE in the qnice_ramrom_devices process and that you
 -- have as many appropriately sized RAM buffers for disk images as you have drives
 type vd_buf_array is array(natural range <>) of std_logic_vector;
-constant C_VDNUM              : natural := 0;                                          -- amount of virtual drives; maximum is 15
-constant C_VD_DEVICE          : std_logic_vector(15 downto 0) := x"EEEE";              -- device number of vdrives.vhd device
-constant C_VD_BUFFER          : vd_buf_array := (  x"EEEE",
+-- P4: drive 0 is the savestate file /lynx/states.sav (512 KB, the menu line "States file" in the
+-- Savestates submenu; the Shell mounts it at the start), its mount buffer the four slots
+constant C_VDNUM              : natural := 1;                                          -- amount of virtual drives; maximum is 15
+constant C_VD_DEVICE          : std_logic_vector(15 downto 0) := C_DEV_LYNX_VD;        -- device number of vdrives.vhd device
+constant C_VD_BUFFER          : vd_buf_array := (  C_DEV_LYNX_SSBUF,                  -- drive 0: the states file
                                                    x"EEEE");                           -- Always finish the array using x"EEEE"
 
 ----------------------------------------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 ----------------------------------------------------------------------------------
 -- Atari Lynx for MEGA65
 --
--- lynx_savestate: the four savestate slots of the Lynx core in the HyperRAM (P3)
+-- lynx_savestate: the four savestate slots of the Lynx core in the HyperRAM (P3, P4)
 --
 -- The Lynx core saves and loads its state itself (savestates.vhd, statemanager.vhd of the
 -- MiSTer core): it stops, then reads or writes 8,320 64-bit words (66,560 bytes: a header, 63
@@ -15,21 +15,29 @@
 --     write at once), a read when its four words came back. Slot n (0..3) is at
 --     G_BASE + n * 64K words (128 KB stride, as the MiSTer's 0x3E000000 window; 512 KB in all).
 --   * a header check: the core loads a slot only if the size field of its header is 16,640
---     (savestates.vhd), else it goes on without a load. The slots are made empty (a zero
---     header) when the FPGA is configured and at the end of every cartridge download (eject
---     included: a state belongs to the game it was saved from), and a slot's header is made
---     empty before a save into it, so that a save that a hard reset cuts short never leaves a
---     mix of two states. A reset of the core keeps the slots.
+--     (savestates.vhd), else it goes on without a load. A slot's header is made empty before
+--     a save into it, so that a save that a hard reset cuts short never leaves a mix of two
+--     states. A reset of the core keeps the slots.
+--   * P4: the slots are also the mount buffer of the file /lynx/states.sav (ss_file.vhd, the
+--     QNICE ports qnice_ss_*): this module tells ss_file the start of every save and the end
+--     of every successful one (then ss_file writes the check record of the slot and the
+--     Shell marks the slot for the write-back to the file), and loads only a slot that
+--     ss_file reports as valid and of the game that runs now. A cartridge download no longer
+--     empties the slots (P3 did, at the end of every download), and at the configuration of
+--     the FPGA no slot is valid (ss_file), so the headers are not cleared then either.
 --   * the QNICE device C_DEV_LYNX_SS (QNICE clock):
 --       write 0: command: bits 1:0 = 1 save, 2 load; bits 5:4 = slot (ignored while busy)
---       read  0: status: bit 15 = busy; bits 1:0 = result of the last command: 0 = none or
+--       read  0: status: bit 15 = busy; bits 2:0 = result of the last command: 0 = none or
 --                failed (no answer from the core within 1 s), 1 = saved, 2 = loaded,
---                3 = the slot is empty (nothing loaded); bits 5:4 = its slot
+--                3 = the slot is empty (nothing loaded), 4 = the slot is of another game
+--                (nothing loaded, P4); bits 5:4 = its slot. Results 3 and 4 of a slot that
+--                ss_file reports as empty or of another game come at once, without the core.
 --       read  1: the time of the last command in microseconds (64 clocks of the core), up to
 --                65535; from the command to the end of the save or load, so a save includes
 --                the wait for an idle point of the Lynx
 --     The command and the status cross the clock domains with cdc_stable (a toggle bit and the
---     data, held until the other side answered).
+--     data, held until the other side answered). Busy also covers the commit of ss_file after
+--     a save (qnice_ss_busy_i).
 --   * the HyperRAM side: avm_fifo into hr_clk, the core port of the framework's arbiter (the
 --     savestates are the core's only HyperRAM client).
 --
@@ -54,10 +62,17 @@ entity lynx_savestate is
       qnice_we_i       : in    std_logic;
       qnice_data_o     : out   std_logic_vector(15 downto 0);
 
+      -- QNICE clock domain: the slots in the file (ss_file.vhd, P4)
+      qnice_ss_slot_o  : out   natural range 0 to 3;                 -- the slot of the pulses
+      qnice_ss_save_o  : out   std_logic;         -- one clock: a save into the slot starts
+      qnice_ss_saved_o : out   std_logic;         -- one clock: it is complete in the HyperRAM
+      qnice_ss_busy_i  : in    std_logic;
+      qnice_ss_valid_i : in    std_logic_vector(3 downto 0);
+      qnice_ss_same_i  : in    std_logic_vector(3 downto 0);
+
       -- core clock domain
       main_clk_i       : in    std_logic;
       main_rst_i       : in    std_logic;         -- MMCM not locked or M2M hard reset
-      main_download_i  : in    std_logic;         -- cartridge download (lynx_loader.vhd)
       main_ss_save_o   : out   std_logic;         -- lynx_core.sv ss_*
       main_ss_load_o   : out   std_logic;
       main_ss_slot_o   : out   std_logic_vector(1 downto 0);
@@ -95,6 +110,12 @@ architecture synthesis of lynx_savestate is
    signal qnice_cmd      : std_logic_vector(4 downto 0) := (others => '0');   -- toggle, slot, op
    signal qnice_status   : std_logic_vector(20 downto 0);                     -- toggle, slot, result, time
    signal qnice_busy     : std_logic;
+   signal qnice_seen     : std_logic := '0';                    -- the status toggle taken
+   signal qnice_save     : std_logic := '0';
+   signal qnice_saved    : std_logic := '0';
+   signal qnice_slot     : natural range 0 to 3 := 0;
+   signal qnice_refused  : std_logic_vector(2 downto 0) := "000";  -- 3 empty, 4 another game
+   signal qnice_rslot    : std_logic_vector(1 downto 0) := "00";   -- the slot of the refusal
 
    -- core side: commands
    signal main_cmd       : std_logic_vector(4 downto 0);
@@ -111,8 +132,7 @@ architecture synthesis of lynx_savestate is
    signal ctl_broken     : std_logic := '0';                    -- a hard reset during the command
 
    -- core side: the bus and the HyperRAM master
-   signal clear_mask     : std_logic_vector(3 downto 0) := "1111";  -- slots to make empty: all at configuration
-   signal download_d     : std_logic := '0';
+   signal clear_mask     : std_logic_vector(3 downto 0) := "0000";  -- slots to make empty
    signal req_pending    : std_logic := '0';
    signal req_rnw        : std_logic := '0';
    signal req_offset     : unsigned(16 downto 0) := (others => '0');  -- dword offset from slot 0
@@ -146,20 +166,59 @@ begin
    -- QNICE side: the command register and the status
    ---------------------------------------------------------------------------------------------
 
-   qnice_busy <= qnice_cmd(4) xor qnice_status(20);
+   -- busy: a command on its way, a status not yet taken, a save that ss_file is about to commit
+   -- or commits, a check of a new file (no gap between them: qnice_saved rises with the
+   -- falling edge that takes the status, ss_file's busy with the next rising edge)
+   qnice_busy <= (qnice_cmd(4) xor qnice_status(20)) or (qnice_status(20) xor qnice_seen) or
+                 qnice_saved or qnice_ss_busy_i;
+
+   qnice_ss_slot_o  <= qnice_slot;
+   qnice_ss_save_o  <= qnice_save;
+   qnice_ss_saved_o <= qnice_saved;
 
    qnice_proc : process (qnice_clk_i)
+      variable slot_v : natural range 0 to 3;
    begin
       if falling_edge(qnice_clk_i) then          -- QNICE devices: writes on the falling edge
+         qnice_save  <= '0';
+         qnice_saved <= '0';
+
+         -- a new status: a successful save goes to ss_file (check record, write-back)
+         if qnice_status(20) /= qnice_seen then
+            qnice_seen <= qnice_status(20);
+            if qnice_status(17 downto 16) = "01" then
+               qnice_saved <= '1';
+               qnice_slot  <= to_integer(unsigned(qnice_status(19 downto 18)));
+            end if;
+         end if;
+
+         -- a command: a load of a slot that is empty or of another game is refused at once
          if qnice_sel_i = '1' and qnice_ce_i = '1' and qnice_we_i = '1' and
             qnice_addr_i(1 downto 0) = "00" and qnice_busy = '0' then
-            qnice_cmd <= (not qnice_cmd(4)) & qnice_data_i(5 downto 4) & qnice_data_i(1 downto 0);
+            slot_v := to_integer(unsigned(qnice_data_i(5 downto 4)));
+            qnice_rslot <= qnice_data_i(5 downto 4);
+            if qnice_data_i(1 downto 0) = "10" and qnice_ss_valid_i(slot_v) = '0' then
+               qnice_refused <= "011";
+            elsif qnice_data_i(1 downto 0) = "10" and qnice_ss_same_i(slot_v) = '0' then
+               qnice_refused <= "100";
+            else
+               qnice_refused <= "000";
+               qnice_cmd     <= (not qnice_cmd(4)) & qnice_data_i(5 downto 4) & qnice_data_i(1 downto 0);
+               if qnice_data_i(1 downto 0) = "01" then
+                  qnice_save <= '1';
+                  qnice_slot <= slot_v;
+               end if;
+            end if;
          end if;
       end if;
    end process qnice_proc;
 
-   qnice_data_o <= qnice_busy & "000000000" & qnice_status(19 downto 18) & "00" & qnice_status(17 downto 16)
+   qnice_data_o <= qnice_busy & "000000000" & qnice_rslot & '0' & qnice_refused
+                      when qnice_addr_i(1 downto 0) = "00" and qnice_refused /= "000" else
+                   qnice_busy & "000000000" & qnice_status(19 downto 18) & "00" & qnice_status(17 downto 16)
                       when qnice_addr_i(1 downto 0) = "00" else
+                   x"0000"
+                      when qnice_addr_i(1 downto 0) = "01" and qnice_refused /= "000" else
                    qnice_status(15 downto 0)
                       when qnice_addr_i(1 downto 0) = "01" else
                    x"0000";
@@ -384,11 +443,7 @@ begin
                end if;
          end case;
 
-         -- the slots to make empty: all at the end of a cartridge download, one before a save
-         download_d <= main_download_i;
-         if download_d = '1' and main_download_i = '0' then
-            mask := "1111";
-         end if;
+         -- the slot to make empty before a save
          if ctl = C_IDLE and main_cmd(4) /= main_cmd_tog and main_cmd(1 downto 0) = "01" then
             mask(to_integer(unsigned(main_cmd(3 downto 2)))) := '1';
          end if;

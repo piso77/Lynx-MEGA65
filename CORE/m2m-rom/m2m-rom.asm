@@ -86,12 +86,16 @@ SUBMENU_SUMMARY XOR     R8, R8                  ; R8 = 0 = no custom string
 ;   R8: 0=do not filter file, i.e. show file
 ; Lynx: in the context of loading a file, show only cartridges: *.LNX and
 ; *.LYX, and BS93 homebrew (*.O). Folders are always shown.
+; P4: for the states file (the only virtual drive): only *.SAV.
 FILTER_FILES    INCRB
                 MOVE    R9, R0                  ; R0: save R9
 
                 CMP     1, R9                   ; do not filter directories
                 RBRA    _FF_SHOW, Z
-                CMP     CTX_LOAD_ROM, R10       ; only filter in this context
+                MOVE    LYNX_EXT_SAV, R9
+                CMP     CTX_MOUNT_DISKIMG, R10  ; the states file?
+                RBRA    _FF_LAST, Z
+                CMP     CTX_LOAD_ROM, R10       ; only filter in these contexts
                 RBRA    _FF_SHOW, !Z
 
                 MOVE    LYNX_EXT_LNX, R9
@@ -101,7 +105,7 @@ FILTER_FILES    INCRB
                 RSUB    M2M$CHK_EXT, 1
                 RBRA    _FF_SHOW, C
                 MOVE    LYNX_EXT_O, R9
-                RSUB    M2M$CHK_EXT, 1
+_FF_LAST        RSUB    M2M$CHK_EXT, 1
                 RBRA    _FF_SHOW, C
                 MOVE    1, R8                   ; filter it
                 RBRA    _FF_RET, 1
@@ -132,10 +136,10 @@ _FF_RET         MOVE    R0, R9
 ; and the 64 bytes of a .lnx header, 524352 bytes (0x0008:0040). The device
 ; checks it again, exactly: 512 KB for a file without the header. Empty files
 ; are rejected, too.
+; P4: the states file (the only virtual drive) must have exactly 512 KB, the
+; four slots: with another size it is not mounted and the savestates stay in
+; memory only.
 PREP_LOAD_IMAGE INCRB
-
-                CMP     CTX_LOAD_ROM, R9
-                RBRA    _PLI_OK, !Z
 
                 MOVE    R8, R0
                 ADD     FAT32$FDH_SIZE_LO, R0
@@ -143,6 +147,12 @@ PREP_LOAD_IMAGE INCRB
                 MOVE    R8, R1
                 ADD     FAT32$FDH_SIZE_HI, R1
                 MOVE    @R1, R1                 ; R1: size, high word
+
+                CMP     CTX_MOUNT_DISKIMG, R9   ; the states file?
+                RBRA    _PLI_SS, Z
+                CMP     CTX_LOAD_ROM, R9
+                RBRA    _PLI_OK, !Z
+
                 CMP     0, R1                   ; empty file?
                 RBRA    _PLI_LIMIT, !Z
                 CMP     0, R0
@@ -159,6 +169,14 @@ _PLI_BIG        MOVE    1, R8
                 RBRA    _PLI_RET, 1
 _PLI_EMPTY      MOVE    1, R8
                 MOVE    LYNX_S_EMPTY, R9
+                RBRA    _PLI_RET, 1
+
+_PLI_SS         CMP     0, R0                   ; 0x0008:0000 bytes?
+                RBRA    _PLI_SSBAD, !Z
+                CMP     LYNX_SS_SIZE_HI, R1
+                RBRA    _PLI_OK, Z
+_PLI_SSBAD      MOVE    1, R8
+                MOVE    LYNX_S_SS_SIZE, R9
                 RBRA    _PLI_RET, 1
 
 _PLI_OK         XOR     R8, R8                  ; OK, image type 0
@@ -205,6 +223,7 @@ _UNL_EJECT      RSUB    CRTROM_M_UNLD, 1
 ; Lynx: the Shell has streamed the boot ROM (C_CRTROMS_AUTO in globals.vhd)
 ; into the boot RAM of the core, if it is on the SD card. Without it only
 ; BS93 homebrew runs: tell the user once, then continue.
+; P4: first the states file /lynx/states.sav is mounted (LYNX_SS_AUTO).
 PREP_START      INCRB
 
                 ; Apply the saved HDMI Filter selection (from C16-MEGA65 V2.1):
@@ -213,6 +232,10 @@ PREP_START      INCRB
                 ; M2M$CFM_DATA; the default in config.vhd is Scanlines, the
                 ; same pair as the framework default.
                 RSUB    LOAD_HDMI_FILTER, 1
+
+                MOVE    LYNX_SS_AUTO, R8        ; P4: the states file, in an
+                XOR     R9, R9                  ; invisible menu session
+                RSUB    SC$SESSION, 1
 
                 MOVE    CRTROM_AUT_LDF, R0      ; boot ROM on the SD card?
                 ADD     LYNX_AUTO_BOOT, R0
@@ -223,6 +246,95 @@ PREP_START      INCRB
 
 _MPS_RET        XOR     R8, R8
                 XOR     R9, R9
+                DECRB
+                RET
+
+; LYNX_SS_AUTO: mount the states file /lynx/states.sav (P4)
+;
+; As PCE_BRAM_AUTO of PCE-MEGA65 P2B: runs once at the start inside the
+; invisible menu session of PREP_START (SC$SESSION): HANDLE_MOUNTING mounts the
+; file as drive 0 just as if the user had picked it on the menu line States
+; file (preselected file, HM_PRESELECT, like VD_NEXT_DISK in vdrives.asm), and
+; the line shows it as mounted. Without an SD card, without the file or with
+; a file of another size nothing happens and nothing is shown: the savestates
+; stay in memory, as in P3, until the user picks a file in the menu. The
+; checks below keep HANDLE_MOUNTING away from its error windows, which wait
+; for a key, and from its FATAL error for a preselected file that cannot be
+; opened. The folder /lynx becomes the active directory of HANDLE_DEV first:
+; the name in the menu line is the preselected name, states.sav.
+;
+; Input:  R8: the argument of SC$SESSION (unused)
+; Output: R8: 0 = mounted, 1 = not (no SD card, no usable file, not mounted)
+;         R9 .. R12: not preserved (SC$IN_SESSION restores them)
+LYNX_SS_AUTO    INCRB
+                MOVE    1, R6                   ; R6: result: not mounted
+
+                ; the SD card of HANDLE_DEV, as in HANDLE_MOUNTING: after a
+                ; change of the card it needs a new mount
+                MOVE    SD_CHANGED, R0
+                CMP     0, @R0
+                RBRA    _LSA_MNT, Z
+                MOVE    0, @R0
+                MOVE    HANDLE_DEV, R0
+                MOVE    0, @R0
+                RSUB    FB_RE_INIT, 1
+_LSA_MNT        MOVE    HANDLE_DEV, R8
+                CMP     0, @R8                  ; SD card mounted already?
+                RBRA    _LSA_CD, !Z             ; yes
+                RSUB    WAIT_FOR_SD, 1
+                MOVE    1, R9                   ; partition 1
+                SYSCALL(f32_mnt_sd, 1)
+                MOVE    VD_SDGEN, R0            ; a new mount of the card
+                ADD     1, @R0
+                CMP     0, R9                   ; R9: error code, 0 = OK
+                RBRA    _LSA_CD, Z
+                MOVE    HANDLE_DEV, R0          ; failed: not mounted
+                MOVE    0, @R0
+                RBRA    _LSA_RET, 1
+
+                ; /lynx/states.sav with exactly 512 KB?
+_LSA_CD         MOVE    HANDLE_DEV, R8
+                MOVE    LYNX_SS_DIR, R9
+                XOR     R10, R10                ; separator: /
+                SYSCALL(f32_cd, 1)              ; R9: error code, 0 = OK
+                CMP     0, R9
+                RBRA    _LSA_RET, !Z
+                MOVE    HANDLE_DEV, R8
+                MOVE    _DIRBR_FH, R9           ; the scratch file handle
+                MOVE    LYNX_SS_FILE, R10
+                XOR     R11, R11
+                SYSCALL(f32_fopen, 1)           ; R10: error code, 0 = OK
+                CMP     0, R10
+                RBRA    _LSA_RET, !Z
+                MOVE    R9, R8                  ; R8: file handle
+                MOVE    CTX_MOUNT_DISKIMG, R9
+                MOVE    LYNX_OPTM_G_SS_FILE, R10
+                RSUB    PREP_LOAD_IMAGE, 1
+                CMP     0, R8
+                RBRA    _LSA_RET, !Z
+
+                ; mount it like a file picked in the file browser
+                MOVE    HM_PRESELECT, R0
+                MOVE    LYNX_SS_FILE, @R0
+                XOR     R8, R8                  ; R8: drive 0
+                XOR     R9, R9                  ; R9: no Space
+                XOR     R10, R10                ; R10: virtual drive mode
+                RSUB    HANDLE_MOUNTING, 1
+                MOVE    0, @R0                  ; the preselection is used up
+                XOR     R8, R8
+                RSUB    VD_MOUNTED, 1           ; Carry = 1: the drive is mounted
+                RBRA    _LSA_RET, !C
+
+                ; select the menu line and set its menu bit, as the menu does
+                ; for a mount by the user
+                RSUB    VD_MENGRP, 1            ; R9: menu index of the drive
+                RBRA    _LSA_RET, !C
+                MOVE    R9, R8
+                MOVE    1, R9
+                RSUB    M2M$FORCE_MENU, 1
+                XOR     R6, R6                  ; R6: result: mounted
+
+_LSA_RET        MOVE    R6, R8
                 DECRB
                 RET
 
@@ -333,8 +445,13 @@ OSM_SEL_PRE     INCRB
 ; Savestates (P3): the core saves and loads its state itself, into four slots
 ; in the HyperRAM (../vhdl/lynx_savestate.vhd, device LYNX_SS_DEV): register 0
 ; takes a command (bits 1:0 = 1 save, 2 load; bits 5:4 = slot) and gives the
-; status (bit 15 = busy, bits 1:0 = result: 0 failed, 1 saved, 2 loaded,
-; 3 empty slot), register 1 the time of the last command in microseconds.
+; status (bit 15 = busy, bits 2:0 = result: 0 failed, 1 saved, 2 loaded,
+; 3 empty slot, 4 a slot of another game (P4)), register 1 the time of the
+; last command in microseconds.
+; P4: the slots are the mount buffer of the states file (drive 0,
+; ../vhdl/ss_file.vhd): after a save LYNX_SS_RUN marks the 131 sectors of the
+; slot (the state and its check record) for the write-back of the Shell
+; (M2M/rom/vdsector.asm) and sets the dirty flag of the drive.
 ; ----------------------------------------------------------------------------
 
 ; LYNX_SS_RUN: run a save or a load in the core and wait for its end (a save
@@ -342,7 +459,8 @@ OSM_SEL_PRE     INCRB
 ;
 ; Input:  R8: LYNX_SS_SAVE or LYNX_SS_LOAD
 ;         R9: slot (0 .. 3)
-; Output: R8: result: 0 = failed, 1 = saved, 2 = loaded, 3 = the slot is empty
+; Output: R8: result: 0 = failed, 1 = saved, 2 = loaded, 3 = the slot is empty,
+;             4 = the slot is of another game
 ;         R9: time in microseconds (65535: 65 ms or more)
 LYNX_SS_RUN     SYSCALL(enter, 1)
                 MOVE    R8, R4                  ; R4: operation
@@ -365,7 +483,7 @@ LYNX_SS_RUN     SYSCALL(enter, 1)
                 MOVE    R8, R3                  ; R3: no answer
 
                 MOVE    @R2, R8                 ; R8: result
-                AND     3, R8
+                AND     7, R8
                 CMP     0, R3
                 RBRA    _LSR_TIME, Z
                 XOR     R8, R8                  ; no answer: failed
@@ -373,7 +491,30 @@ _LSR_TIME       MOVE    R2, R3
                 ADD     1, R3
                 MOVE    @R3, R9                 ; R9: time in microseconds
 
-                MOVE    R6, @R0                 ; restore device and window
+                ; P4: a saved slot goes to the states file, if one is mounted:
+                ; its sectors from slot * 128 KB on (VDS_MARK takes at most
+                ; 65535 bytes: two halves), then the dirty flag
+                CMP     1, R8                   ; saved?
+                RBRA    _LSR_RESTORE, !Z
+                MOVE    R8, R2                  ; R2, R3: the result
+                MOVE    R9, R3
+                XOR     R8, R8                  ; drive 0
+                RSUB    VD_MOUNTED, 1           ; Carry = 1: a file is mounted
+                RBRA    _LSR_KEEP, !C
+                XOR     R9, R9                  ; R10|R9: slot * 0x0002:0000
+                MOVE    R5, R10
+                ADD     R10, R10
+                MOVE    LYNX_SS_HALF, R11
+                RSUB    VDS_MARK, 1
+                ADD     R11, R9                 ; the second half
+                RSUB    VDS_MARK, 1
+                MOVE    VD_CACHE_DIRTY, R9
+                MOVE    1, R10
+                RSUB    VD_DRV_WRITE, 1
+_LSR_KEEP       MOVE    R2, R8
+                MOVE    R3, R9
+
+_LSR_RESTORE    MOVE    R6, @R0                 ; restore device and window
                 MOVE    R7, @R1
                 MOVE    R8, @--SP               ; return R8 and R9 through leave
                 MOVE    R9, @--SP
@@ -421,7 +562,8 @@ _LSS_RET        MOVE    R0, R8
                 RET
 
 ; LYNX_SS_TOAST: show the result of a savestate key for one second, e.g.
-; "Saved to slot 1 (2.9 ms)", "Loaded slot 2 (4.4 ms)", "Slot 3 is empty"
+; "Saved to slot 1 (2.9 ms)", "Loaded slot 2 (4.4 ms)", "Slot 3 is empty",
+; "Slot 4 is from another game" (P4)
 ;
 ; Input:  R8: result (LYNX_SS_RUN), R9: time in microseconds, R10: slot
 ; Output: all registers unchanged
@@ -442,17 +584,21 @@ LYNX_SS_TOAST   SYSCALL(enter, 1)
                 RBRA    _LST_SAVED, Z
                 CMP     2, R1
                 RBRA    _LST_LOADED, Z
+                MOVE    LYNX_S_SS_EMPTY, R6
                 CMP     3, R1
-                RBRA    _LST_EMPTY, Z
+                RBRA    _LST_SLOT, Z
+                MOVE    LYNX_S_SS_OTHER, R6
+                CMP     4, R1
+                RBRA    _LST_SLOT, Z
                 MOVE    LYNX_S_SS_FAIL, R8      ; no answer from the core
                 RSUB    SC$MSG_START, 1
                 RBRA    _LST_SHOW, 1
 
-_LST_EMPTY      MOVE    LYNX_S_SS_SLOT, R8      ; "Slot 3 is empty"
-                RSUB    SC$MSG_START, 1
+_LST_SLOT       MOVE    LYNX_S_SS_SLOT, R8      ; Slot 3 is empty, Slot 4 is
+                RSUB    SC$MSG_START, 1         ; from another game
                 MOVE    R5, R8
                 RSUB    SC$MSG_ADD, 1
-                MOVE    LYNX_S_SS_EMPTY, R8
+                MOVE    R6, R8
                 RSUB    SC$MSG_ADD, 1
                 RBRA    _LST_SHOW, 1
 
@@ -796,6 +942,15 @@ LYNX_S_SS_ZERO  .ASCII_W "0."
 LYNX_S_SS_DOT   .ASCII_W "."
 LYNX_S_SS_DIGIT0 .ASCII_W "0"
 
+; the states file (P4): drive 0, four slots of 128 KB
+LYNX_SS_SIZE_HI .EQU    0x0008                  ; 512 KB = 0x0008:0000
+LYNX_SS_HALF    .EQU    33536                   ; 2 * 33536 = 131 sectors of a slot
+LYNX_SS_DIR     .ASCII_W "/lynx"
+LYNX_SS_FILE    .ASCII_W "states.sav"
+LYNX_S_SS_OTHER .ASCII_W " is from another game"
+LYNX_S_SS_SIZE  .ASCII_W "\n\nThe states file must have\n512 KB (524288 bytes).\n"
+LYNX_EXT_SAV    .ASCII_W ".SAV"
+
 LYNX_EXT_LNX    .ASCII_W ".LNX"
 LYNX_EXT_LYX    .ASCII_W ".LYX"
 LYNX_EXT_O      .ASCII_W ".O"
@@ -830,26 +985,26 @@ END_OF_ROM      .DW 0
 ; The On-Screen-Menu uses the heap for several data structures. This heap
 ; is located before the main system heap in memory.
 ; You need to deduct MENU_HEAP_SIZE from the actual heap size below.
-; Example: If your HEAP_SIZE would be 30208, then you write 30208-2592=27616
+; Example: If your HEAP_SIZE would be 30208, then you write 30208-2656=27552
 ; instead, but when doing the sanity check calculations, you use 30208
 ;
-; 2592 words comfortably fit the current menu: 145 items, 10 submenus and a
-; 1499-character OPTM_ITEMS string give budget 1 = 22 + 1499 + 4*145 = 2101
+; 2656 words comfortably fit the current menu: 147 items, 10 submenus and a
+; 1518-character OPTM_ITEMS string give budget 1 = 22 + 1518 + 4*147 = 2128
 ; words (record header + item string + the groups/stdsel/lines/dependency
 ; arrays, one word per item each). Budget 2 = (2 * VDRIVES_NUM + submenus +
-; CRTROM_MAN_NUM) * OSM width = 11 x 26 = 286 words for the "%s" replacement
+; CRTROM_MAN_NUM) * OSM width = 13 x 26 = 338 words for the "%s" replacement
 ; strings and one parking slot per virtual drive (see HELP_MENU). It does
 ; NOT depend on the item count: it grows by one OSM width (26 words) per
 ; submenu and per manually loadable CRT/ROM and by two OSM widths per virtual
-; drive. Peak use is 2101 + 286 = 2387, leaving 205 words of headroom (see
+; drive. Peak use is 2128 + 338 = 2466, leaving 190 words of headroom (see
 ; LOG_HEAP1/LOG_HEAP2 on the serial console for the live numbers). Keep this
 ; as small as it safely can be: every word reserved here is one word less
 ; for the (sorted) file browser heap. Cross-check with
 ; "python3 M2M/rom/tests/menu_test.py verify".
 ;
 ; The OPTM_ITEMS string is read through a 4K window of config.vhd, so it must
-; stay below 4096 characters (1499 now).
-MENU_HEAP_SIZE  .EQU 2592
+; stay below 4096 characters (1518 now).
+MENU_HEAP_SIZE  .EQU 2656
 
 #ifndef RELEASE
 
@@ -857,14 +1012,14 @@ MENU_HEAP_SIZE  .EQU 2592
 ; this needs to be the last variable before the monitor variables as it is
 ; only defined as "BLOCK 1" to avoid a large amount of null-values in
 ; the ROM file
-HEAP_SIZE       .EQU 4576                       ; 7168 - 2592 = 4576
+HEAP_SIZE       .EQU 4512                       ; 7168 - 2656 = 4512
 HEAP            .BLOCK 1
 
 ; in RELEASE mode: 27k of heap which leads to a better user experience when
 ; it comes to folders with a lot of files
 #else
 
-HEAP_SIZE       .EQU 27616                      ; 30208 - 2592 = 27616
+HEAP_SIZE       .EQU 27552                      ; 30208 - 2656 = 27552
 HEAP            .BLOCK 1
 
 ; The monitor variables use 22 words, round to 32 for being safe and subtract
@@ -873,11 +1028,11 @@ HEAP            .BLOCK 1
 ; The stack starts at 0xFEE0 (search var VAR$STACK_START in m2m-rom.lis to
 ; calculate the address). To see, if there is enough room for the stack
 ; given the HEAP_SIZE do this calculation: Add 30208 words to HEAP which
-; is currently 0x829D and subtract the result from 0xFEE0. This yields
-; currently a stack size of 1603, which is more than 1.5k words, and therefore
+; is currently 0x8298 and subtract the result from 0xFEE0. This yields
+; currently a stack size of 1608, which is more than 1.5k words, and therefore
 ; sufficient for this program.
 ; Mind the menu: OPTM_RUN and OPTM_SHOW each reserve one stack word per menu
-; line (145 lines today), so a much larger menu needs a larger stack.
+; line (147 lines today), so a much larger menu needs a larger stack.
 
                 .ORG    0xFEE0                  ; @TODO: automate calculation
 #endif

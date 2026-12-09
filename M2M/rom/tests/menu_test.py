@@ -484,7 +484,7 @@ V6_DEPS = {
 # CORE_C_MENU) the same way and run "python3 menu_test.py verify".
 # ---------------------------------------------------------------------------
 
-CORE_G = dict(CART=1, ORIENT=2, DOUBLE=3, BLEND=4, BUFFER=5, SYNC60=6, FPS=7, TURBO=8, FFSPEED=9, FFSOUND=10, PAUSE=11, IMPROVE_AUDIO=12, SS_SLOT=13, SS_SAVE=14, SS_LOAD=15, HDMI_MODES=16, HDMI_DVI=18, HDMI_FILTER=19, HDMI_ZOOM=20, VGA_MODES=21, OSM_MODE=22, ABOUT_HELP=23, VOLUME=31, STEREO_MIX=32)
+CORE_G = dict(CART=1, ORIENT=2, DOUBLE=3, BLEND=4, BUFFER=5, SYNC60=6, FPS=7, TURBO=8, FFSPEED=9, FFSOUND=10, PAUSE=11, IMPROVE_AUDIO=12, SS_SLOT=13, SS_SAVE=14, SS_LOAD=15, SS_FILE=24, HDMI_MODES=16, HDMI_DVI=18, HDMI_FILTER=19, HDMI_ZOOM=20, VGA_MODES=21, OSM_MODE=22, ABOUT_HELP=23, VOLUME=31, STEREO_MIX=32)
 
 # the radio groups whose index is the value of status bits of upstream's
 # CONF_STR (AtariLynx.sv): orientation status[11:10], flickerblend
@@ -508,6 +508,8 @@ CORE_MENU = [
     ('',                           None,          ['LINE']),
     (' Save state  (F9)',          'SS_SAVE',     ['SINGLESEL']),
     (' Load state  (F13)',         'SS_LOAD',     ['SINGLESEL']),
+    ('',                           None,          ['LINE']),
+    (' States file:%s',            'SS_FILE',     ['MOUNT_DRV']),
     ('',                           None,          ['LINE']),
     (' Back to main menu',         None,          CLOSE),
     ('',                           None,          ['LINE']),
@@ -4309,9 +4311,9 @@ def run():
 # ---------------------------------------------------------------------------
 
 # the lines of m2m-rom.asm that the heap mutants below edit
-_MHS = "MENU_HEAP_SIZE  .EQU 2592"
-_HS_DBG = "HEAP_SIZE       .EQU 4576                       ; 7168 - 2592 = 4576"
-_HS_REL = "HEAP_SIZE       .EQU 27616                      ; 30208 - 2592 = 27616"
+_MHS = "MENU_HEAP_SIZE  .EQU 2656"
+_HS_DBG = "HEAP_SIZE       .EQU 4512                       ; 7168 - 2656 = 4512"
+_HS_REL = "HEAP_SIZE       .EQU 27552                      ; 30208 - 2656 = 27552"
 
 
 def _heap_sizes(mhs):
@@ -4420,20 +4422,20 @@ MUTANTS = [
     # the Lynx menu: edits of config.vhd and mega65.vhd, which only "verify"
     # reads (fifth element: the gate that must catch them)
     ("mega65.vhd  C_MENU_VOLUME_100 one line too low", _MEGA,
-     "constant C_MENU_VOLUME_100             : natural := 52;",
-     "constant C_MENU_VOLUME_100             : natural := 53;", "verify"),
+     "constant C_MENU_VOLUME_100             : natural := 54;",
+     "constant C_MENU_VOLUME_100             : natural := 55;", "verify"),
     ("mega65.vhd  C_MENU_VOLUME one line too short", _MEGA,
-     "subtype  C_MENU_VOLUME is natural range 72 downto 52;",
-     "subtype  C_MENU_VOLUME is natural range 71 downto 52;", "verify"),
+     "subtype  C_MENU_VOLUME is natural range 74 downto 54;",
+     "subtype  C_MENU_VOLUME is natural range 73 downto 54;", "verify"),
     ("mega65.vhd  C_MENU_FF_133 points to 400%", _MEGA,
-     "constant C_MENU_FF_133                 : natural := 41;",
-     "constant C_MENU_FF_133                 : natural := 40;", "verify"),
+     "constant C_MENU_FF_133                 : natural := 43;",
+     "constant C_MENU_FF_133                 : natural := 42;", "verify"),
     ("mega65.vhd  C_MENU_ORIENT_VERT180 points to the line below the group", _MEGA,
-     "constant C_MENU_ORIENT_VERT180         : natural := 21;",
-     "constant C_MENU_ORIENT_VERT180         : natural := 22;", "verify"),
+     "constant C_MENU_ORIENT_VERT180         : natural := 23;",
+     "constant C_MENU_ORIENT_VERT180         : natural := 24;", "verify"),
     ("mega65.vhd  C_MENU_HDMI_FLT_SCANLINES points to CRT (S-Video)", _MEGA,
-     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 108;",
-     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 109;", "verify"),
+     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 110;",
+     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 111;", "verify"),
     ("config.vhd  Scanlines is not the default filter", _CFG,
      "OPTM_G_HDMI_FILTER + OPTM_G_STDSEL,", "OPTM_G_HDMI_FILTER,", "verify"),
     ("config.vhd  Cartridge only for Horz (a fatal 0002 on the hardware)", _CFG,
@@ -4469,37 +4471,37 @@ MUTANTS = [
     for desc, old, new in (
         ("H1  the sizes of a menu heap that is too small (2304 / 27904 / 4864)",
          (_MHS, _HS_DBG, _HS_REL), _heap_sizes(2304)),
-        ("H2  HEAP_SIZE 27680 with MENU_HEAP_SIZE 2592 (into the stack area)",
+        ("H2  HEAP_SIZE 27616 with MENU_HEAP_SIZE 2656 (into the stack area)",
          _HS_REL,
-         "HEAP_SIZE       .EQU 27680                      ; 30208 - 2592 = 27616"),
-        ("H3  MENU_HEAP_SIZE 2548, consistent everywhere (161 words headroom)",
+         "HEAP_SIZE       .EQU 27616                      ; 30208 - 2656 = 27552"),
+        ("H3  MENU_HEAP_SIZE 2627, consistent everywhere (161 words headroom)",
          (_MHS, _HS_DBG, _HS_REL,
-          "write 30208-2592=27616", "; 2592 words comfortably fit",
-          "leaving 205 words of"),
-         _heap_sizes(2548) + (
-          "write 30208-2548=27660", "; 2548 words comfortably fit",
+          "write 30208-2656=27552", "; 2656 words comfortably fit",
+          "leaving 190 words of"),
+         _heap_sizes(2627) + (
+          "write 30208-2627=27581", "; 2627 words comfortably fit",
           "leaving 161 words of")),
-        ("H4  MENU_HEAP_SIZE 2564, consistent everywhere (177 words headroom)",
+        ("H4  MENU_HEAP_SIZE 2643, consistent everywhere (177 words headroom)",
          (_MHS, _HS_DBG, _HS_REL,
-          "write 30208-2592=27616", "; 2592 words comfortably fit",
-          "leaving 205 words of"),
-         _heap_sizes(2564) + (
-          "write 30208-2564=27644", "; 2564 words comfortably fit",
+          "write 30208-2656=27552", "; 2656 words comfortably fit",
+          "leaving 190 words of"),
+         _heap_sizes(2643) + (
+          "write 30208-2643=27565", "; 2643 words comfortably fit",
           "leaving 177 words of")),
-        ("H5  HEAP_SIZE of the branch without RELEASE left at 4736 (P2)",
+        ("H5  HEAP_SIZE of the branch without RELEASE left at 4576 (P3)",
          _HS_DBG,
-         "HEAP_SIZE       .EQU 4736                       ; 7168 - 2592 = 4576"),
+         "HEAP_SIZE       .EQU 4576                       ; 7168 - 2656 = 4512"),
         ("H6  stale line count in the comment at the stack",
-         "; line (145 lines today),", "; line (144 lines today),"),
+         "; line (147 lines today),", "; line (146 lines today),"),
         ("H7  stale submenu count in the comment above MENU_HEAP_SIZE",
-         "145 items, 10 submenus and a", "145 items, 9 submenus and a"),
+         "147 items, 10 submenus and a", "147 items, 9 submenus and a"),
         ("H8  stale item count in the comment above MENU_HEAP_SIZE",
-         "fit the current menu: 145 items", "fit the current menu: 144 items"),
+         "fit the current menu: 147 items", "fit the current menu: 146 items"),
         ("H9  stale length of OPTM_ITEMS in the comment above MENU_HEAP_SIZE",
-         "(1499 now)", "(1509 now)"),
+         "(1518 now)", "(1528 now)"),
         ("H10 stale peak in the comment above MENU_HEAP_SIZE",
-         "Peak use is 2101 + 286 = 2387, leaving 205",
-         "Peak use is 2111 + 286 = 2397, leaving 195"),
+         "Peak use is 2128 + 338 = 2466, leaving 190",
+         "Peak use is 2138 + 338 = 2476, leaving 180"),
     )
 ]
 
