@@ -16,6 +16,7 @@ library work;
    use work.globals.all;
    use work.types_pkg.all;
    use work.video_modes_pkg.all;
+   use work.pad_pkg.all;
 
 library xpm;
    use xpm.vcomponents.all;
@@ -249,51 +250,65 @@ architecture synthesis of mega65_core is
    constant C_MENU_SS_SLOT4               : natural := 9;
    constant C_MENU_SS_SAVE                : natural := 11;
    constant C_MENU_SS_LOAD                : natural := 12;
-   constant C_MENU_ORIENT_HORZ            : natural := 21;
-   constant C_MENU_ORIENT_VERT            : natural := 22;
-   constant C_MENU_ORIENT_VERT180         : natural := 23;
-   constant C_MENU_DOUBLE                 : natural := 26;
-   constant C_MENU_BLEND_OFF              : natural := 30;
-   constant C_MENU_BLEND_2                : natural := 31;
-   constant C_MENU_BLEND_3                : natural := 32;
-   constant C_MENU_BUFFER                 : natural := 35;
-   constant C_MENU_SYNC60                 : natural := 36;
-   constant C_MENU_FPS                    : natural := 37;
-   constant C_MENU_TURBO                  : natural := 38;
-   constant C_MENU_FF_400                 : natural := 42;
-   constant C_MENU_FF_133                 : natural := 43;
-   constant C_MENU_FF_160                 : natural := 44;
-   constant C_MENU_FF_200                 : natural := 45;
-   constant C_MENU_FF_SOUND               : natural := 48;
-   constant C_MENU_PAUSE                  : natural := 49;
-   constant C_MENU_IMPROVE_AUDIO          : natural := 50;
-   constant C_MENU_VOLUME_100             : natural := 54;
-   constant C_MENU_STEREO_MIX_FULL        : natural := 79;
-   constant C_MENU_STEREO_MIX_WIDE        : natural := 80;
-   constant C_MENU_STEREO_MIX_NARROW      : natural := 81;
-   constant C_MENU_STEREO_MIX_MONO        : natural := 82;
-   constant C_MENU_HDMI_16_9_50           : natural := 93;
-   constant C_MENU_HDMI_16_9_60           : natural := 94;
-   constant C_MENU_HDMI_4_3_50            : natural := 95;
-   constant C_MENU_HDMI_5_4_50            : natural := 96;
-   constant C_MENU_HDMI_640_60            : natural := 97;
-   constant C_MENU_HDMI_720_5994          : natural := 98;
-   constant C_MENU_HDMI_800_60            : natural := 99;
-   constant C_MENU_HDMI_DVI               : natural := 101;
-   constant C_MENU_HDMI_FLT_NO_FILTER     : natural := 105;
-   constant C_MENU_HDMI_FLT_SHARP         : natural := 106;
-   constant C_MENU_HDMI_FLT_BICUBIC       : natural := 107;
-   constant C_MENU_HDMI_FLT_SMOOTH        : natural := 108;
-   constant C_MENU_HDMI_FLT_LANCZOS       : natural := 109;
-   constant C_MENU_HDMI_FLT_SCANLINES     : natural := 110;
-   constant C_MENU_HDMI_FLT_CRT_SVIDEO    : natural := 111;
-   constant C_MENU_HDMI_FLT_CRT_COMPOSITE : natural := 112;
-   constant C_MENU_HDMI_ZOOM              : natural := 117;
-   constant C_MENU_VGA_STD                : natural := 121;
-   constant C_MENU_VGA_15KHZHSVS          : natural := 125;
-   constant C_MENU_VGA_15KHZCS            : natural := 126;
-   subtype  C_MENU_VOLUME is natural range 74 downto 54;  -- " 100%" (C_MENU_VOLUME_100) downto " 0%"
-   subtype  c_menu_osm_scaling is natural range 140 downto 132;  -- menu lines " 50%" downto " 100%"
+   constant C_MENU_ORIENT_HORZ            : natural := 201;
+   constant C_MENU_ORIENT_VERT            : natural := 202;
+   constant C_MENU_ORIENT_VERT180         : natural := 203;
+   constant C_MENU_DOUBLE                 : natural := 206;
+   constant C_MENU_BLEND_OFF              : natural := 210;
+   constant C_MENU_BLEND_2                : natural := 211;
+   constant C_MENU_BLEND_3                : natural := 212;
+   constant C_MENU_BUFFER                 : natural := 215;
+   constant C_MENU_SYNC60                 : natural := 216;
+   constant C_MENU_FPS                    : natural := 217;
+   constant C_MENU_TURBO                  : natural := 218;
+   constant C_MENU_FF_400                 : natural := 222;
+   constant C_MENU_FF_133                 : natural := 223;
+   constant C_MENU_FF_160                 : natural := 224;
+   constant C_MENU_FF_200                 : natural := 225;
+   constant C_MENU_FF_SOUND               : natural := 228;
+   constant C_MENU_PAUSE                  : natural := 229;
+   constant C_MENU_IMPROVE_AUDIO          : natural := 230;
+   constant C_MENU_VOLUME_100             : natural := 234;
+   constant C_MENU_STEREO_MIX_FULL        : natural := 259;
+   constant C_MENU_STEREO_MIX_WIDE        : natural := 260;
+   constant C_MENU_STEREO_MIX_NARROW      : natural := 261;
+   constant C_MENU_STEREO_MIX_MONO        : natural := 262;
+   constant C_MENU_HDMI_16_9_50           : natural := 273;
+   constant C_MENU_HDMI_16_9_60           : natural := 274;
+   constant C_MENU_HDMI_4_3_50            : natural := 275;
+   constant C_MENU_HDMI_5_4_50            : natural := 276;
+   constant C_MENU_HDMI_640_60            : natural := 277;
+   constant C_MENU_HDMI_720_5994          : natural := 278;
+   constant C_MENU_HDMI_800_60            : natural := 279;
+   constant C_MENU_HDMI_DVI               : natural := 281;
+   constant C_MENU_HDMI_FLT_NO_FILTER     : natural := 285;
+   constant C_MENU_HDMI_FLT_SHARP         : natural := 286;
+   constant C_MENU_HDMI_FLT_BICUBIC       : natural := 287;
+   constant C_MENU_HDMI_FLT_SMOOTH        : natural := 288;
+   constant C_MENU_HDMI_FLT_LANCZOS       : natural := 289;
+   constant C_MENU_HDMI_FLT_SCANLINES     : natural := 290;
+   constant C_MENU_HDMI_FLT_CRT_SVIDEO    : natural := 291;
+   constant C_MENU_HDMI_FLT_CRT_COMPOSITE : natural := 292;
+   constant C_MENU_HDMI_ZOOM              : natural := 297;
+   constant C_MENU_VGA_STD                : natural := 301;
+   constant C_MENU_VGA_15KHZHSVS          : natural := 305;
+   constant C_MENU_VGA_15KHZCS            : natural := 306;
+   -- P4 step 2 (padkit): the first line of each list of the Controls submenu
+   constant C_MENU_PAD1_1BTN              : natural := 23;   -- 6 stick types of port 1 (STICK_* of pad_pkg.vhd)
+   constant C_MENU_PAD2_1BTN              : natural := 34;   -- and of port 2
+   constant C_MENU_MAP_FIRE_A             : natural := 46;   -- 6 entries: A, B, Option 1, Option 2, Pause, Nothing
+   constant C_MENU_MAP_B2_A               : natural := 57;
+   constant C_MENU_MAP_B3_A               : natural := 68;
+   constant C_MENU_MAP_SELECT_A           : natural := 79;
+   constant C_MENU_MAP_START_A            : natural := 90;
+   constant C_MENU_PAD_TEST               : natural := 99;   -- "Test the sticks": the Shell only (m2m-rom.asm)
+   constant C_MENU_KEY_A_Z                : natural := 106;  -- 13 keys: Z X C V A S D Q W 1 2 Space Return
+   constant C_MENU_KEY_B_Z                : natural := 124;
+   constant C_MENU_KEY_OPT1_Z             : natural := 142;
+   constant C_MENU_KEY_OPT2_Z             : natural := 160;
+   constant C_MENU_KEY_PAUSE_Z            : natural := 178;
+   subtype  C_MENU_VOLUME is natural range 254 downto 234;  -- " 100%" (C_MENU_VOLUME_100) downto " 0%"
+   subtype  c_menu_osm_scaling is natural range 320 downto 312;  -- menu lines " 50%" downto " 100%"
 
    -- Settings that main.vhd needs as numbers (main clock domain)
    signal   main_volume       : natural range 0 to 20 := 20;           -- 0 = 0% (mute) .. 20 = 100%, 5% each
@@ -382,6 +397,39 @@ architecture synthesis of mega65_core is
    signal   hr_sf_readdata      : std_logic_vector(15 downto 0);
    signal   hr_sf_readdatavalid : std_logic;
    signal   hr_sf_waitrequest   : std_logic;
+
+   -- P4 step 2: the sticks (padkit, vhdl/padkit): a decoder per port, the lists of the Controls
+   -- submenu, the register of the stick test screen (C_DEV_LYNX_PAD)
+   type     t_pad_list is array (0 to 4) of natural range 0 to 12;
+   signal   main_pad1_type      : natural range 0 to 5 := 1;     -- STICK_* (1 = 2 btn C64, the default)
+   signal   main_pad2_type      : natural range 0 to 5 := 1;
+   signal   main_btn_list       : t_pad_list := (0, 1, 2, 3, 4);    -- Fire, B2, B3, Select, Start: A, B,
+                                                                  -- Option 1, Option 2, Pause (5 = nothing)
+   signal   main_key_list       : t_pad_list := (1, 0, 9, 10, 12);  -- A, B, Option 1, Option 2, Pause: X, Z,
+                                                                  -- 1, 2, Return (C_KEYS of keyboard.vhd)
+   signal   main_btn_map        : std_logic_vector(14 downto 0);
+   signal   main_key_map        : std_logic_vector(19 downto 0);
+   signal   main_pad1           : std_logic_vector(PAD_BITS - 1 downto 0);
+   signal   main_pad2           : std_logic_vector(PAD_BITS - 1 downto 0);
+   signal   main_pad1_lynx      : std_logic_vector(PAD_BITS - 1 downto 0);
+   signal   main_pad2_lynx      : std_logic_vector(PAD_BITS - 1 downto 0);
+   signal   main_pad1_raw9      : std_logic_vector(7 downto 0);
+   signal   main_pad1_raw5      : std_logic_vector(7 downto 0);
+   signal   main_pad2_raw9      : std_logic_vector(7 downto 0);
+   signal   main_pad2_raw5      : std_logic_vector(7 downto 0);
+   signal   main_pad1_class9    : std_logic_vector(1 downto 0);
+   signal   main_pad1_class5    : std_logic_vector(1 downto 0);
+   signal   main_pad2_class9    : std_logic_vector(1 downto 0);
+   signal   main_pad2_class5    : std_logic_vector(1 downto 0);
+   signal   main_pad1_ignored9  : std_logic;
+   signal   main_pad1_ignored5  : std_logic;
+   signal   main_pad2_ignored9  : std_logic;
+   signal   main_pad2_ignored5  : std_logic;
+   signal   main_pad_test_on    : std_logic;
+   signal   main_pad_joy1_on    : std_logic;
+   signal   main_pad_joy2_on    : std_logic;
+   signal   qnice_sel_pad       : std_logic;
+   signal   qnice_pad_data      : std_logic_vector(15 downto 0);
 
 begin
 
@@ -492,22 +540,18 @@ begin
          kb_key_num_i           => main_kb_key_num_i,
          kb_key_pressed_n_i     => main_kb_key_pressed_n_i,
 
-         -- MEGA65 joysticks
-         joy_1_up_n_i           => main_joy_1_up_n_i,
-         joy_1_down_n_i         => main_joy_1_down_n_i,
-         joy_1_left_n_i         => main_joy_1_left_n_i,
-         joy_1_right_n_i        => main_joy_1_right_n_i,
-         joy_1_fire_n_i         => main_joy_1_fire_n_i,
+         -- P4 step 2: the sticks as virtual pads and the Controls submenu (see "Sticks" below)
+         pad_1_i                => main_pad1_lynx,
+         pad_2_i                => main_pad2_lynx,
+         btn_map_i              => main_btn_map,
+         key_map_i              => main_key_map,
+
+         -- MEGA65 joysticks: outputs
          joy_1_up_n_o           => main_joy_1_up_n_o,
          joy_1_down_n_o         => main_joy_1_down_n_o,
          joy_1_left_n_o         => main_joy_1_left_n_o,
          joy_1_right_n_o        => main_joy_1_right_n_o,
          joy_1_fire_n_o         => main_joy_1_fire_n_o,
-         joy_2_up_n_i           => main_joy_2_up_n_i,
-         joy_2_down_n_i         => main_joy_2_down_n_i,
-         joy_2_left_n_i         => main_joy_2_left_n_i,
-         joy_2_right_n_i        => main_joy_2_right_n_i,
-         joy_2_fire_n_i         => main_joy_2_fire_n_i,
          joy_2_up_n_o           => main_joy_2_up_n_o,
          joy_2_down_n_o         => main_joy_2_down_n_o,
          joy_2_left_n_o         => main_joy_2_left_n_o,
@@ -804,6 +848,118 @@ begin
       ); -- lynx_loader_inst
 
    ---------------------------------------------------------------------------------------------
+   -- Sticks (P4 step 2, padkit in vhdl/padkit; README of padkit): one decoder per joystick port
+   -- makes a virtual pad (d-pad, Fire, B2, B3, Select, Start) of the debounced lines and of the
+   -- paddle pins 9 and 5 (buttons 2 and 3), for the stick type of the port in the Controls
+   -- submenu. keyboard.vhd maps the pads (both ports the same) and the keys to the Lynx buttons
+   -- with the lists of the submenu. The framework gates the lines of a port with the joystick bit
+   -- of its CSR (off while the menu is open) but never the paddle pins: the Shell copies the CSR
+   -- into the register of the test screen in every HANDLE_IO (PT_CORE_IO), and a pad reaches the
+   -- Lynx only while the bit of its port is on and the stick test screen is closed.
+   ---------------------------------------------------------------------------------------------
+
+   pad1_inst : entity work.pad_decoder
+      generic map (
+         G_CLK_HZ    => CORE_CLK_SPEED
+      )
+      port map (
+         clk_i       => sys_clk,
+         reset_i     => sys_rst,
+         up_n_i      => main_joy_1_up_n_i,
+         down_n_i    => main_joy_1_down_n_i,
+         left_n_i    => main_joy_1_left_n_i,
+         right_n_i   => main_joy_1_right_n_i,
+         fire_n_i    => main_joy_1_fire_n_i,
+         pot9_i      => main_pot1_x_i,
+         pot5_i      => main_pot1_y_i,
+         type_i      => std_logic_vector(to_unsigned(main_pad1_type, 3)),
+         pad_o       => main_pad1,
+         raw9_o      => main_pad1_raw9,
+         raw5_o      => main_pad1_raw5,
+         class9_o    => main_pad1_class9,
+         class5_o    => main_pad1_class5,
+         ignored9_o  => main_pad1_ignored9,
+         ignored5_o  => main_pad1_ignored5
+      ); -- pad1_inst
+
+   pad2_inst : entity work.pad_decoder
+      generic map (
+         G_CLK_HZ    => CORE_CLK_SPEED
+      )
+      port map (
+         clk_i       => sys_clk,
+         reset_i     => sys_rst,
+         up_n_i      => main_joy_2_up_n_i,
+         down_n_i    => main_joy_2_down_n_i,
+         left_n_i    => main_joy_2_left_n_i,
+         right_n_i   => main_joy_2_right_n_i,
+         fire_n_i    => main_joy_2_fire_n_i,
+         pot9_i      => main_pot2_x_i,
+         pot5_i      => main_pot2_y_i,
+         type_i      => std_logic_vector(to_unsigned(main_pad2_type, 3)),
+         pad_o       => main_pad2,
+         raw9_o      => main_pad2_raw9,
+         raw5_o      => main_pad2_raw5,
+         class9_o    => main_pad2_class9,
+         class5_o    => main_pad2_class5,
+         ignored9_o  => main_pad2_ignored9,
+         ignored5_o  => main_pad2_ignored5
+      ); -- pad2_inst
+
+   -- The lists of the Controls submenu (radio_hold: held while the Shell moves a selection)
+   pad_lists_proc : process (sys_clk)
+   begin
+      if rising_edge(sys_clk) then
+         main_pad1_type <= radio_hold(main_osm_control_i, C_MENU_PAD1_1BTN, 6, main_pad1_type);
+         main_pad2_type <= radio_hold(main_osm_control_i, C_MENU_PAD2_1BTN, 6, main_pad2_type);
+         main_btn_list(0) <= radio_hold(main_osm_control_i, C_MENU_MAP_FIRE_A,   6, main_btn_list(0));
+         main_btn_list(1) <= radio_hold(main_osm_control_i, C_MENU_MAP_B2_A,     6, main_btn_list(1));
+         main_btn_list(2) <= radio_hold(main_osm_control_i, C_MENU_MAP_B3_A,     6, main_btn_list(2));
+         main_btn_list(3) <= radio_hold(main_osm_control_i, C_MENU_MAP_SELECT_A, 6, main_btn_list(3));
+         main_btn_list(4) <= radio_hold(main_osm_control_i, C_MENU_MAP_START_A,  6, main_btn_list(4));
+         main_key_list(0) <= radio_hold(main_osm_control_i, C_MENU_KEY_A_Z,     13, main_key_list(0));
+         main_key_list(1) <= radio_hold(main_osm_control_i, C_MENU_KEY_B_Z,     13, main_key_list(1));
+         main_key_list(2) <= radio_hold(main_osm_control_i, C_MENU_KEY_OPT1_Z,  13, main_key_list(2));
+         main_key_list(3) <= radio_hold(main_osm_control_i, C_MENU_KEY_OPT2_Z,  13, main_key_list(3));
+         main_key_list(4) <= radio_hold(main_osm_control_i, C_MENU_KEY_PAUSE_Z, 13, main_key_list(4));
+      end if;
+   end process pad_lists_proc;
+
+   pad_maps_gen : for i in 0 to 4 generate
+      main_btn_map(3 * i + 2 downto 3 * i) <= std_logic_vector(to_unsigned(main_btn_list(i), 3));
+      main_key_map(4 * i + 3 downto 4 * i) <= std_logic_vector(to_unsigned(main_key_list(i), 4));
+   end generate pad_maps_gen;
+
+   -- To the Lynx only while the framework has the port on and the stick test screen is closed
+   main_pad1_lynx <= main_pad1 when main_pad_joy1_on = '1' and main_pad_test_on = '0' else (others => '0');
+   main_pad2_lynx <= main_pad2 when main_pad_joy2_on = '1' and main_pad_test_on = '0' else (others => '0');
+
+   -- The register of the stick test screen (QNICE device C_DEV_LYNX_PAD, the Shell: stick_test.asm)
+   pad_register_inst : entity work.pad_register
+      port map (
+         main_clk_i     => sys_clk,
+         main_stat1_i   => pad_stat_word(main_pad1, main_pad1_class9, main_pad1_class5,
+                                         main_pad1_ignored9, main_pad1_ignored5),
+         main_raw1_i    => main_pad1_raw5 & main_pad1_raw9,
+         main_type1_i   => std_logic_vector(to_unsigned(main_pad1_type, 3)),
+         main_stat2_i   => pad_stat_word(main_pad2, main_pad2_class9, main_pad2_class5,
+                                         main_pad2_ignored9, main_pad2_ignored5),
+         main_raw2_i    => main_pad2_raw5 & main_pad2_raw9,
+         main_type2_i   => std_logic_vector(to_unsigned(main_pad2_type, 3)),
+         main_test_on_o => main_pad_test_on,
+         main_joy1_on_o => main_pad_joy1_on,
+         main_joy2_on_o => main_pad_joy2_on,
+         qnice_clk_i    => qnice_clk_i,
+         qnice_rst_i    => qnice_rst_i,
+         qnice_sel_i    => qnice_sel_pad,
+         qnice_addr_i   => qnice_dev_addr_i,
+         qnice_data_i   => qnice_dev_data_i,
+         qnice_ce_i     => qnice_dev_ce_i,
+         qnice_we_i     => qnice_dev_we_i,
+         qnice_data_o   => qnice_pad_data
+      ); -- pad_register_inst
+
+   ---------------------------------------------------------------------------------------------
    -- Menu selections that main.vhd needs as numbers (main clock domain)
    ---------------------------------------------------------------------------------------------
 
@@ -944,7 +1100,8 @@ begin
    -- @TODO: Right now, the M2M framework only supports OFF, so do not touch until the framework is upgraded
    qnice_ascal_triplebuf_o <= '0';
 
-   -- Both joystick ports drive the same Lynx controls (keyboard.vhd): nothing to flip
+   -- Both joystick ports drive the same Lynx controls (keyboard.vhd, P4 step 2: the same mapping
+   -- for both): nothing to flip
    qnice_flip_joyports_o   <= '0';
 
    ---------------------------------------------------------------------------------------------
@@ -956,11 +1113,13 @@ begin
    qnice_sel_ss   <= '1' when qnice_dev_id_i = C_DEV_LYNX_SS   else '0';
    qnice_sel_vd   <= '1' when qnice_dev_id_i = C_DEV_LYNX_VD   else '0';    -- P4
    qnice_sel_ssbuf <= '1' when qnice_dev_id_i = C_DEV_LYNX_SSBUF else '0';  -- P4 (registered in ss_file)
+   qnice_sel_pad  <= '1' when qnice_dev_id_i = C_DEV_LYNX_PAD  else '0';    -- P4 step 2 (padkit)
 
    qnice_dev_data_o <= qnice_loader_data   when qnice_sel_cart = '1' or qnice_sel_boot = '1' else
                        qnice_ss_data       when qnice_sel_ss = '1' else
                        qnice_vd_data       when qnice_sel_vd = '1' else
                        qnice_ssbuf_data    when qnice_sel_ssbuf = '1' else
+                       qnice_pad_data      when qnice_sel_pad = '1' else
                        qnice_vfilters_data when qnice_dev_id_i = C_DEV_VFILTERS else
                        x"EEEE";
 

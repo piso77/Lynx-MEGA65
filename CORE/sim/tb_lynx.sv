@@ -109,6 +109,11 @@ wire [47:0] iwin48;                                // the input window of ascal 
 wire        lynx_frame;                            // the Lynx wrote the last pixel of a frame
 wire        hdmi_vs_core;                          // the HDMI vsync in the core clock domain
 
+// P4 step 2: the default lists of the Controls submenu (keyboard.vhd): Fire A, B2 B, B3 Option 1,
+// Select Option 2, Start Pause; keys A X, B Z, Option 1 1, Option 2 2, Pause Return
+localparam logic [14:0] KT_BTN_DEFAULT = {3'd4, 3'd3, 3'd2, 3'd1, 3'd0};
+localparam logic [19:0] KT_KEY_DEFAULT = {4'd12, 4'd10, 4'd9, 4'd0, 4'd1};
+
 main dut (
    .clk_main_i(clk_main),
    .rst_main_i(rst_main),
@@ -128,9 +133,9 @@ main dut (
    .pause_in_menu_i(1'b1),
    .kb_key_num_i(kb_key_num),
    .kb_key_pressed_n_i(kb_key_pressed_n),
-   .joy_1_up_n_i(1'b1), .joy_1_down_n_i(1'b1), .joy_1_left_n_i(1'b1), .joy_1_right_n_i(1'b1), .joy_1_fire_n_i(1'b1),
+   .pad_1_i(9'd0), .pad_2_i(9'd0),                    // P4 step 2: no stick, the default lists
+   .btn_map_i(KT_BTN_DEFAULT), .key_map_i(KT_KEY_DEFAULT),
    .joy_1_up_n_o(joy_out[0]), .joy_1_down_n_o(joy_out[1]), .joy_1_left_n_o(joy_out[2]), .joy_1_right_n_o(joy_out[3]), .joy_1_fire_n_o(joy_out[4]),
-   .joy_2_up_n_i(1'b1), .joy_2_down_n_i(1'b1), .joy_2_left_n_i(1'b1), .joy_2_right_n_i(1'b1), .joy_2_fire_n_i(1'b1),
    .joy_2_up_n_o(joy_out[5]), .joy_2_down_n_o(joy_out[6]), .joy_2_left_n_o(joy_out[7]), .joy_2_right_n_o(joy_out[8]), .joy_2_fire_n_o(joy_out[9]),
    .video_ce_o(video_ce),
    .video_ce_ovl_o(video_ce_ovl),
@@ -600,31 +605,39 @@ function automatic void phase_report(output real pmin, output real pmax, output 
 endfunction
 
 // ------------------------------------------------------------------ keys (+keys)
-// a second keyboard.vhd, pressed key by key: every MEGA65 key alone, then the fire buttons
+// a second keyboard.vhd, pressed key by key: every MEGA65 key alone, then each bit of the virtual
+// pads of both ports (P4 step 2, padkit); first with the default lists of the Controls submenu,
+// then with a remap of every key and every stick button
 int   kt_num = 0;
-logic kt_pressed_n = 1, kt_f1 = 1, kt_f2 = 1;
+logic kt_pressed_n = 1;
+logic [8:0]  kt_pad1 = 0, kt_pad2 = 0;
+logic [14:0] kt_btn;
+logic [19:0] kt_key;
 wire  [9:0] kt_joy;
 keyboard kt (
    .clk_main_i(clk_main), .key_num_i(kt_num), .key_pressed_n_i(kt_pressed_n),
-   .joy_1_up_n_i(1'b1), .joy_1_down_n_i(1'b1), .joy_1_left_n_i(1'b1), .joy_1_right_n_i(1'b1), .joy_1_fire_n_i(kt_f1),
-   .joy_2_up_n_i(1'b1), .joy_2_down_n_i(1'b1), .joy_2_left_n_i(1'b1), .joy_2_right_n_i(1'b1), .joy_2_fire_n_i(kt_f2),
+   .pad_1_i(kt_pad1), .pad_2_i(kt_pad2), .btn_map_i(kt_btn), .key_map_i(kt_key),
    .joy_o(kt_joy)
 );
 int key_errors = 0;
-task automatic key_test();
-   // joystick_0 bits: 0 right, 1 left, 2 down, 3 up, 4 A, 5 B, 6 Option 1, 7 Option 2, 8 Pause, 9 fast-forward
+// joystick_0 bits: 0 right, 1 left, 2 down, 3 up, 4 A, 5 B, 6 Option 1, 7 Option 2, 8 Pause, 9 fast-forward
+// the lists of keyboard.vhd: stick buttons Fire, B2, B3, Select, Start -> 0 A .. 4 Pause, 5 nothing;
+// Lynx buttons A, B, Option 1, Option 2, Pause -> key 0..12 of Z X C V A S D Q W 1 2 Space Return
+int key_codes[13] = '{12, 23, 20, 31, 10, 13, 18, 62, 9, 56, 59, 60, 1};
+string key_names[13] = '{"Z", "X", "C", "V", "A", "S", "D", "Q", "W", "1", "2", "Space", "Return"};
+task automatic key_pass(input int btn_of[5], input int key_of[5], input string what);
    int expect_bit[int];
    string names[int];
+   for (int i = 0; i < 5; i++) kt_btn[3*i +: 3] = 3'(btn_of[i]);
+   for (int b = 0; b < 5; b++) kt_key[4*b +: 4] = 4'(key_of[b]);
    expect_bit[2]  = 0; names[2]  = "Cursor right";
    expect_bit[74] = 1; names[74] = "Cursor left";
    expect_bit[7]  = 2; names[7]  = "Cursor down";
    expect_bit[73] = 3; names[73] = "Cursor up";
-   expect_bit[23] = 4; names[23] = "X";
-   expect_bit[12] = 5; names[12] = "Z";
-   expect_bit[56] = 6; names[56] = "1";
-   expect_bit[59] = 7; names[59] = "2";
-   expect_bit[1]  = 8; names[1]  = "Return";
    expect_bit[65] = 9; names[65] = "Tab";
+   for (int b = 0; b < 5; b++) begin
+      expect_bit[key_codes[key_of[b]]] = 4 + b; names[key_codes[key_of[b]]] = key_names[key_of[b]];
+   end
    for (int k = 0; k < 80; k++) begin
       logic [9:0] want;
       want = expect_bit.exists(k) ? 10'(1) << expect_bit[k] : 10'd0;
@@ -634,22 +647,59 @@ task automatic key_test();
          string nm;
          nm = "";
          if (names.exists(k)) nm = {" (", names[k], ")"};
-         $display("tb_lynx: ERROR key %0d%s: joy %010b, expected %010b", k, nm, kt_joy, want);
+         $display("tb_lynx: ERROR %s: key %0d%s: joy %010b, expected %010b", what, k, nm, kt_joy, want);
          key_errors++;
       end else if (want != 0)
-         $display("keys: %-12s (key %2d) -> joystick bit %0d", names[k], k, expect_bit[k]);
+         $display("keys (%s): %-12s (key %2d) -> joystick bit %0d", what, names[k], k, expect_bit[k]);
       kt_pressed_n = 1;
       repeat (3) @(negedge clk_main);
-      if (kt_joy !== 10'd0) begin $display("tb_lynx: ERROR key %0d stays pressed", k); key_errors++; end
+      if (kt_joy !== 10'd0) begin $display("tb_lynx: ERROR %s: key %0d stays pressed", what, k); key_errors++; end
    end
-   // Left Shift (15), MEGA (61) and Space (60), A and B in P1, Pause: now idle (part of the sweep)
-   @(negedge clk_main); kt_f1 = 0; repeat (3) @(negedge clk_main);
-   if (kt_joy !== 10'b0000010000) begin $display("tb_lynx: ERROR joystick 1 fire: %010b", kt_joy); key_errors++; end
-   kt_f1 = 1; kt_f2 = 0; repeat (3) @(negedge clk_main);
-   if (kt_joy !== 10'b0000010000) begin $display("tb_lynx: ERROR joystick 2 fire: %010b", kt_joy); key_errors++; end
-   kt_f2 = 1; repeat (3) @(negedge clk_main);
-   $display("keys: 80 keys one by one and both fire buttons: %0d errors (Left Shift, MEGA, Space and every other key idle)",
-            key_errors);
+   // the pads: each bit alone on port 1, then on port 2 (PAD_* of pad_pkg.vhd: 0 up, 1 down,
+   // 2 left, 3 right, 4 Fire, 5 B2, 6 B3, 7 Select, 8 Start)
+   for (int port = 1; port <= 2; port++)
+      for (int bit_ = 0; bit_ < 9; bit_++) begin
+         logic [9:0] want;
+         case (bit_)
+            0: want = 10'b0000001000;
+            1: want = 10'b0000000100;
+            2: want = 10'b0000000010;
+            3: want = 10'b0000000001;
+            default: want = (btn_of[bit_ - 4] <= 4) ? 10'(1) << (4 + btn_of[bit_ - 4]) : 10'd0;
+         endcase
+         @(negedge clk_main);
+         if (port == 1) kt_pad1 = 9'(1) << bit_; else kt_pad2 = 9'(1) << bit_;
+         repeat (3) @(negedge clk_main);
+         if (kt_joy !== want) begin
+            $display("tb_lynx: ERROR %s: port %0d pad bit %0d: joy %010b, expected %010b", what, port, bit_, kt_joy, want);
+            key_errors++;
+         end
+         kt_pad1 = 0; kt_pad2 = 0;
+         repeat (3) @(negedge clk_main);
+         if (kt_joy !== 10'd0) begin $display("tb_lynx: ERROR %s: pad bit %0d stays pressed", what, bit_); key_errors++; end
+      end
+   // both ports at once: they add up (port 1 Fire, port 2 Start)
+   @(negedge clk_main); kt_pad1 = 9'b000010000; kt_pad2 = 9'b100000000; repeat (3) @(negedge clk_main);
+   begin
+      logic [9:0] want;
+      want = 10'd0;
+      if (btn_of[0] <= 4) want |= 10'(1) << (4 + btn_of[0]);
+      if (btn_of[4] <= 4) want |= 10'(1) << (4 + btn_of[4]);
+      if (kt_joy !== want) begin
+         $display("tb_lynx: ERROR %s: both ports: joy %010b, expected %010b", what, kt_joy, want);
+         key_errors++;
+      end
+   end
+   kt_pad1 = 0; kt_pad2 = 0; repeat (3) @(negedge clk_main);
+endtask
+task automatic key_test();
+   // the defaults of the Controls submenu = the keys of P1 - P4 step 1 (X A, Z B, 1, 2, Return Pause)
+   key_pass('{0, 1, 2, 3, 4}, '{1, 0, 9, 10, 12}, "defaults");
+   // a remap: Fire Pause, B2 nothing, B3 A, Select B, Start Option 1; keys Space, Q, C, W, S
+   key_pass('{4, 5, 0, 1, 2}, '{11, 7, 2, 8, 5}, "remap");
+   // the defaults again for the rest of the run
+   kt_btn = KT_BTN_DEFAULT; kt_key = KT_KEY_DEFAULT;
+   $display("keys: 80 keys one by one and 9 pad bits per port, defaults and a remap: %0d errors", key_errors);
 endtask
 
 // ------------------------------------------------------------------ checks of the core side

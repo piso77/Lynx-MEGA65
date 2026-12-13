@@ -57,6 +57,27 @@ def check(ok, what):
         ERRORS.append(what)
 
 
+PT_STUBS = '''PT_RUN          INCRB                           ; "T": the stick test screen ran
+                MOVE    R8, R1
+                MOVE    R9, R2
+                MOVE    0x0054, R8
+                XOR     R9, R9
+                RSUB    TB_LOG1, 1
+                MOVE    R1, R8
+                MOVE    R2, R9
+                DECRB
+                RET
+PT_CORE_IO      RET'''
+
+
+def osm_const(name):
+    for l in open(os.path.join(ROMDIR, "osm_const.asm")):
+        f = l.split()
+        if len(f) >= 3 and f[0] == name and f[1].upper() == ".EQU":
+            return int(f[2], 0)
+    sys.exit(f"{name} not in osm_const.asm")
+
+
 def extract(mutant=None):
     src = open(os.path.join(ROMDIR, "m2m-rom.asm")).read()
     a = src.index("START_FIRMWARE  RBRA")
@@ -69,6 +90,9 @@ def extract(mutant=None):
     s = s[:f1] + s[f2:]
     s = s.replace('#include "shortcuts_lynx.asm"', open(os.path.join(ROMDIR, "shortcuts_lynx.asm")).read())
     s = s.replace('#include "osm_const.asm"', f'#include "{ROMDIR}/osm_const.asm"')
+    # P4 step 2: the stick test screen has its own test (stick_test_test.py); here a stub that
+    # logs "T" and a PT_CORE_IO that does nothing
+    s = s.replace('#include "stick_test.asm"', PT_STUBS)
     # Return: the first wait (pressed, low active) and the second (released)
     k = s.index("_LMS_DOWN       MOVE    M2M$KEYBOARD, R8")
     s = s[:k] + s[k:].replace("M2M$KEYBOARD", "TB_KEY_DOWN", 1)
@@ -627,6 +651,11 @@ SS_SIZES = [(0x80000, True), (0x7FFFF, False), (0x80001, False), (0, False), (0x
             (0x90000, False), (0x70000, False), (0x10000, False), (LIMIT, False), (0x180000, False)]
 
 MUTANTS = [
+    # P4 step 2: Test the sticks
+    ("pad_test_line_kept", "                RSUB    M2M$FORCE_MENU, 1\n                RSUB    PT_RUN, 1",
+     "                RSUB    PT_RUN, 1"),
+    ("pad_test_not_run", "                RSUB    PT_RUN, 1\n", ""),
+    ("pad_test_wrong_group", "CMP     LYNX_OPTM_G_PAD_TEST, R8", "CMP     LYNX_OPTM_G_PAD_TYPE1, R8"),
     ("limit_low_word", "LYNX_MAX_LO     .EQU    0x0040", "LYNX_MAX_LO     .EQU    0x003F"),
     ("limit_high_word", "LYNX_MAX_HI     .EQU    0x0008", "LYNX_MAX_HI     .EQU    0x0009"),
     ("limit_itself_rejected", "                RBRA    _PLI_OK, Z\n\n_PLI_BIG", "                NOP\n\n_PLI_BIG"),
@@ -869,10 +898,21 @@ def run_all(mutant=None):
         check(r is not None and r[2] == ejects and r[3] == ([("U", 0)] if ejects else []),
               f"UNLOAD_CRTROM {crt_id}: {'eject, carry 1' if ejects else 'nothing, carry 0'}")
     # OSM_SEL_POST
-    for group, loads in (("LYNX_OPTM_G_HDMI_FILTER", True), ("LYNX_OPTM_G_ORIENT", False)):
+    for group, loads in (("LYNX_OPTM_G_HDMI_FILTER", True), ("LYNX_OPTM_G_ORIENT", False),
+                         ("LYNX_OPTM_G_PAD_TYPE1", False), ("LYNX_OPTM_G_MAP_FIRE", False)):
         r = run_case(*sel_post_case(group), mutant)
         check(r is not None and r[3] == ([("H",)] if loads else []) and r[0] == 0 and r[1] == 0,
               f"OSM_SEL_POST {group}: {'new HDMI filter' if loads else 'nothing'}")
+    # P4 step 2: Test the sticks: the line cleared at once (FORCE_MENU line 0), then the screen
+    r = run_case(*sel_post_case("LYNX_OPTM_G_PAD_TEST"), mutant)
+    if r is None:
+        check(False, "OSM_SEL_POST LYNX_OPTM_G_PAD_TEST: the testbed did not finish")
+    else:
+        line = osm_const("LYNX_OSM_PAD_TEST")
+        exp = [("Z", line << 8), ("T", 0)]
+        check(r[3] == exp and r[0] == 0 and r[1] == 0,
+              f"OSM_SEL_POST LYNX_OPTM_G_PAD_TEST: line {line} cleared, then the stick test screen"
+              + ("" if r[3] == exp else f"\n        got {r[3]}"))
     run_ss(mutant)
     run_auto(mutant)
 

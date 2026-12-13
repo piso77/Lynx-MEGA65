@@ -89,6 +89,7 @@ constant C_DEV_LYNX_BOOT      : std_logic_vector(15 downto 0) := x"0101";     --
 constant C_DEV_LYNX_SS        : std_logic_vector(15 downto 0) := x"0102";     -- savestates (P3): command and status (lynx_savestate.vhd)
 constant C_DEV_LYNX_VD        : std_logic_vector(15 downto 0) := x"0103";     -- P4: vdrives.vhd (drive 0: the states file)
 constant C_DEV_LYNX_SSBUF     : std_logic_vector(15 downto 0) := x"0104";     -- P4: mount buffer of the states file = the slots (ss_file.vhd)
+constant C_DEV_LYNX_PAD       : std_logic_vector(15 downto 0) := x"0105";     -- P4 step 2: the register of the stick test screen (padkit pad_register.vhd)
 constant C_DEV_VFILTERS       : std_logic_vector(15 downto 0) := x"010B";     -- HDMI filter coefficients (read-only BRAM, video_filters.vhd)
 
 -- HyperRAM map (P3), in 4k-word windows of 8 KB as the C_HMAP_* constants of the M2M template:

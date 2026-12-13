@@ -371,10 +371,14 @@ _LMS_UP         MOVE    M2M$KEYBOARD, R8        ; and its release
 ; HANDLE_CORE_IO callback function:
 ;
 ; Called from HANDLE_IO in every iteration of the main loop and of all
-; blocking wait loops (see shell.asm). The Lynx has nothing to do there.
+; blocking wait loops (see shell.asm). P4 step 2: the CSR to the register of
+; the stick test screen (PT_CORE_IO of the padkit file stick_test.asm): the
+; core gives the Lynx the sticks of a port only while the joystick bit of
+; that port is on, as the framework does with the lines (it never gates the
+; paddle pins, where buttons 2 and 3 are).
 ;
 ; Input/Output: none; all registers are preserved
-HANDLE_CORE_IO  RET
+HANDLE_CORE_IO  RBRA    PT_CORE_IO, 1           ; a jump: it returns for us
 
 ; OSM_SEL_POST callback function:
 ;
@@ -402,6 +406,8 @@ OSM_SEL_POST    INCRB
                 RBRA    _OSM_SEL_SAVE, Z
                 CMP     LYNX_OPTM_G_SS_LOAD, R8         ; P3: Load state
                 RBRA    _OSM_SEL_LOAD, Z
+                CMP     LYNX_OPTM_G_PAD_TEST, R8        ; P4 step 2: Test the
+                RBRA    _OSM_SEL_PADT, Z                ; sticks
                 CMP     LYNX_OPTM_G_HDMI_FILTER, R8     ; HDMI Filter changed:
                 RBRA    _OSM_SEL_PST_R, !Z              ; new coefficients, no
                 RSUB    LOAD_HDMI_FILTER, 1             ; reset
@@ -424,6 +430,17 @@ _OSM_SEL_SS     XOR     R9, R9
                 MOVE    R8, R9
                 MOVE    R0, R8
                 RSUB    LYNX_SS_RUN, 1
+
+                RBRA    _OSM_SEL_PST_R, 1
+
+                ; Test the sticks is an action, as Save state: the line is
+                ; cleared at once, then the stick test screen runs until a
+                ; key (PT_RUN of the padkit file stick_test.asm), which
+                ; draws the menu again when it ends
+_OSM_SEL_PADT   MOVE    LYNX_OSM_PAD_TEST, R8
+                XOR     R9, R9
+                RSUB    M2M$FORCE_MENU, 1
+                RSUB    PT_RUN, 1
 
 _OSM_SEL_PST_R  XOR     R8, R8
                 XOR     R9, R9
@@ -915,6 +932,18 @@ VFILTERS_DEV        .EQU 0x010B     ; C_DEV_VFILTERS in ../vhdl/globals.vhd
 ; auto-generated file that constains the menu indexes from mega65.vhd
 #include "osm_const.asm"
 
+; P4 step 2: the stick test screen, a copy of shell/stick_test.asm of padkit
+; (the padkit commit is in ../p4/NOTES.md). Its register is the QNICE device
+; PT_DEVICE (../vhdl/padkit/pad_register.vhd); PT_LISTS are the lists of the
+; Controls submenu that name the buttons of the sticks on the screen.
+PT_DEVICE       .EQU    0x0105                  ; C_DEV_LYNX_PAD in ../vhdl/globals.vhd
+PT_LISTS        .DW     LYNX_OSM_MAP_FIRE_A, 6  ; Fire, B2, B3, Select, Start: the
+                .DW     LYNX_OSM_MAP_B2_A, 6    ; first line and the size of each
+                .DW     LYNX_OSM_MAP_B3_A, 6    ; list (A, B, Option 1, Option 2,
+                .DW     LYNX_OSM_MAP_SELECT_A, 6 ; Pause, Nothing)
+                .DW     LYNX_OSM_MAP_START_A, 6
+#include "stick_test.asm"
+
 ; CRT/ROM ids: the order of C_CRTROMS_MAN in globals.vhd and of the
 ; OPTM_G_LOAD_ROM lines in config.vhd
 LYNX_CR_CART    .EQU    0
@@ -977,6 +1006,9 @@ END_OF_ROM      .DW 0
 #include "../../M2M/rom/shell_vars.asm"
 #include "../../M2M/rom/shortcuts_vars.asm"
 
+; P4 step 2: the variables of the stick test screen (padkit)
+#include "stick_test_vars.asm"
+
 
 ; ----------------------------------------------------------------------------
 ; Heap and Stack: Need to be located in RAM after the variables
@@ -985,26 +1017,28 @@ END_OF_ROM      .DW 0
 ; The On-Screen-Menu uses the heap for several data structures. This heap
 ; is located before the main system heap in memory.
 ; You need to deduct MENU_HEAP_SIZE from the actual heap size below.
-; Example: If your HEAP_SIZE would be 30208, then you write 30208-2656=27552
+; Example: If your HEAP_SIZE would be 30208, then you write 30208-4996=25212
 ; instead, but when doing the sanity check calculations, you use 30208
 ;
-; 2656 words comfortably fit the current menu: 147 items, 10 submenus and a
-; 1518-character OPTM_ITEMS string give budget 1 = 22 + 1518 + 4*147 = 2128
+; 4996 words comfortably fit the current menu: 326 items, 24 submenus and a
+; 2778-character OPTM_ITEMS string give budget 1 = 22 + 2778 + 4*326 = 4104
 ; words (record header + item string + the groups/stdsel/lines/dependency
 ; arrays, one word per item each). Budget 2 = (2 * VDRIVES_NUM + submenus +
-; CRTROM_MAN_NUM) * OSM width = 13 x 26 = 338 words for the "%s" replacement
+; CRTROM_MAN_NUM) * OSM width = 27 x 26 = 702 words for the "%s" replacement
 ; strings and one parking slot per virtual drive (see HELP_MENU). It does
 ; NOT depend on the item count: it grows by one OSM width (26 words) per
 ; submenu and per manually loadable CRT/ROM and by two OSM widths per virtual
-; drive. Peak use is 2128 + 338 = 2466, leaving 190 words of headroom (see
+; drive. Peak use is 4104 + 702 = 4806, leaving 190 words of headroom (see
 ; LOG_HEAP1/LOG_HEAP2 on the serial console for the live numbers). Keep this
 ; as small as it safely can be: every word reserved here is one word less
 ; for the (sorted) file browser heap. Cross-check with
 ; "python3 M2M/rom/tests/menu_test.py verify".
 ;
 ; The OPTM_ITEMS string is read through a 4K window of config.vhd, so it must
-; stay below 4096 characters (1518 now).
-MENU_HEAP_SIZE  .EQU 2656
+; stay below 4096 characters (2778 now).
+; P4 step 2: the Controls submenu (179 more lines, 14 more submenus) took the
+; menu heap from 2656 to 4996 words and the file browser heap down by as much.
+MENU_HEAP_SIZE  .EQU 4996
 
 #ifndef RELEASE
 
@@ -1012,14 +1046,14 @@ MENU_HEAP_SIZE  .EQU 2656
 ; this needs to be the last variable before the monitor variables as it is
 ; only defined as "BLOCK 1" to avoid a large amount of null-values in
 ; the ROM file
-HEAP_SIZE       .EQU 4512                       ; 7168 - 2656 = 4512
+HEAP_SIZE       .EQU 2172                       ; 7168 - 4996 = 2172
 HEAP            .BLOCK 1
 
 ; in RELEASE mode: 27k of heap which leads to a better user experience when
 ; it comes to folders with a lot of files
 #else
 
-HEAP_SIZE       .EQU 27552                      ; 30208 - 2656 = 27552
+HEAP_SIZE       .EQU 25212                      ; 30208 - 4996 = 25212
 HEAP            .BLOCK 1
 
 ; The monitor variables use 22 words, round to 32 for being safe and subtract
@@ -1028,11 +1062,16 @@ HEAP            .BLOCK 1
 ; The stack starts at 0xFEE0 (search var VAR$STACK_START in m2m-rom.lis to
 ; calculate the address). To see, if there is enough room for the stack
 ; given the HEAP_SIZE do this calculation: Add 30208 words to HEAP which
-; is currently 0x8298 and subtract the result from 0xFEE0. This yields
-; currently a stack size of 1608, which is more than 1.5k words, and therefore
+; is currently 0x82D8 and subtract the result from 0xFEE0. This yields
+; currently a stack size of 1544, which is more than 1.5k words, and therefore
 ; sufficient for this program.
 ; Mind the menu: OPTM_RUN and OPTM_SHOW each reserve one stack word per menu
-; line (147 lines today), so a much larger menu needs a larger stack.
+; line (326 lines today), so a much larger menu needs a larger stack.
+; P4 step 2: the browser keeps B_STACK_SIZE (768) at the top of the stack, so
+; 774 words are left below it; while a callback of the menu draws the menu
+; again (a help page, the stick test screen) OPTM_RUN and OPTM_SHOW hold
+; 2 x 327 + 3 = 657 of them. C64MEGA65 runs 340 lines in a stack of 1599
+; words (its m2m-rom.asm, December 2026).
 
                 .ORG    0xFEE0                  ; @TODO: automate calculation
 #endif

@@ -5,7 +5,8 @@
 --
 -- lynx_core.sv holds the core (LynxTop) with what the MiSTer emu top adds to it: cartridge
 -- memory, framebuffers and the video readout. This file adds what the M2M framework gives:
---   * the MEGA65 keyboard and joysticks as the Lynx controls (keyboard.vhd)
+--   * the MEGA65 keyboard and joysticks as the Lynx controls (keyboard.vhd; P4 step 2: the
+--     sticks come as virtual pads of padkit, see mega65.vhd)
 --   * the download stream of lynx_loader.vhd (outside: it spans the QNICE clock domain)
 --   * video and audio in the form the M2M framework expects
 --
@@ -56,23 +57,22 @@ entity main is
       kb_key_num_i           : in    integer range 0 to 79; -- cycles through all MEGA65 keys
       kb_key_pressed_n_i     : in    std_logic;             -- low active: debounced feedback: is kb_key_num_i pressed right now?
 
-      -- MEGA65 joysticks
-      joy_1_up_n_i           : in    std_logic;
-      joy_1_down_n_i         : in    std_logic;
-      joy_1_left_n_i         : in    std_logic;
-      joy_1_right_n_i        : in    std_logic;
-      joy_1_fire_n_i         : in    std_logic;
+      -- P4 step 2: the sticks of both ports as virtual pads (padkit pad_decoder.vhd in mega65.vhd,
+      -- active high, PAD_* of pad_pkg.vhd; nothing pressed while the menu or the stick test screen
+      -- is open) and the Controls submenu: the Lynx button of each stick button (3 bits each, Fire
+      -- first) and the key of each Lynx button (4 bits each, A first); see keyboard.vhd
+      pad_1_i                : in    std_logic_vector(8 downto 0);
+      pad_2_i                : in    std_logic_vector(8 downto 0);
+      btn_map_i              : in    std_logic_vector(14 downto 0);
+      key_map_i              : in    std_logic_vector(19 downto 0);
+
+      -- MEGA65 joysticks: outputs (the Lynx drives no joystick pin)
       joy_1_up_n_o           : out   std_logic;
       joy_1_down_n_o         : out   std_logic;
       joy_1_left_n_o         : out   std_logic;
       joy_1_right_n_o        : out   std_logic;
       joy_1_fire_n_o         : out   std_logic;
 
-      joy_2_up_n_i           : in    std_logic;
-      joy_2_down_n_i         : in    std_logic;
-      joy_2_left_n_i         : in    std_logic;
-      joy_2_right_n_i        : in    std_logic;
-      joy_2_fire_n_i         : in    std_logic;
       joy_2_up_n_o           : out   std_logic;
       joy_2_down_n_o         : out   std_logic;
       joy_2_left_n_o         : out   std_logic;
@@ -180,16 +180,10 @@ begin
          clk_main_i      => clk_main_i,
          key_num_i       => kb_key_num_i,
          key_pressed_n_i => kb_key_pressed_n_i,
-         joy_1_up_n_i    => joy_1_up_n_i,
-         joy_1_down_n_i  => joy_1_down_n_i,
-         joy_1_left_n_i  => joy_1_left_n_i,
-         joy_1_right_n_i => joy_1_right_n_i,
-         joy_1_fire_n_i  => joy_1_fire_n_i,
-         joy_2_up_n_i    => joy_2_up_n_i,
-         joy_2_down_n_i  => joy_2_down_n_i,
-         joy_2_left_n_i  => joy_2_left_n_i,
-         joy_2_right_n_i => joy_2_right_n_i,
-         joy_2_fire_n_i  => joy_2_fire_n_i,
+         pad_1_i         => pad_1_i,
+         pad_2_i         => pad_2_i,
+         btn_map_i       => btn_map_i,
+         key_map_i       => key_map_i,
          joy_o           => joy
       ); -- keyboard_inst
 

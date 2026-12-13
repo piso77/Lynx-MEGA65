@@ -30,6 +30,7 @@ T=$CORE/m2m-rom/tests
 M=$ROOT/M2M/rom/tests
 run "$T" lynx_callbacks     lynx_callbacks_test.py
 run "$T" lynx_states_time   lynx_states_time_test.py
+run "$T" stick_test_mutants stick_test_test.py --mutants      # P4 step 2 (padkit)
 run "$M" menu_run           menu_test.py run
 run "$M" menu_verify        menu_test.py verify
 run "$M" menu_mutate        menu_test.py mutate

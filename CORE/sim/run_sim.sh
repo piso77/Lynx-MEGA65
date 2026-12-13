@@ -21,7 +21,7 @@ if [ "$MODE" = compile ] || [ "$MODE" = all ]; then
     python3 -I - "$CORE/CORE-R6.xpr" "$CORE" > files.txt <<'PY'
 import re, sys
 x = open(sys.argv[1]).read()
-keep = ('/AtariLynx_MiSTer/', '/xilinx/', '/rtl/lynx_core.sv', '/vhdl/keyboard.vhd',
+keep = ('/AtariLynx_MiSTer/', '/xilinx/', '/rtl/lynx_core.sv', '/vhdl/keyboard.vhd', '/vhdl/padkit/pad_pkg.vhd',
         '/vhdl/lynx_loader.vhd', '/vhdl/main.vhd', '/vhdl/globals.vhd', '/QNICE/vhdl/tools.vhd',
         '/av_pipeline/video_modes_pkg.vhd', '/M2M/vhdl/cdc_stable.vhd', '/M2M/vhdl/qnice_csr.vhd',
         '/vhdl/lynx_hdmi_fit.vhd', '/av_pipeline/ascal.vhd',
