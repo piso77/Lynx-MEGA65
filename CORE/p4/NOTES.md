@@ -1,4 +1,4 @@
-# Lynx for MEGA65, P4 step 1 (savestates on the SD card)
+# Lynx for MEGA65, P4: step 1 (savestates on the SD card), step 2 (P4B, the sticks)
 
 P4 step 1 as Paolo approved it on 2026-12-09:
 
@@ -19,6 +19,10 @@ P4 step 1 as Paolo approved it on 2026-12-09:
   generics (`ss_file.vhd`).
 
 Not in this step: the 2/3-button joysticks (P4 step 2) and the first release (P5).
+
+**P4 step 2 (P4B: 2, 3 and 5-button sticks, the Controls menu, the keys) is the second part of
+this file**, after the hardware test list of step 1: build `main-f5b2bee3` (2026-12-13), which
+contains step 1; its own hardware test list is the last section.
 P1 to P3 are in `../p1/NOTES.md`, `../p2/NOTES.md` and `../p3/NOTES.md`.
 
 ## State (2026-12-09)
@@ -630,3 +634,441 @@ the start have no timer in this build: no times by hand, only "goes off", "comes
     - California Games at 720p 60 Hz: smooth, no tear. Buffer video off: F9, F13: at most one
       short glitch, then no tear line.
     - `test/rejected.lyx`: "File too big"; afterwards the Cartridge line is empty.
+
+# P4 step 2 (P4B): 2, 3 and 5-button sticks, the Controls submenu
+
+The multi-button plan Paolo approved on 2026-12-13 ("LGTM", then "Steps 1-3 to the Lynx
+build"): a shared decoder per joystick port (padkit, no timers besides a 1 ms tick) makes a
+virtual pad of each port (d-pad, Fire, B2, B3, Select, Start); each core maps it with a
+Controls submenu (the stick type of each port, a list per stick button, a live test screen,
+editable keys). The Lynx is the pilot, built on the tip of P4 step 1 (`dcede5b`) without
+waiting for the hardware tests of `main-5225816d`.
+
+- **padkit** (`~/mega65_stuff/padkit`, local, no remote): the decoder, the register of the test
+  screen, the Shell code of the screen, their benches and mutants. Its README has the rules, the
+  register map and the screen; this section has the Lynx side only.
+- The files in this core are copies of padkit **`cbf1b0d`** (byte-identical):
+  `CORE/vhdl/padkit/pad_pkg.vhd`, `pad_decoder.vhd`, `pad_register.vhd`;
+  `CORE/m2m-rom/stick_test.asm`, `stick_test_vars.asm`; `CORE/m2m-rom/tests/stick_test_test.py`.
+  A later padkit change is copied again and the commit noted here.
+
+## State (2026-12-13)
+
+| Commit | What |
+|---|---|
+| `e23ca50` | the padkit files at `cbf1b0d` (byte-identical copies), in `CORE-R6.xpr`; not used yet |
+| `0276975` | step 2: the Controls submenu (`config.vhd`, P4B), the decoders, lists, gate and register in `mega65.vhd`, `main.vhd` and `keyboard.vhd` with the pads and the maps, the Shell (the CSR into register 7, "Test the sticks", the heap sizes), the tests that had to follow (`tb_lynx.sv` +keys, `lynx_callbacks_test.py`, the core section of `menu_test.py`, `run_shell_tests.sh`, `run_sim.sh`) |
+| `f5b2bee` | `tb_m65pad.vhd` (new: the sticks at the level of `mega65.vhd`, 8 mutants), `run_m65pad.sh`, the lanes of `tb_lynx.sv` for P4B |
+| (next) | these notes |
+
+- **Done in xsim and in the QNICE emulator; not on hardware.** Build: `main-f5b2bee3` (R6),
+  timing met at the first pass (WNS 0.366 ns, WHS 0.052 ns); see "Build (step 2)". Its SD
+  folder and the hardware test list (end of this file) are ready. `main-5225816d` (step 1) has
+  not been on hardware either; this build contains it.
+- xsim: `tb_m65pad.vhd` passes (141 checks) and its 8 mutants are killed; padkit's benches pass
+  with all their mutants killed; `tb_m65ss.vhd` passes again; the 12 runs of `tb_lynx.sv`:
+  see "Tests (step 2)". Shell tests pass (`lynx_callbacks_test.py`: 93 checks, 58 mutants
+  killed; `stick_test_test.py`: 21 mutants; `menu_test.py mutate`: 46 of 46).
+- No framework file changed except the section of this core in `M2M/rom/tests/menu_test.py`
+  (as in P2 - P4 step 1). Shell ROM 21,616 of 28,672 words.
+
+## How a press reaches the Lynx
+
+```
+ port 1 (DE9)            M2M framework                 mega65.vhd (core clock)
+ +-----------+  lines  +--------------------+  main_joy_1_*_n_i  +------------------+
+ | stick or  |-------->| debouncer, gated by|------------------->| pad1_inst        |
+ | adapter   |  pin 9  | CSR bit JOY1       |  main_pot1_x_i (9) | (pad_decoder,    |
+ |           |-------->| paddle reader, not |  main_pot1_y_i (5) |  type: Port 1)   |
+ +-----------+  pin 5  | gated: 255 - count |------------------->|                  |
+                       +--------------------+                    +--------+---------+
+                                                                          | pad 1 (9 bits)
+           register 7 = the CSR (the Shell, every HANDLE_IO)                v
+           register 0 = the test screen is open  ----------------->  gate: JOY1 on and
+                                                                     screen closed
+ port 2: the same (pad2_inst, type: Port 2, gate: JOY2)                   |
+                                                                          v
+ keyboard (m2m_keyb) ----------------------------------------> keyboard.vhd (main.vhd)
+                                                               Fire/B2/B3/Select/Start lists,
+                                                               the key of each Lynx button
+                                                                          | joy (10 bits)
+                                                                          v
+                                                               the Lynx (joystick_0)
+```
+
+One press, traced: the Sega pad adapter in J4 C64 mode on port 2, the menu at its defaults
+(Port 2 "2 btn C64", B2 = B). C on the pad pulls pin 9 up through 2.2 kOhm; the framework's
+paddle reader counts 0-3 and gives the core 255 minus that (252-255) on `main_pot2_x_i`;
+`pad2_inst` turns it back into the count, sees "pulled up" for 4 ms in a row (pin 9 was open,
+its C64 rest, since the start: the guard is passed) and sets B2 of pad 2; the gate is open (the
+Shell has written the CSR with bit JOY2 into register 7, the test screen is closed);
+`keyboard.vhd` looks up the B2 list (B) and sets bit 5 of `joy`: the Lynx sees B 3.3 - 5 ms
+after the press. B on the pad is the fire line: the debouncer, then Fire, then the Fire list
+(A), at once.
+
+## Design
+
+### The Controls submenu (`config.vhd`)
+
+After Savestates in the main menu. 179 more lines (326 instead of 147), 14 more submenus (24);
+the blank line between "About & Help" and "Close Menu" went to keep the main menu within
+`OPTM_DY` (28).
+
+```
+ Controls
+   Port 1: %s          1 button | 2 btn C64 (default) | 3 btn C64 | 5 btn C64 |
+   Port 2: %s          2 btn Amiga | 3 btn Amiga
+                       (headlines "Port 1 stick type", "Port 2 stick type")
+
+   Fire: %s            A (default) | B | Option 1 | Option 2 | Pause | Nothing
+   B2: %s              ... default B         (headline "Stick button 2 (B2)")
+   B3: %s              ... default Option 1  (headline "Stick button 3 (B3)")
+   Select: %s          ... default Option 2  (headline "Stick Select")
+   Start: %s           ... default Pause     (headline "Stick Start")
+
+   Test the sticks     the stick test screen (an action line, never shown selected)
+   Keys
+     A: %s             Z X C V A S D Q W 1 2 Space Return, default X  ("Key for A")
+     B: %s             default Z
+     Option 1: %s      default 1
+     Option 2: %s      default 2
+     Pause: %s         default Return
+```
+
+- One list per stick button, the same for both ports (as approved). The defaults give the
+  keys and the fire button of P1 - P4 step 1 (Fire = A).
+- The d-pad stays on the cursor keys and Tab (fast-forward, `joy_o(9)`) as it was; both are not
+  in the menu.
+- A key may be picked for two Lynx buttons (both get it): no check, as the lists are
+  independent.
+- New group ids 17 (Test the sticks), 25-30, 33-38 (the free ids of `config.vhd`); the
+  `C_MENU_*` of `mega65.vhd` moved by 180 from line 17 on; `menu_test.py`'s model of this core
+  has the new lines (`verify` OK).
+
+### `mega65.vhd`
+
+- `pad1_inst`, `pad2_inst`: `pad_decoder` with `G_CLK_HZ = CORE_CLK_SPEED`, reset `sys_rst`
+  (the clock reset only: a reset of the Lynx does not reset the guard), pin 9 =
+  `main_potN_x_i`, pin 5 = `main_potN_y_i`.
+- `pad_lists_proc`: the twelve lists of the submenu, each with `radio_hold` (padkit
+  `cbf1b0d`): a list with no line set keeps its value (the Shell moves a selection one bit at a
+  time). Initial values = the defaults, so the core works before the Shell sets the bits.
+- The gate: `main_padN_lynx <= main_padN when main_pad_joyN_on = '1' and main_pad_test_on = '0'`.
+  The framework gates the lines of a port with its CSR bit, but never the pins 9 and 5: without
+  the gate B2/B3 would reach the Lynx while the menu is open (the CSR bits off). The Shell
+  copies the CSR into register 7 in every `HANDLE_IO`; until its first write (and after a QNICE
+  reset) the gate is shut.
+- `pad_register_inst`: device `C_DEV_LYNX_PAD` = 0x0105 (`globals.vhd`), in the read
+  multiplexer of the devices.
+
+### `keyboard.vhd`, `main.vhd`
+
+- `main.vhd`: the joystick inputs of the framework are gone; `pad_1_i`, `pad_2_i`,
+  `btn_map_i` (3 bits per stick button), `key_map_i` (4 bits per Lynx button). The joystick
+  outputs stay at '1'.
+- `keyboard.vhd`: d-pad = cursor keys or the d-pad of either pad; each Lynx button = its key or
+  any stick button whose list names it ("Nothing" = 5 is no button); both ports drive the one
+  Lynx, the same mapping. Tab is still fast-forward. The header has the table.
+
+### The Shell (`m2m-rom.asm`)
+
+- `HANDLE_CORE_IO` = `RBRA PT_CORE_IO, 1` (it was `RET`): 15 more instructions per
+  `HANDLE_IO` (the CSR to register 7, device and window kept).
+- `OSM_SEL_POST`: the group of "Test the sticks" clears its line (`M2M$FORCE_MENU`, as Save
+  state does), then `PT_RUN`. `OSM_SEL_POST`, not `OSM_SEL_PRE` (the plan said "when picked"):
+  after `OSM_SEL_PRE` the framework still toggles the line.
+- `PT_DEVICE` = 0x0105, `PT_LISTS` = the first line of the Fire, B2, B3, Select and Start lists
+  (6 lines each): the screen names each button with the entry selected in its list.
+- `MENU_HEAP_SIZE` 2,656 -> 4,996 words (the peak of the menu: 4,104 + 27 x 26 = 4,806, headroom
+  190 as before); the file browser heap 27,552 -> 25,212 words (RELEASE) and 4,512 -> 2,172
+  (without RELEASE); the stack 1,608 -> 1,544 words (`HEAP` 0x8298 -> 0x82D8: the 64 words of
+  `stick_test_vars.asm`).
+
+### Settings: `CORE_VERSION` P4B
+
+`OPTM_SIZE` 147 -> 326. The Shell treats a settings file of another size as corrupt: it uses
+the defaults and never saves (`CONFIG_FILE` = 0), so step 2 with the file of step 1 would forget
+every setting. As the rule in `config.vhd` says ("a new menu layout never meets the file of an
+older stage") and as PCE-MEGA65 did for P2B, the stage is **P4B**: the settings file is
+`/lynx/lynxmega65-P4B.cfg` (326 bytes, `make_config.sh auto`), next to the `lynxmega65-P4.cfg`
+of step 1, so `main-5225816d` and this build can share the card. The welcome screen and the
+Help pages say "P4B". Help page 1: "Controls (menu: Controls):" and "Joysticks: fire A, 2nd
+B" (the defaults), with the same number of lines.
+
+## Tests (step 2)
+
+### padkit (`~/mega65_stuff/padkit` at `cbf1b0d`; details in its README)
+
+| Test | Result |
+|---|---|
+| `tests/tb_pad_decoder.vhd` (xsim) | 92 checks, END PASS: the JOYMON values of Paolo's devices, the class edges, short pulses, the guard, unplugging in Amiga style, the wrong style both ways, the 5-button combos, `radio_hold` |
+| `tests/mutants.py` | 32 mutants, all killed |
+| `tests/tb_pad_register.vhd` (xsim) | 37 checks, END PASS; `register_mutants.sh`: 8 mutants, all killed |
+| `shell/stick_test_test.py` (QNICE emulator) | PASS: the screen cell by cell on 32 x 24 (SMS) and 40 x 30 (Lynx), the registers, the CSR, the names from the lists; 21 mutants, all killed |
+| Out of context, xc7a200tfbg484-2 | decoder 52 LUT / 63 FF, WNS 12.415 / WHS 0.255 ns at 64.17 MHz; register 65 LUT / 292 FF, WNS 13.613 / WHS 0.163 ns |
+
+### `tb_m65pad.vhd` (new, `CORE/sim/run_m65pad.sh`): the sticks at the level of `mega65.vhd`
+
+The whole `mega65_core` (the Lynx held in reset), the QNICE device bus as the Shell drives it,
+the menu bits as the Shell sets them, the keyboard scanned as `m2m_keyb.vhd` does, the lines
+and pots of both ports as the framework gives them (255 minus the count); what reaches the Lynx
+is `joy` of `main.vhd`, read through an external name. Phases A to I (the header of the bench):
+the keys of the defaults before the Shell's first write of register 7 (the sticks shut out),
+the CSR into register 7, Fire and the directions of both ports, pins 9 and 5 after the guard
+with the state words and counts of the register, the test screen (sticks held back, keys not),
+the joystick bits per port, 3 and 5 btn C64, every list and every key changed, a list with no
+line set, the defaults again, the QNICE reset. **141 checks, END PASS** (55 ms simulated, 8
+minutes). The first run found a fault of the bench itself (it checked the next phase within
+4 ms of letting go of pin 5: the button of a pin also ends with a 4 ms run).
+
+Mutants (`run_m65pad.sh mutants`, four at a time; each mutant's run stops at its first
+error): **8 of 8 killed**.
+
+| Mutant (`mega65.vhd`) | Killed by |
+|---|---|
+| `no_gate`: the pad of port 1 reaches the Lynx ungated | A, 1.1 ms: Fire of port 1 before the Shell's first write of register 7 |
+| `no_mux`: the register missing from the read multiplexer of the devices | A, 1.1 ms: register 0 reads `EEEE` |
+| `lists_swapped`: the Fire and the B2 lists swapped | B, 1.1 ms: Fire of port 1 gives B |
+| `pots_swapped`: pins 9 and 5 of port 1 swapped | C, 13.2 ms: pin 9 pulled up gives no B2 |
+| `port2_pin9_of_port1`: pin 9 of port 2 read from port 1 | C, 13.2 ms: the state word of port 2 shows B2 |
+| `no_test_gate`: the test screen does not hold port 2 back | D, 25.2 ms: B2 of port 2 reaches the Lynx |
+| `type_of_port1`: the decoder of port 2 gets the type of port 1 | G, 55.4 ms: up + down of port 2 at "3 btn C64" read as Select |
+| `key_list_short`: the Pause key list one line short (Return never seen) | H, 55.4 ms: Return is not Pause again |
+
+`run_m65pad.sh texts` checks that the text of each mutant occurs once in `mega65.vhd`.
+`tb_lynx.sv +keys_only` (all keys of the matrix one by one, each pad bit of both ports, the
+defaults and a remap): 0 errors.
+
+### The benches of P4 step 1 again
+
+- The 12 runs of `tb_lynx.sv` of P4 step 1 again (`p4b_lane_a/b/c.txt`, `xsim_lane.sh`, three
+  lanes in new work folders `work_p4Ba/b/c`): **running when these notes were first committed**
+  (3 of 12 PASS so far: `ss`, `late_nobuf`, `nosync`); the next commit has the result. Their 4
+  mutants (M1-M3, ML: the savestate bridge) were not run again: no file they change was
+  touched.
+
+- `tb_m65ss.vhd` (`run_m65ss.sh all`, the whole core with the pads in it): **END PASS**, 87
+  checks, the same times as step 1 (a commit 1,173 us, a check 4,495 / 4,520 us), the slots
+  after F as `states_tool.py` expects; 23 minutes. Its 19 mutants were not run again (no file
+  they change was touched).
+
+### Shell (QNICE emulator; `CORE/sim/run_shell_tests.sh`, logs in `CORE/sim/work/shell_logs`)
+
+- `lynx_callbacks_test.py`: **PASS**, 93 checks (step 1: 90), 58 mutants killed (55): new are
+  "Test the sticks" (the line cleared with `M2M$FORCE_MENU` (99, 0), then `PT_RUN`) and two
+  other Controls groups that do nothing in `OSM_SEL_POST`; mutants `pad_test_line_kept`,
+  `pad_test_not_run`, `pad_test_wrong_group`. The screen itself is a stub here (its own test
+  below).
+- `stick_test_test.py --mutants` (the copy of padkit's): **PASS**, 21 mutants killed.
+- `menu_test.py`: `run` ALL TESTS PASSED; `verify` OK (`OPTM_SIZE` 326, 24 regions, 64
+  `C_MENU_*` constants, the menu heap 4,806 of 4,996 words at the peak, headroom 190); `mutate`:
+  **46 of 46 killed** after its 15 Lynx mutants moved to the new line numbers and heap sizes
+  (they failed their setup on the old texts).
+- `lynx_states_time_test.py`, `mount_reject_test.py`, `loadcopy_test.py`, `vdsector_test.py`
+  (13 mutants), `vdwrite_test.py` (6): PASS. `strrom_test.py`: 1 of 4 fails, as before.
+- `make_rom.sh`: Shell ROM 21,616 / 28,672 words, string ROM 8,175 / 16,384 characters.
+
+### Elaboration and out-of-context synthesis
+
+- `CORE/sim/elab_top.sh`: 132 files from `CORE-R6.xpr` (the three of padkit new); `xelab
+  mega65_core` OK, 0 warnings; `xelab mega65_r6` static elaboration OK with the 1 known
+  warning, then the known framework crash of xsim (as in P2 - P4 step 1).
+- `CORE/sim/ooc_synth.tcl mega65_core` (`~/builds/lynx/p4b-ooc/mega65_core`): no critical
+  warning, no latch. 10,589 LUT / 9,627 FF / 170 BRAM / 11 DSP (step 1: 10,255 / 9,162 / 170 /
+  11): the decoders 48 LUT / 63 FF each, the register 100 LUT / 290 FF, `main` +31 LUT / +8 FF
+  (`keyboard.vhd` with the mapping: 61 LUT / 28 FF). Core clock WNS 9.060 / WHS 0.029 ns,
+  HyperRAM 5.960 / 0.157, QNICE 6.534 / 0.157: the same as step 1 (the worst paths are not in
+  the new logic).
+
+
+## Performance (step 2)
+
+| What | P4B | P4 step 1 |
+|---|---|---|
+| A line of a stick (directions, fire) to the Lynx | 2 core clocks after the framework's debouncer | the same |
+| A button on pin 9 or 5 to the Lynx (press or release) | 3.3 - 5 ms: the framework measures the pins every 515 us (`mouse_input.vhdl`: 515 steps of 50 QNICE clocks, the count in the second half), so a new value is there 0.26 - 1.03 ms after the change; then the decoder's next 1 ms tick and three more (a run of 4) | none |
+| `HANDLE_IO` | +15 instructions (`PT_CORE_IO`) | |
+| The test screen | one redraw of a port (5 buttons) 757 instructions; a turn of its loop without a change 64 (plus `HANDLE_IO` and the keyboard); both ports drawn 1,585; the test case "change" (open, 6 turns, one change, close) 11,670 | |
+| Shell ROM | 21,616 / 28,672 words (+1,078: the screen 1,054, the hooks and `PT_LISTS` 24); 7,056 free | 20,538 |
+| Shell RAM | +64 words (`stick_test_vars.asm`); `HEAP` 0x82D8 | 0x8298 |
+| Menu heap | 4,996 words, peak 4,806 | 2,656, peak 2,466 |
+| File browser heap | 25,212 words (RELEASE), 2,172 (without) | 27,552, 4,512 |
+| Stack | 1,544 words (774 below the browser's 768) | 1,608 |
+
+
+## Build (step 2)
+
+- **`main-f5b2bee3`** (R6, from commit `f5b2bee`, clean tree, `~/builds/lynx/build.sh`; built
+  2026-12-13 21:33-21:44: synthesis 7 minutes, implementation 4). Timing met at the first
+  pass, no re-roll; no critical warning in synthesis or implementation, no latch, as in step 1.
+  10 more synthesis warnings than step 1: unused upper address and data bits of
+  `pad_register` (it decodes 3 address bits; the window repeats), the unused source clock of
+  one `cdc_stable`, and 7 more "unconnected internal register ... trimmed" inside the
+  framework's scaler (`ascal.vhd`, the same HDL and generics as before: bits that nothing
+  reads, trimmed this time).
+
+| | P4 step 1 `main-5225816d` | P4B `main-f5b2bee3` | change |
+|---|---|---|---|
+| BRAM tiles | 264 | 264 | 0 |
+| DSP | 69 | 69 | 0 |
+| FF | 21,909 | 23,255 | +1,346 |
+| LUT | 26,238 | 26,877 | +639 |
+| WHS | 0.036 | 0.052 | |
+| WNS | 0.380 | 0.366 | |
+
+  Per clock (WNS / WHS, ns; step 1 in brackets): core clock `main_clk` 0.757 / 0.052 (1.381 /
+  0.053), QNICE 0.870 / 0.076 (0.862 / 0.036), HyperRAM `hr_clk` 1.152 / 0.055 (1.157 / 0.080),
+  `hr_rwds` 0.463 / 0.247 (0.424 / 0.150), `clk` 1.750 / 0.127 (2.464 / 0.121), HDMI 2.150 /
+  0.053 (2.623 / 0.039), audio 61.697 / 0.096 (61.105 / 0.044), SD card 28.341 / 0.075 (30.698
+  / 0.049). The worst setup slack is still the HyperRAM read strobe into its clock (`hr_rwds ->
+  hr_clk`, 0.366 ns; step 1 0.380), the worst hold the core clock (0.052 ns).
+
+  The core clock lost 0.6 ns on a path that step 2 did not touch: inside the MiSTer core, the
+  CPU's register bus (`imemorymux/RegBus_Din`) into the timer registers, 0 logic levels and
+  14.1 ns of routing (a net with a large fan-out); step 1's worst (`isavestates/reset_out` into
+  the maths unit, 13.7 ns of routing) was of the same kind: placement. Step 2's own logic: the
+  worst setup path is in the QNICE clock, 3.337 ns (the read multiplexer of `pad_register` into
+  the CPU's address bus, 10 levels), 5.188 ns into it (the QNICE reset), the worst hold 0.076 ns
+  (its `cdc_stable`); no path of the decoders or of `keyboard.vhd` is among the worst of the
+  core clock.
+
+  Where the logic goes (hierarchical utilization of the two routed designs,
+  `~/builds/lynx/p4b-compare/`): `mega65_core` +329 LUT / +465 FF: the two decoders 51 LUT /
+  63 FF each, `pad_register` 65 / 290 (278 FF are its `cdc_stable`), `keyboard.vhd` 81 / 28
+  (`main` +38 / +8: it was merged into `main` before), the lists and the gate in `mega65.vhd`
+  +122 / +41. The framework +311 LUT / +881 FF: its crossing of the menu bits and the paddle
+  values into the core clock (`i_qnice2main`, `xpm_cdc_array_single`, 5 FF per bit) +695 FF
+  for 139 more bits in use (the 107 lines of the twelve lists and the four paddle values of 8
+  bits); the paddle reader (`i_mouse_paddles`) +56 LUT / +192 FF (no core logic read the
+  paddles in step 1, so Vivado removed it); the menu's config ROM (`shell_cfg`, 326 lines)
+  +222 LUT. Out of context `mega65_core` gives the same +334 LUT / +465 FF (see "Tests").
+
+## SD card (step 2)
+
+`~/builds/lynx/main-f5b2bee3/sd/lynx/`:
+
+- from the build: `lynxmega65-P4B.cfg` (326 bytes of `FF`, `make_config.sh auto`: the Shell
+  writes the menu defaults into it at the first start) and `lynxtest.lnx` (the same as P4's);
+- copied from `main-5225816d` (step 1): `lynxboot.img`, `games/` (94), `test/` (the five test
+  files of P4), `states.sav` (four empty slots), `lynxmega65-P4.cfg` (147 bytes of `FF`, for
+  test 9, which goes back to `main-5225816d` once);
+- `README.txt` for P4B: the P4 README with the Controls menu, the stick types, the test screen,
+  the keys and the unplugging rule added, and the keys line of the defaults.
+
+Next to the bitstream: `states_tool.py` (as in step 1) and `xsim-logs/` (`shell/` the Shell test
+outputs, `m65pad/` the run and the 8 mutants with their diffs, `m65ss/` the run, `tb_lynx/`
+the lanes and +keys_only, `ooc/` the out-of-context reports and `elab_top.sh`, `impl-compare/`
+the hierarchical utilization and the worst paths of both routed builds).
+
+## Decisions to review (step 2)
+
+1. **The gate of register 7** (not in the plan): the core gates each whole pad with the CSR bit
+   of its port and with the test screen. Without it B2/B3 (pins 9/5, which the framework never
+   gates) would reach the Lynx with the menu open. Cost: 15 instructions per `HANDLE_IO`.
+2. **`OSM_SEL_POST`** for "Test the sticks", not `OSM_SEL_PRE` (see the Shell).
+3. **Any key closes the test screen**; the footer says "Return: back to the menu" (letter keys
+   never reach the Shell).
+4. **Controls after Savestates**, and the blank line before "Close Menu" removed (the main menu
+   keeps its height).
+5. **`M2M/rom/tests/menu_test.py`**: its section for this core (the model of the menu, the
+   `C_MENU_*` list, the 15 Lynx mutants of `mutate` moved to the new line numbers and heap
+   sizes), as in P2, P3 and P4 step 1; the framework part is untouched. No other file of `M2M/`
+   changed.
+6. **`radio_hold`** for the lists (a list with no line set keeps its value), padkit `cbf1b0d`.
+7. **P4B** for the settings file (see "Settings").
+
+## Open points (step 2)
+
+- **The stack.** 1,544 words, of which 768 are the browser's (`B_STACK_SIZE`) and 2 the
+  browser's start: 774 below. While a callback of the menu draws the menu again (a help page,
+  the stick test screen) `OPTM_RUN` and `OPTM_SHOW` hold 2 x 327 + 3 = 657 of them: 117 words
+  for the rest (the calls from the main loop to the menu, `PT_RUN`, the inside of `OPTM_SHOW`).
+  C64MEGA65 runs 340 lines in a stack of 1,599 (margin about 146) and works on hardware. An
+  overflow would go into the end of the browser heap, which is not in use while the menu
+  shows; not measured in the emulator.
+- **The heap without RELEASE** is 2,172 words (4,512 before): a debug build's file browser has
+  less room for long folders. The release build (RELEASE) is not affected (25,212).
+- Not on hardware: everything of step 2.
+- The 5-button types (`5 btn C64`): no device of Paolo's sends Select/Start that way (only a
+  mouSTer could); tested in xsim only.
+
+
+## Hardware test list for `main-f5b2bee3` (P4B)
+
+```
+scp -r 'nasone:builds/lynx/main-f5b2bee3/sd/lynx' /tmp/ && cp -rn /tmp/lynx/* /media/$USER/MEGA65FDISK/lynx/ && cp /tmp/lynx/README.txt /media/$USER/MEGA65FDISK/lynx/
+scp 'nasone:builds/lynx/main-f5b2bee3/lynx-main-f5b2bee3-r6.bit' /tmp/ && m65 -q '/tmp/lynx-main-f5b2bee3-r6.bit'
+```
+
+`cp -rn` adds what the card lacks and overwrites nothing: `states.sav` keeps its states and
+`lynxmega65-P4.cfg` (step 1) stays as it is; the new `lynxmega65-P4B.cfg` (326 bytes of `FF`)
+makes this build start from the menu defaults. On a card without the P4 files it copies them
+all, a blank `states.sav` included. The second `cp` puts the README of P4B on the card.
+
+Adapters can be swapped with the power on (Paolo, 2026-12-11). On the test screen a pin shows
+its count (255 = open) and its class; a button of a pin counts 3.3 - 5 ms after the press,
+which nobody sees. "Port n" below means the port the adapter is in: each device once in port 1
+and once in port 2.
+
+1. **Start, Help and the menu.**
+   a. The welcome screen says "Atari Lynx for MEGA65 P4B". Help page 1: "Controls (menu:
+      Controls):" and "Joysticks: fire A, 2nd B"; page 3 unchanged.
+   b. Main menu: "Controls" right after "Savestates"; "About & Help" now directly above "Close
+      Menu" (the blank line between them is gone). The whole main menu fits the screen.
+   c. Controls: "Port 1: 2 btn C64", "Port 2: 2 btn C64", "Fire: A", "B2: B", "B3: Option 1",
+      "Select: Option 2", "Start: Pause", "Test the sticks", "Keys". Keys: "A: X", "B: Z",
+      "Option 1: 1", "Option 2: 2", "Pause: Return". Each list opens with its headline (e.g.
+      "Port 1 stick type", "Stick button 2 (B2)", "Key for A"), Run/Stop leaves it.
+2. **The keyboard at the defaults** (California Games): cursor keys, X = A, Z = B, 1 and 2 =
+   Option 1 and 2, Return = Pause, Tab = fast-forward: as in step 1.
+3. **Devices at the defaults ("2 btn C64")**, each first on the test screen (Controls, "Test the
+   sticks"), then in a game:
+   a. **Sega pad adapter** (OpenC64MegaDrivePadAdapter, J4 on C64, the Sega 3-button pad): at
+      rest pin 9 "255 open", pin 5 "255 open". B = [Fire] A, C = [B2] B in reverse, pin 9 near
+      0 "pulled up" while C is held. In the game B (pad) = A (Lynx), C (pad) = B (Lynx). A and
+      Start of the pad never reach the MEGA65 (the adapter).
+   b. **HID2AMI + F500** (F500 on DIN, the HID2AMI DIP in C64 mode: SW1 OFF, SW2 ON): T1, T4,
+      B3, B4 = [Fire] A; T3, B1 = [B2] B (pin 9 "pulled up" while held, its count near 50:
+      JOYMON read 49-50; "255 open" released); T2 = up, B2 = down. Pin 5 shows "pulled up" all
+      the time, its count near 0 (JOYMON read 0: the HID2AMI drives it in C64 mode; "2 btn C64"
+      does not read it). In the game: T1 = A, T3 = B.
+   c. **USB4AMI + 8BitDo** (stick on S or X, USB4AMI in C64 mode, blue LED): the bottom-row 1st
+      button = [Fire] A, the directions; no other button. Pin 9 "255 open"; pin 5 "pulled up",
+      its count near 37 (JOYMON read 36-38; "2 btn C64" does not read it).
+   d. **A plain 1-button stick**: directions, [Fire] A; pins "255 open".
+   e. Two devices at once, one per port: both drive the Lynx (the same mapping).
+4. **Wrong settings.**
+   a. The HID2AMI (C64 mode) with its port at "3 btn C64": the screen shows [B3] "ignored" (pin
+      5 never at rest); in the game the stick gives no Option 1, and B2 (T3) still works. The
+      same with the USB4AMI (C64 mode). Back to "2 btn C64": no "ignored", B3 not shown.
+   b. The Sega adapter (J4 C64) with its port at "2 btn Amiga": [B2] "ignored" at first (pin 9
+      never seen pulled up, the Amiga rest). Press C once and let go: from then on B2 shows
+      pressed whenever C is NOT held (the wrong convention, visible on the screen). Back to "2
+      btn C64": normal again (B2 "ignored" for a moment is fine).
+5. **Unplugging in Amiga style.** The HID2AMI in Amiga mode (SW1 OFF, SW2 OFF) with its port at
+   "2 btn Amiga": at rest pin 9 "pulled up", its count near 50 (JOYMON read 49-50); T3 and B1 =
+   [B2] B (pin 9 "255 open" while held).
+   Unplug the adapter: [B2] shows pressed (pin 9 open) and the game sees B held: known and
+   wanted (padkit README). Plug it in again: released.
+6. **The test screen.**
+   - Both ports one under the other, each with its type and only its buttons; the name after
+     each button follows the lists (set Fire to Pause: the screen says Pause).
+   - A pressed direction or button in reverse; the counts change at once.
+   - Any key the Shell knows closes it (cursor keys, Return, Space, Run/Stop, Help): back in the
+     Controls submenu, "Test the sticks" not marked. The sticks do not close it.
+   - Menu "Pause when menu open" off, a game running behind the menu: while the test screen is
+     open the game does not react to the sticks; with the menu open (no test screen), B2 held
+     on a "2 btn C64" port does not reach the game either (the core's gate).
+7. **The lists.** Fire = Pause, B2 = Nothing, B3 = A (port at "3 btn C64" with a device that
+   has a pin-5 button, if any), Select = B, Start = Option 1: in the game the stick's fire
+   pauses, its B2 does nothing. Back to the defaults.
+8. **Remapped keys.** Keys: A = Space, B = Q, Pause = S. In the game Space = A, Q = B, S =
+   Pause; X, Z and Return do nothing. Back to the defaults: X, Z, Return again.
+9. **Settings.** First start of this build: the defaults (the new `lynxmega65-P4B.cfg`). Change
+   Port 1 to "3 btn C64", Fire to B and Key A to Space, close the menu (the settings are saved
+   then), power cycle: all three kept. Then `m65 -q` of `main-5225816d` (P4 step 1): its own
+   settings, no Controls menu; back to this build: the P4B settings again.
+10. **Savestates of step 1** (short): F9 "Saved to slot n", LED yellow, then off; power cycle;
+    F13 "Loaded slot n". F11 slots, "States file:" line as in step 1.
+11. **Regression** (short): `lynxtest.lnx` one solid green block; Klax in Vert upright;
+    California Games at 720p 60 Hz smooth.
