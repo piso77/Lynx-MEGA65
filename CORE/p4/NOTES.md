@@ -659,15 +659,15 @@ waiting for the hardware tests of `main-5225816d`.
 | `e23ca50` | the padkit files at `cbf1b0d` (byte-identical copies), in `CORE-R6.xpr`; not used yet |
 | `0276975` | step 2: the Controls submenu (`config.vhd`, P4B), the decoders, lists, gate and register in `mega65.vhd`, `main.vhd` and `keyboard.vhd` with the pads and the maps, the Shell (the CSR into register 7, "Test the sticks", the heap sizes), the tests that had to follow (`tb_lynx.sv` +keys, `lynx_callbacks_test.py`, the core section of `menu_test.py`, `run_shell_tests.sh`, `run_sim.sh`) |
 | `f5b2bee` | `tb_m65pad.vhd` (new: the sticks at the level of `mega65.vhd`, 8 mutants), `run_m65pad.sh`, the lanes of `tb_lynx.sv` for P4B |
-| (next) | these notes |
+| `64a78b3`, (next) | these notes; the result of the 12 `tb_lynx.sv` runs |
 
 - **Done in xsim and in the QNICE emulator; not on hardware.** Build: `main-f5b2bee3` (R6),
   timing met at the first pass (WNS 0.366 ns, WHS 0.052 ns); see "Build (step 2)". Its SD
   folder and the hardware test list (end of this file) are ready. `main-5225816d` (step 1) has
   not been on hardware either; this build contains it.
 - xsim: `tb_m65pad.vhd` passes (141 checks) and its 8 mutants are killed; padkit's benches pass
-  with all their mutants killed; `tb_m65ss.vhd` passes again; the 12 runs of `tb_lynx.sv`:
-  see "Tests (step 2)". Shell tests pass (`lynx_callbacks_test.py`: 93 checks, 58 mutants
+  with all their mutants killed; `tb_m65ss.vhd` passes again; the 12 runs of `tb_lynx.sv` pass
+  again (`reject` with `+keys`). Shell tests pass (`lynx_callbacks_test.py`: 93 checks, 58 mutants
   killed; `stick_test_test.py`: 21 mutants; `menu_test.py mutate`: 46 of 46).
 - No framework file changed except the section of this core in `M2M/rom/tests/menu_test.py`
   (as in P2 - P4 step 1). Shell ROM 21,616 of 28,672 words.
@@ -842,10 +842,12 @@ defaults and a remap): 0 errors.
 ### The benches of P4 step 1 again
 
 - The 12 runs of `tb_lynx.sv` of P4 step 1 again (`p4b_lane_a/b/c.txt`, `xsim_lane.sh`, three
-  lanes in new work folders `work_p4Ba/b/c`): **running when these notes were first committed**
-  (3 of 12 PASS so far: `ss`, `late_nobuf`, `nosync`); the next commit has the result. Their 4
-  mutants (M1-M3, ML: the savestate bridge) were not run again: no file they change was
-  touched.
+  lanes in new work folders `work_p4Ba/b/c`, 2026-12-13 21:12-22:43): **12 of 12 PASS**:
+  `ss` 1,419 s, `h720` 1,438, `v720` 1,268, `nobuf_h` 1,315; `late_nobuf` 1,656, `late_buf2`
+  1,431, `h576_r50` 984, `r50` 1,319; `nosync` 1,566, `p2def` 2,131, `p1exact` 826, `reject`
+  832. The `reject` run also ran `+keys`: "80 keys one by one and 9 pad bits per port,
+  defaults and a remap: 0 errors". Their 4 mutants (M1-M3, ML: the savestate bridge) were not
+  run again: no file they change was touched.
 
 - `tb_m65ss.vhd` (`run_m65ss.sh all`, the whole core with the pads in it): **END PASS**, 87
   checks, the same times as step 1 (a commit 1,173 us, a check 4,495 / 4,520 us), the slots
