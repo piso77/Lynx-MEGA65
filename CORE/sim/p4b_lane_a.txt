@@ -1,0 +1,5 @@
+# P4 step 2 (P4B): the P3/P4 benches again (tb_lynx.sv with the pad ports of main.vhd), lane A
+ss|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Ba|-|+tags +nohdmi +ss +run_ms=20
+h720|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Ba|-|+tags +run_ms=260 +expect_smooth +expect_locked
+v720|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Ba|-|+tags +run_ms=260 +orient=1 +expect_smooth +expect_locked
+nobuf_h|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Ba|-|+tags +run_ms=260 +buffer=0 +expect_smooth +expect_locked
