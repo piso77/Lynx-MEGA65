@@ -8,8 +8,9 @@
 -- cursor keys = D-pad, Z X C V = the face buttons left to right as on the real pad, Return =
 -- Start (on the Lynx: Pause); the extras of this core stay on keys 1, 2 and Tab.
 --
--- P4 step 2: the Controls submenu (config.vhd) sets the key of each Lynx button and the Lynx
--- button of each stick button (padkit). The defaults are the keys of P1-P4 step 1:
+-- P4 step 2: the menu (config.vhd; P4C: the submenus Keys and Sticks under the headline
+-- Controls) sets the key of each Lynx button and the Lynx button of each stick button
+-- (padkit). The defaults are the keys of P1-P4 step 1:
 --
 --    Cursor keys          D-pad (fixed)
 --    X                    A (the right one of the two buttons)      Keys: one of Z X C V A S D
@@ -58,7 +59,7 @@ entity keyboard is
       pad_1_i            : in    std_logic_vector(PAD_BITS - 1 downto 0);
       pad_2_i            : in    std_logic_vector(PAD_BITS - 1 downto 0);
 
-      -- the Controls submenu: the Lynx button of each stick button (Fire, B2, B3, Select, Start in
+      -- the Sticks submenu: the Lynx button of each stick button (Fire, B2, B3, Select, Start in
       -- bits 2:0, 5:3, ...: 0 A, 1 B, 2 Option 1, 3 Option 2, 4 Pause, 5 nothing) and the key of each
       -- Lynx button (A, B, Option 1, Option 2, Pause in bits 3:0, 7:4, ...: C_KEYS below)
       btn_map_i          : in    std_logic_vector(14 downto 0);

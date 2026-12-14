@@ -408,6 +408,10 @@ OSM_SEL_POST    INCRB
                 RBRA    _OSM_SEL_LOAD, Z
                 CMP     LYNX_OPTM_G_PAD_TEST, R8        ; P4 step 2: Test the
                 RBRA    _OSM_SEL_PADT, Z                ; sticks
+                CMP     LYNX_OPTM_G_DEF_STICKS, R8      ; P4C: Default sticks
+                RBRA    _OSM_SEL_DSTK, Z
+                CMP     LYNX_OPTM_G_DEF_KEYS, R8        ; P4C: Default keys
+                RBRA    _OSM_SEL_DKEY, Z
                 CMP     LYNX_OPTM_G_HDMI_FILTER, R8     ; HDMI Filter changed:
                 RBRA    _OSM_SEL_PST_R, !Z              ; new coefficients, no
                 RSUB    LOAD_HDMI_FILTER, 1             ; reset
@@ -441,6 +445,27 @@ _OSM_SEL_PADT   MOVE    LYNX_OSM_PAD_TEST, R8
                 XOR     R9, R9
                 RSUB    M2M$FORCE_MENU, 1
                 RSUB    PT_RUN, 1
+                RBRA    _OSM_SEL_PST_R, 1
+
+                ; P4C: Default sticks and Default keys are actions too: the
+                ; line is cleared at once, then the lists of the submenu go
+                ; back to their defaults (LYNX_DEFAULTS) and the submenu is
+                ; drawn again, so that each "%s" shows the new selection.
+                ; The menu stays open (OPTM_RUN draws the cursor again); the
+                ; settings file gets the change when the menu closes.
+_OSM_SEL_DSTK   MOVE    LYNX_OSM_DEF_STICKS, R8
+                MOVE    LYNX_DEF_TYPES, R0              ; the two stick types
+                MOVE    7, R1                           ; and the five lists
+                RBRA    _OSM_SEL_DEF, 1                 ; of PT_LISTS
+_OSM_SEL_DKEY   MOVE    LYNX_OSM_DEF_KEYS, R8
+                MOVE    PT_KEYLISTS, R0                 ; the five Keys lists
+                MOVE    5, R1
+_OSM_SEL_DEF    XOR     R9, R9
+                RSUB    M2M$FORCE_MENU, 1
+                MOVE    R0, R8
+                MOVE    R1, R9
+                RSUB    LYNX_DEFAULTS, 1
+                RSUB    OPTM_SHOW, 1
 
 _OSM_SEL_PST_R  XOR     R8, R8
                 XOR     R9, R9
@@ -456,6 +481,57 @@ OSM_SEL_PRE     INCRB
                 XOR     R8, R8
                 XOR     R9, R9
                 DECRB
+                RET
+
+; ----------------------------------------------------------------------------
+; P4C: LYNX_DEFAULTS sets the radio lists of a table back to their default
+; line, the line that config.vhd marks with OPTM_G_STDSEL (the window
+; M2M$CFG_OPTM_STDSEL of the config device: one word per menu line, 1 on such
+; a line). R8: the table (pairs: the first line of a list, its number of
+; lines), R9: the number of pairs. A list that shows its default already
+; stays as it is (OPTM_SET goes fatal when the selected line of a group is
+; set again), a list without a default line too. M2M$FORCE_MENU sets the
+; setting and the menu and clears the old line of the group; the core takes
+; the change through its radio_hold (mega65.vhd), the settings file when the
+; menu closes (ROSM_SAVE). The device selection is kept; R8, R9 unchanged.
+; ----------------------------------------------------------------------------
+LYNX_DEFAULTS   SYSCALL(enter, 1)
+                MOVE    R8, R0                  ; R0: the next pair
+                MOVE    R9, R1                  ; R1: the pairs left
+                SUB     2, SP                   ; the device selection of the
+                MOVE    SP, R8                  ; caller
+                RSUB    SAVE_DEVSEL, 1
+
+_LYNX_DEF_LIST  MOVE    @R0++, R2               ; R2: a line of the list
+                MOVE    @R0++, R3               ; R3: the lines left
+_LYNX_DEF_LINE  MOVE    M2M$RAMROM_DEV, R4      ; the default flag of line R2
+                MOVE    M2M$CONFIG, @R4
+                MOVE    M2M$RAMROM_4KWIN, R4
+                MOVE    M2M$CFG_OPTM_STDSEL, @R4
+                MOVE    M2M$RAMROM_DATA, R4
+                ADD     R2, R4
+                CMP     0, @R4
+                RBRA    _LYNX_DEF_SET, !Z       ; the default line
+                ADD     1, R2
+                SUB     1, R3
+                RBRA    _LYNX_DEF_LINE, !Z
+                RBRA    _LYNX_DEF_NEXT, 1       ; no default line: no change
+
+_LYNX_DEF_SET   MOVE    R2, R8                  ; selected already: no change
+                RSUB    M2M$GET_SETTING, 1
+                CMP     0, R9
+                RBRA    _LYNX_DEF_NEXT, !Z
+                MOVE    R2, R8
+                MOVE    1, R9
+                RSUB    M2M$FORCE_MENU, 1
+
+_LYNX_DEF_NEXT  SUB     1, R1
+                RBRA    _LYNX_DEF_LIST, !Z
+
+                MOVE    SP, R8
+                RSUB    RESTORE_DEVSEL, 1
+                ADD     2, SP
+                SYSCALL(leave, 1)
                 RET
 
 ; ----------------------------------------------------------------------------
@@ -935,13 +1011,24 @@ VFILTERS_DEV        .EQU 0x010B     ; C_DEV_VFILTERS in ../vhdl/globals.vhd
 ; P4 step 2: the stick test screen, a copy of shell/stick_test.asm of padkit
 ; (the padkit commit is in ../p4/NOTES.md). Its register is the QNICE device
 ; PT_DEVICE (../vhdl/padkit/pad_register.vhd); PT_LISTS are the lists of the
-; Controls submenu that name the buttons of the sticks on the screen.
+; Sticks submenu that name the buttons of the sticks on the screen.
+; P4C: "Default sticks" sets the 7 lists from LYNX_DEF_TYPES on back to their
+; defaults (LYNX_DEFAULTS): PT_LISTS must follow LYNX_DEF_TYPES at once.
 PT_DEVICE       .EQU    0x0105                  ; C_DEV_LYNX_PAD in ../vhdl/globals.vhd
+LYNX_DEF_TYPES  .DW     LYNX_OSM_PAD1_1BTN, 6   ; Port 1, Port 2: the 6 stick
+                .DW     LYNX_OSM_PAD2_1BTN, 6   ; types
 PT_LISTS        .DW     LYNX_OSM_MAP_FIRE_A, 6  ; Fire, B2, B3, Select, Start: the
                 .DW     LYNX_OSM_MAP_B2_A, 6    ; first line and the size of each
                 .DW     LYNX_OSM_MAP_B3_A, 6    ; list (A, B, Option 1, Option 2,
                 .DW     LYNX_OSM_MAP_SELECT_A, 6 ; Pause, Nothing)
                 .DW     LYNX_OSM_MAP_START_A, 6
+; P4C: the lists of the Keys submenu (A, B, Option 1, Option 2, Pause: 13
+; keys each), for "Default keys" (LYNX_DEFAULTS)
+PT_KEYLISTS     .DW     LYNX_OSM_KEY_A_Z, 13
+                .DW     LYNX_OSM_KEY_B_Z, 13
+                .DW     LYNX_OSM_KEY_OPT1_Z, 13
+                .DW     LYNX_OSM_KEY_OPT2_Z, 13
+                .DW     LYNX_OSM_KEY_PAUSE_Z, 13
 #include "stick_test.asm"
 
 ; CRT/ROM ids: the order of C_CRTROMS_MAN in globals.vhd and of the
@@ -1017,31 +1104,35 @@ END_OF_ROM      .DW 0
 ; The On-Screen-Menu uses the heap for several data structures. This heap
 ; is located before the main system heap in memory.
 ; You need to deduct MENU_HEAP_SIZE from the actual heap size below.
-; Example: If your HEAP_SIZE would be 30208, then you write 30208-5061=25147
-; instead, but when doing the sanity check calculations, you use 30208
+; Example: If your HEAP_SIZE would be 30194, then you write 30194-5149=25045
+; instead, but when doing the sanity check calculations, you use 30194
 ;
-; 5061 words comfortably fit the current menu: 326 items, 24 submenus and a
-; 2843-character OPTM_ITEMS string give budget 1 = 22 + 2843 + 4*326 = 4169
+; 5149 words comfortably fit the current menu: 333 items, 24 submenus and a
+; 2903-character OPTM_ITEMS string give budget 1 = 22 + 2903 + 4*333 = 4257
 ; words (record header + item string + the groups/stdsel/lines/dependency
 ; arrays, one word per item each). Budget 2 = (2 * VDRIVES_NUM + submenus +
 ; CRTROM_MAN_NUM) * OSM width = 27 x 26 = 702 words for the "%s" replacement
 ; strings and one parking slot per virtual drive (see HELP_MENU). It does
 ; NOT depend on the item count: it grows by one OSM width (26 words) per
 ; submenu and per manually loadable CRT/ROM and by two OSM widths per virtual
-; drive. Peak use is 4169 + 702 = 4871, leaving 190 words of headroom (see
+; drive. Peak use is 4257 + 702 = 4959, leaving 190 words of headroom (see
 ; LOG_HEAP1/LOG_HEAP2 on the serial console for the live numbers). Keep this
 ; as small as it safely can be: every word reserved here is one word less
 ; for the (sorted) file browser heap. Cross-check with
 ; "python3 M2M/rom/tests/menu_test.py verify".
 ;
 ; The OPTM_ITEMS string is read through a 4K window of config.vhd, so it must
-; stay below 4096 characters (2843 now).
+; stay below 4096 characters (2903 now).
 ; P4 step 2: the Controls submenu (179 more lines, 14 more submenus) took the
 ; menu heap from 2656 to 4996 words and the file browser heap down by as much.
 ; P4B, second build: a trailing space on the 65 one-letter names of the
 ; Controls lists (" A ", without it the menu shows "Fire: As") made OPTM_ITEMS
 ; 65 characters longer: the menu heap 5061 words, the file browser heap 65 less.
-MENU_HEAP_SIZE  .EQU 5061
+; P4C: the menu of 333 lines (Controls a headline over Sticks and Keys, the
+; Default lines; Paolo, 2026-12-14): 60 characters and 7 lines more, so the
+; menu heap 5149 words (190 of headroom again), the file browser heap 88
+; words less, and 14 more for the stack (the total 30208 to 30194, see there).
+MENU_HEAP_SIZE  .EQU 5149
 
 #ifndef RELEASE
 
@@ -1049,14 +1140,14 @@ MENU_HEAP_SIZE  .EQU 5061
 ; this needs to be the last variable before the monitor variables as it is
 ; only defined as "BLOCK 1" to avoid a large amount of null-values in
 ; the ROM file
-HEAP_SIZE       .EQU 2107                       ; 7168 - 5061 = 2107
+HEAP_SIZE       .EQU 2019                       ; 7168 - 5149 = 2019
 HEAP            .BLOCK 1
 
 ; in RELEASE mode: 27k of heap which leads to a better user experience when
 ; it comes to folders with a lot of files
 #else
 
-HEAP_SIZE       .EQU 25147                      ; 30208 - 5061 = 25147
+HEAP_SIZE       .EQU 25045                      ; 30194 - 5149 = 25045
 HEAP            .BLOCK 1
 
 ; The monitor variables use 22 words, round to 32 for being safe and subtract
@@ -1064,17 +1155,21 @@ HEAP            .BLOCK 1
 ; can use as RAM: 0xFEE0
 ; The stack starts at 0xFEE0 (search var VAR$STACK_START in m2m-rom.lis to
 ; calculate the address). To see, if there is enough room for the stack
-; given the HEAP_SIZE do this calculation: Add 30208 words to HEAP which
+; given the HEAP_SIZE do this calculation: Add 30194 words to HEAP which
 ; is currently 0x82D8 and subtract the result from 0xFEE0. This yields
-; currently a stack size of 1544, which is more than 1.5k words, and therefore
+; currently a stack size of 1558, which is more than 1.5k words, and therefore
 ; sufficient for this program.
 ; Mind the menu: OPTM_RUN and OPTM_SHOW each reserve one stack word per menu
-; line (326 lines today), so a much larger menu needs a larger stack.
+; line (333 lines today), so a much larger menu needs a larger stack.
 ; P4 step 2: the browser keeps B_STACK_SIZE (768) at the top of the stack, so
-; 774 words are left below it; while a callback of the menu draws the menu
+; 774 words were left below it; while a callback of the menu draws the menu
 ; again (a help page, the stick test screen) OPTM_RUN and OPTM_SHOW hold
-; 2 x 327 + 3 = 657 of them. C64MEGA65 runs 340 lines in a stack of 1599
-; words (its m2m-rom.asm, December 2026).
+; 2 x 327 + 3 = 657 of them, 117 stayed free. C64MEGA65 runs 340 lines in a
+; stack of 1599 words (its m2m-rom.asm, December 2026).
+; P4C: 2 x 334 + 3 = 671 for 333 lines (also for Default sticks and Default
+; keys, which draw the menu again from the callback); the heap total is 14
+; words smaller (30194 instead of 30208), so 788 words are below B_STACK_SIZE
+; and 117 stay free, as before.
 
                 .ORG    0xFEE0                  ; @TODO: automate calculation
 #endif

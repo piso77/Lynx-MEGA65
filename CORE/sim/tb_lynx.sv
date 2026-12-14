@@ -109,7 +109,7 @@ wire [47:0] iwin48;                                // the input window of ascal 
 wire        lynx_frame;                            // the Lynx wrote the last pixel of a frame
 wire        hdmi_vs_core;                          // the HDMI vsync in the core clock domain
 
-// P4 step 2: the default lists of the Controls submenu (keyboard.vhd): Fire A, B2 B, B3 Option 1,
+// P4 step 2: the default Sticks and Keys lists (keyboard.vhd): Fire A, B2 B, B3 Option 1,
 // Select Option 2, Start Pause; keys A X, B Z, Option 1 1, Option 2 2, Pause Return
 localparam logic [14:0] KT_BTN_DEFAULT = {3'd4, 3'd3, 3'd2, 3'd1, 3'd0};
 localparam logic [19:0] KT_KEY_DEFAULT = {4'd12, 4'd10, 4'd9, 4'd0, 4'd1};
@@ -607,7 +607,7 @@ endfunction
 
 // ------------------------------------------------------------------ keys (+keys)
 // a second keyboard.vhd, pressed key by key: every MEGA65 key alone, then each bit of the virtual
-// pads of both ports (P4 step 2, padkit); first with the default lists of the Controls submenu,
+// pads of both ports (P4 step 2, padkit); first with the default Sticks and Keys lists,
 // then with a remap of every key and every stick button
 int   kt_num = 0;
 logic kt_pressed_n = 1;
@@ -694,7 +694,7 @@ task automatic key_pass(input int btn_of[5], input int key_of[5], input string w
    kt_pad1 = 0; kt_pad2 = 0; repeat (3) @(negedge clk_main);
 endtask
 task automatic key_test();
-   // the defaults of the Controls submenu = the keys of P1 - P4 step 1 (X A, Z B, 1, 2, Return Pause)
+   // the default Sticks and Keys lists = the keys of P1 - P4 step 1 (X A, Z B, 1, 2, Return Pause)
    key_pass('{0, 1, 2, 3, 4}, '{1, 0, 9, 10, 12}, "defaults");
    // a remap: Fire Pause, B2 nothing, B3 A, Select B, Start Option 1; keys Space, Q, C, W, S
    key_pass('{4, 5, 0, 1, 2}, '{11, 7, 2, 8, 5}, "remap");

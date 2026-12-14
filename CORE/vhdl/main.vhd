@@ -59,7 +59,7 @@ entity main is
 
       -- P4 step 2: the sticks of both ports as virtual pads (padkit pad_decoder.vhd in mega65.vhd,
       -- active high, PAD_* of pad_pkg.vhd; nothing pressed while the menu or the stick test screen
-      -- is open) and the Controls submenu: the Lynx button of each stick button (3 bits each, Fire
+      -- is open) and the Sticks and Keys lists: the Lynx button of each stick button (3 bits each, Fire
       -- first) and the key of each Lynx button (4 bits each, A first); see keyboard.vhd
       pad_1_i                : in    std_logic_vector(8 downto 0);
       pad_2_i                : in    std_logic_vector(8 downto 0);

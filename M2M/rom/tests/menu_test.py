@@ -484,7 +484,7 @@ V6_DEPS = {
 # CORE_C_MENU) the same way and run "python3 menu_test.py verify".
 # ---------------------------------------------------------------------------
 
-CORE_G = dict(CART=1, ORIENT=2, DOUBLE=3, BLEND=4, BUFFER=5, SYNC60=6, FPS=7, TURBO=8, FFSPEED=9, FFSOUND=10, PAUSE=11, IMPROVE_AUDIO=12, SS_SLOT=13, SS_SAVE=14, SS_LOAD=15, SS_FILE=24, HDMI_MODES=16, HDMI_DVI=18, HDMI_FILTER=19, HDMI_ZOOM=20, VGA_MODES=21, OSM_MODE=22, ABOUT_HELP=23, VOLUME=31, STEREO_MIX=32, PAD_TEST=17, PAD_TYPE1=25, PAD_TYPE2=26, MAP_FIRE=27, MAP_B2=28, MAP_B3=29, MAP_SELECT=30, MAP_START=33, KEY_A=34, KEY_B=35, KEY_OPT1=36, KEY_OPT2=37, KEY_PAUSE=38)
+CORE_G = dict(CART=1, ORIENT=2, DOUBLE=3, BLEND=4, BUFFER=5, SYNC60=6, FPS=7, TURBO=8, FFSPEED=9, FFSOUND=10, PAUSE=11, IMPROVE_AUDIO=12, SS_SLOT=13, SS_SAVE=14, SS_LOAD=15, SS_FILE=24, HDMI_MODES=16, HDMI_DVI=18, HDMI_FILTER=19, HDMI_ZOOM=20, VGA_MODES=21, OSM_MODE=22, ABOUT_HELP=23, VOLUME=31, STEREO_MIX=32, PAD_TEST=17, PAD_TYPE1=25, PAD_TYPE2=26, MAP_FIRE=27, MAP_B2=28, MAP_B3=29, MAP_SELECT=30, MAP_START=33, KEY_A=34, KEY_B=35, KEY_OPT1=36, KEY_OPT2=37, KEY_PAUSE=38, DEF_STICKS=39, DEF_KEYS=40)
 
 # the radio groups whose index is the value of status bits of upstream's
 # CONF_STR (AtariLynx.sv): orientation status[11:10], flickerblend
@@ -512,8 +512,82 @@ CORE_MENU = [
     (' States file:%s',            'SS_FILE',     ['MOUNT_DRV']),
     ('',                           None,          ['LINE']),
     (' Back to main menu',         None,          CLOSE),
-    (' Controls',                   None,          OPEN),
+    ('',                           None,          ['LINE']),
+    (' Orientation: %s',           None,          OPEN),
+    (' Orientation',               None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' Horz',                      'ORIENT',      ['STDSEL']),
+    (' Vert',                      'ORIENT',      []),
+    (' Vert180',                   'ORIENT',      []),
+    ('',                           None,          ['LINE']),
+    (' Back to main menu',         None,          CLOSE),
+    (' Double size',               'DOUBLE',      ['SINGLESEL', 'STDSEL']),
+    (' Flickerblend: %s',          None,          OPEN),
+    (' Flickerblend',              None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' Off',                       'BLEND',       ['STDSEL']),
+    (' 2 frames',                  'BLEND',       []),
+    (' 3 frames',                  'BLEND',       []),
+    ('',                           None,          ['LINE']),
+    (' Back to main menu',         None,          CLOSE),
+    (' Buffer video',              'BUFFER',      ['SINGLESEL', 'STDSEL']),
+    (' Sync core to 60 Hz',        'SYNC60',      ['SINGLESEL', 'STDSEL']),
+    (' FPS overlay',               'FPS',         ['SINGLESEL']),
+    (' Fast forward: %s',          None,          OPEN),
+    (' Fast forward speed',        None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' 400%',                      'FFSPEED',     ['STDSEL']),
+    (' 133%',                      'FFSPEED',     []),
+    (' 160%',                      'FFSPEED',     []),
+    (' 200%',                      'FFSPEED',     []),
+    ('',                           None,          ['LINE']),
+    (' Fast forward sound',        'FFSOUND',     ['SINGLESEL', 'STDSEL']),
+    (' CPU/GPU turbo',             'TURBO',       ['SINGLESEL']),
+    ('',                            None,          ['LINE']),
+    (' Back to main menu',         None,          CLOSE),
+    (' Pause when menu open',      'PAUSE',       ['SINGLESEL', 'STDSEL']),
+    (' Volume: %s',                None,          OPEN),
+    (' Volume Control',            None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' 100%',                      'VOLUME',      ['STDSEL']),
+    (' 95%',                       'VOLUME',      []),
+    (' 90%',                       'VOLUME',      []),
+    (' 85%',                       'VOLUME',      []),
+    (' 80%',                       'VOLUME',      []),
+    (' 75%',                       'VOLUME',      []),
+    (' 70%',                       'VOLUME',      []),
+    (' 65%',                       'VOLUME',      []),
+    (' 60%',                       'VOLUME',      []),
+    (' 55%',                       'VOLUME',      []),
+    (' 50%',                       'VOLUME',      []),
+    (' 45%',                       'VOLUME',      []),
+    (' 40%',                       'VOLUME',      []),
+    (' 35%',                       'VOLUME',      []),
+    (' 30%',                       'VOLUME',      []),
+    (' 25%',                       'VOLUME',      []),
+    (' 20%',                       'VOLUME',      []),
+    (' 15%',                       'VOLUME',      []),
+    (' 10%',                       'VOLUME',      []),
+    (' 5%',                        'VOLUME',      []),
+    (' 0%',                        'VOLUME',      []),
+    ('',                           None,          ['LINE']),
+    (' Stereo: %s',                None,          OPEN),
+    (' Stereo Mix',                None,          ['HEADLINE']),
+    ('',                           None,          ['LINE']),
+    (' Full Stereo',               'STEREO_MIX',  ['STDSEL']),
+    (' Wide Stereo',               'STEREO_MIX',  []),
+    (' Narrow Stereo',             'STEREO_MIX',  []),
+    (' Mono',                      'STEREO_MIX',  []),
+    ('',                           None,          ['LINE']),
+    (' Back',                      None,          CLOSE),
+    (' Audio improvements',        'IMPROVE_AUDIO', ['SINGLESEL', 'STDSEL']),
+    ('',                           None,          ['LINE']),
+    (' Back to main menu',         None,          CLOSE),
+    ('',                           None,          ['LINE']),
     (' Controls',                   None,          ['HEADLINE']),
+    ('',                            None,          ['LINE']),
+    (' Sticks',                     None,          OPEN),
+    (' Sticks',                     None,          ['HEADLINE']),
     ('',                            None,          ['LINE']),
     (' Port 1: %s',                 None,          OPEN),
     (' Port 1 stick type',          None,          ['HEADLINE']),
@@ -595,6 +669,9 @@ CORE_MENU = [
     (' Back',                       None,          CLOSE),
     ('',                            None,          ['LINE']),
     (' Test the sticks',            'PAD_TEST',    ['SINGLESEL']),
+    (' Default sticks',             'DEF_STICKS',  ['SINGLESEL']),
+    ('',                            None,          ['LINE']),
+    (' Back to main menu',          None,          CLOSE),
     (' Keys',                       None,          OPEN),
     (' Keys',                       None,          ['HEADLINE']),
     ('',                            None,          ['LINE']),
@@ -689,80 +766,10 @@ CORE_MENU = [
     ('',                            None,          ['LINE']),
     (' Back',                       None,          CLOSE),
     ('',                            None,          ['LINE']),
-    (' Back',                       None,          CLOSE),
+    (' Default keys',               'DEF_KEYS',    ['SINGLESEL']),
     ('',                            None,          ['LINE']),
     (' Back to main menu',          None,          CLOSE),
-    ('',                           None,          ['LINE']),
-    (' Orientation: %s',           None,          OPEN),
-    (' Orientation',               None,          ['HEADLINE']),
-    ('',                           None,          ['LINE']),
-    (' Horz',                      'ORIENT',      ['STDSEL']),
-    (' Vert',                      'ORIENT',      []),
-    (' Vert180',                   'ORIENT',      []),
-    ('',                           None,          ['LINE']),
-    (' Back to main menu',         None,          CLOSE),
-    (' Double size',               'DOUBLE',      ['SINGLESEL', 'STDSEL']),
-    (' Flickerblend: %s',          None,          OPEN),
-    (' Flickerblend',              None,          ['HEADLINE']),
-    ('',                           None,          ['LINE']),
-    (' Off',                       'BLEND',       ['STDSEL']),
-    (' 2 frames',                  'BLEND',       []),
-    (' 3 frames',                  'BLEND',       []),
-    ('',                           None,          ['LINE']),
-    (' Back to main menu',         None,          CLOSE),
-    (' Buffer video',              'BUFFER',      ['SINGLESEL', 'STDSEL']),
-    (' Sync core to 60 Hz',        'SYNC60',      ['SINGLESEL', 'STDSEL']),
-    (' FPS overlay',               'FPS',         ['SINGLESEL']),
-    (' CPU/GPU turbo',             'TURBO',       ['SINGLESEL']),
-    (' Fast forward: %s',          None,          OPEN),
-    (' Fast forward speed',        None,          ['HEADLINE']),
-    ('',                           None,          ['LINE']),
-    (' 400%',                      'FFSPEED',     ['STDSEL']),
-    (' 133%',                      'FFSPEED',     []),
-    (' 160%',                      'FFSPEED',     []),
-    (' 200%',                      'FFSPEED',     []),
-    ('',                           None,          ['LINE']),
-    (' Back to main menu',         None,          CLOSE),
-    (' Fast forward sound',        'FFSOUND',     ['SINGLESEL', 'STDSEL']),
-    (' Pause when menu open',      'PAUSE',       ['SINGLESEL', 'STDSEL']),
-    (' Audio improvements',        'IMPROVE_AUDIO', ['SINGLESEL', 'STDSEL']),
-    (' Volume: %s',                None,          OPEN),
-    (' Volume Control',            None,          ['HEADLINE']),
-    ('',                           None,          ['LINE']),
-    (' 100%',                      'VOLUME',      ['STDSEL']),
-    (' 95%',                       'VOLUME',      []),
-    (' 90%',                       'VOLUME',      []),
-    (' 85%',                       'VOLUME',      []),
-    (' 80%',                       'VOLUME',      []),
-    (' 75%',                       'VOLUME',      []),
-    (' 70%',                       'VOLUME',      []),
-    (' 65%',                       'VOLUME',      []),
-    (' 60%',                       'VOLUME',      []),
-    (' 55%',                       'VOLUME',      []),
-    (' 50%',                       'VOLUME',      []),
-    (' 45%',                       'VOLUME',      []),
-    (' 40%',                       'VOLUME',      []),
-    (' 35%',                       'VOLUME',      []),
-    (' 30%',                       'VOLUME',      []),
-    (' 25%',                       'VOLUME',      []),
-    (' 20%',                       'VOLUME',      []),
-    (' 15%',                       'VOLUME',      []),
-    (' 10%',                       'VOLUME',      []),
-    (' 5%',                        'VOLUME',      []),
-    (' 0%',                        'VOLUME',      []),
-    ('',                           None,          ['LINE']),
-    (' Stereo: %s',                None,          OPEN),
-    (' Stereo Mix',                None,          ['HEADLINE']),
-    ('',                           None,          ['LINE']),
-    (' Full Stereo',               'STEREO_MIX',  ['STDSEL']),
-    (' Wide Stereo',               'STEREO_MIX',  []),
-    (' Narrow Stereo',             'STEREO_MIX',  []),
-    (' Mono',                      'STEREO_MIX',  []),
-    ('',                           None,          ['LINE']),
-    (' Back',                      None,          CLOSE),
-    ('',                           None,          ['LINE']),
-    (' Back to main menu',         None,          CLOSE),
-    ('',                           None,          ['LINE']),
+    ('',                            None,          ['LINE']),
     (' Display Settings',          None,          ['HEADLINE']),
     ('',                           None,          ['LINE']),
     (' HDMI: %s',                  None,          OPEN),
@@ -777,6 +784,7 @@ CORE_MENU = [
     (' 4:3  600p 60 Hz',           'HDMI_MODES',  []),
     ('',                           None,          ['LINE']),
     (' HDMI: DVI (no sound)',      'HDMI_DVI',    ['SINGLESEL']),
+    (' HDMI: Zoom-in',             'HDMI_ZOOM',   ['SINGLESEL', 'STDSEL']),
     (' Filter: %s',                None,          OPEN),
     (' HDMI Filter',               None,          ['HEADLINE']),
     ('',                           None,          ['LINE']),
@@ -792,7 +800,6 @@ CORE_MENU = [
     (' Back',                      None,          CLOSE),
     ('',                           None,          ['LINE']),
     (' Back to main menu',         None,          CLOSE),
-    (' HDMI: Zoom-in',             'HDMI_ZOOM',   ['SINGLESEL', 'STDSEL']),
     (' VGA: %s',                   None,          OPEN),
     (' VGA Display Mode',          None,          ['HEADLINE']),
     ('',                           None,          ['LINE']),
@@ -827,6 +834,9 @@ CORE_MENU = [
 # the Cartridge line, is a load line, and OPTM_DEPS_VAL does not allow
 # OPTM_DEP() on a load line (fatal ERR_F_DEPSPECIAL)
 CORE_DEPS = {}
+
+# P4C (Paolo, 2026-12-14): the main menu shows exactly this many lines
+CORE_MAIN_ROWS = 28
 
 # (constant of mega65.vhd, group, ordinal of the item within the group)
 CORE_C_MENU = [
@@ -887,6 +897,8 @@ CORE_C_MENU = [
     ('C_MENU_MAP_SELECT_A', 'MAP_SELECT', 0),
     ('C_MENU_MAP_START_A', 'MAP_START', 0),
     ('C_MENU_PAD_TEST', 'PAD_TEST', 0),
+    ('C_MENU_DEF_STICKS', 'DEF_STICKS', 0),
+    ('C_MENU_DEF_KEYS', 'DEF_KEYS', 0),
     ('C_MENU_KEY_A_Z', 'KEY_A', 0),
     ('C_MENU_KEY_B_Z', 'KEY_B', 0),
     ('C_MENU_KEY_OPT1_Z', 'KEY_OPT1', 0),
@@ -3995,7 +4007,7 @@ def config_items(cfg):
 MENU_HEAP_HEADROOM = 180        # words that MENU_HEAP_SIZE keeps free at peak
 # MENU_HEAP_SIZE + HEAP_SIZE in each branch of m2m-rom.asm (see the comments
 # at HEAP_SIZE and at the stack there): firmware in ROM (RELEASE) or in RAM
-HEAP_TOTAL = {"RELEASE": 30208, "not RELEASE": 7168}
+HEAP_TOTAL = {"RELEASE": 30194, "not RELEASE": 7168}    # Lynx P4C: 30208 - 14 for the stack
 
 
 def heap_branches(asm):
@@ -4192,7 +4204,84 @@ def percent_s_label_errors(menu):
     return errors
 
 
-def core_layout_errors():
+def percent_s_toggle_errors(menu, g, s0, res):
+    """P4C (Paolo, 2026-12-14): a %s opener shows the selection of its radio
+    list, never a toggle. OPTM_SUMM_SCAN (port: summ_scan) takes the first
+    selected line of the view whose group word is 1..254: a single-select
+    line (bit 15) never matches, a line without OPTM_G_SINGLESEL would. So
+    in the view of each %s opener (its radio list: the first group of two
+    or more lines) every other line comes after the radio list
+    (the folded toggles of P4C: Fast forward sound, CPU/GPU turbo, Audio
+    improvements, HDMI: Zoom-in), and for each selection of the radio list,
+    with every other line of the view on, the scan finds that selection."""
+    errors = []
+    for i, (label, _, flags) in enumerate(menu):
+        if "%s" not in label or "SUBMENU" not in flags or "CLOSEF" in flags:
+            continue
+        depth, radio, others = 0, [], []
+        for j in range(i + 1, len(menu)):
+            lbl, grp, fl = menu[j]
+            if "CLOSEF" in fl:
+                if depth == 0:
+                    break
+                depth -= 1
+            elif "SUBMENU" in fl:
+                depth += 1
+            elif depth == 0 and grp is not None:
+                if (not radio and "SINGLESEL" not in fl
+                        and len(group_members(menu, grp)) > 1):
+                    radio = group_members(menu, grp)    # the radio list
+                if j not in radio:
+                    others.append(j)
+        if not radio:
+            errors.append("%r (line %d): no radio list for its %%s" % (label, i))
+            continue
+        for j in others:
+            if j < radio[-1]:
+                errors.append("%r (line %d) comes before the radio list of %r "
+                              "(line %d): a %%s must show the radio list"
+                              % (menu[j][0], j, label, i))
+        for m in radio:
+            st = list(s0)
+            for j in others:
+                st[j] = 1
+            for j in radio:
+                st[j] = int(j == m)
+            r = summ_scan(g, i, st, res)
+            if r != ("found", m):
+                errors.append("%r (line %d): with %r selected and every other "
+                              "line of the view on, the %%s shows %r"
+                              % (label, i, menu[m][0],
+                                 menu[r[1]][0] if r[0] == "found" else r))
+    return errors
+
+
+def core_layout_selftest():
+    """P4C: the checks of the main menu rows and of the %s toggles must fire:
+    the model without the Controls headline (27 rows), with CPU/GPU turbo
+    before the radio list of Fast forward, and with that line a plain group
+    (no OPTM_G_SINGLESEL) before the list, which the %s would show"""
+    errors = []
+    labels = [t for t, _, _ in CORE_MENU]
+    h = [k for k, (t, _, f) in enumerate(CORE_MENU) if t == " Controls" and f == ["HEADLINE"]]
+    t = labels.index(" CPU/GPU turbo")
+    ff = group_members(CORE_MENU, "FFSPEED")
+    no_head = CORE_MENU[:h[0]] + CORE_MENU[h[0] + 1:] if len(h) == 1 else CORE_MENU
+    turbo = CORE_MENU[t]
+    early = [x for k, x in enumerate(CORE_MENU) if k != t]
+    early.insert(ff[0], turbo)
+    plain = list(early)
+    plain[ff[0]] = (turbo[0], turbo[1], [])
+    cases = ((no_head, "the main menu shows 27 lines"),
+             (early, "' CPU/GPU turbo' (line %d) comes before the radio list" % ff[0]),
+             (plain, "the %s shows ' CPU/GPU turbo'"))
+    for k, (menu, want) in enumerate(cases):
+        if not any(want in e for e in core_layout_errors(menu)):
+            errors.append("core layout self-test %d: no error %r" % (k + 1, want))
+    return errors
+
+
+def core_layout_errors(menu=None):
     """The intended layout of the Lynx menu, checked on the golden model: no
     view shows two separator lines in a row, in every state of the
     dependency mothers; the Cartridge line is always shown (the Shell does
@@ -4203,7 +4292,7 @@ def core_layout_errors():
     character long (percent_s_label_errors)."""
     import itertools
     errors = []
-    menu = CORE_MENU
+    menu = CORE_MENU if menu is None else menu
     labels = [t for t, _, _ in menu]
     g = menu_masked(menu, CORE_G)
     s0 = menu_stdsel(menu)
@@ -4253,6 +4342,13 @@ def core_layout_errors():
         if m != list(range(m[0], m[0] + n)):
             errors.append("group %s is not %d contiguous lines: %r"
                           % (gname, n, m))
+    # P4C (Paolo, 2026-12-14): 28 lines in the main menu; a %s never shows a
+    # toggle (percent_s_toggle_errors)
+    main = visible_lines(g, 0, res, s0)
+    if len(main) != CORE_MAIN_ROWS:
+        errors.append("the main menu shows %d lines, P4C wants %d"
+                      % (len(main), CORE_MAIN_ROWS))
+    errors += percent_s_toggle_errors(menu, g, s0, res)
     return errors
 
 
@@ -4386,6 +4482,7 @@ def verify():
     # --- the boot-time check of the Shell (OPTM_DEPS_VAL) on the real menu
     errors += boot_check_errors(CORE_MENU, CORE_DEPS)
     errors += boot_check_selftest()
+    errors += core_layout_selftest()
 
     # --- m2m-rom.asm: the menu heap fits the real menu
     herrors, hnum = heap_check()
@@ -4401,8 +4498,9 @@ def verify():
           % (n, exp_dy, num_regions(menu_masked(CORE_MENU, CORE_G)),
              len(CORE_C_MENU) + len(CORE_OPENERS) + 2))
     print("  dependent lines=%d (every OPTM_DEP in config.vhd is tracked in "
-          "CORE_DEPS); layout: no double separators, Cartridge line always visible, radio groups in core order, contiguous groups, no one-letter label under %%s; boot check OPTM_DEPS_VAL OK"
-          % len(cfg_deps))
+          "CORE_DEPS); layout: no double separators, Cartridge line always visible, radio groups in core order, contiguous groups, no one-letter label under %%s, "
+          "%d lines in the main menu, a %%s never shows a toggle (self-test OK); boot check OPTM_DEPS_VAL OK"
+          % (len(cfg_deps), CORE_MAIN_ROWS))
     print("  " + heap_summary(hnum))
     # additionally drive the real decoders of config.vhd through ghdl
     return vhdl_check()
@@ -4450,8 +4548,9 @@ def run():
         print("PASS: menu layout (V6 fixture model: Model submenu %s visible "
               "lines, turbo toggle walk; Lynx menu: no double separators, "
               "Cartridge line always visible, radio groups in core order, "
-              "no one-letter label under %%s)"
-              % "/".join("%s=%d" % kv for kv in MODEL_VISIBLE.items()))
+              "no one-letter label under %%s, %d lines in the main menu, "
+              "a %%s never shows a toggle)"
+              % ("/".join("%s=%d" % kv for kv in MODEL_VISIBLE.items()), CORE_MAIN_ROWS))
     herrors, hnum = heap_check()        # real menu against m2m-rom.asm
     if herrors:
         print("FAIL: menu heap")
@@ -4536,9 +4635,9 @@ def run():
 # ---------------------------------------------------------------------------
 
 # the lines of m2m-rom.asm that the heap mutants below edit
-_MHS = "MENU_HEAP_SIZE  .EQU 5061"
-_HS_DBG = "HEAP_SIZE       .EQU 2107                       ; 7168 - 5061 = 2107"
-_HS_REL = "HEAP_SIZE       .EQU 25147                      ; 30208 - 5061 = 25147"
+_MHS = "MENU_HEAP_SIZE  .EQU 5149"
+_HS_DBG = "HEAP_SIZE       .EQU 2019                       ; 7168 - 5149 = 2019"
+_HS_REL = "HEAP_SIZE       .EQU 25045                      ; 30194 - 5149 = 25045"
 
 
 def _heap_sizes(mhs):
@@ -4546,8 +4645,8 @@ def _heap_sizes(mhs):
     return ("MENU_HEAP_SIZE  .EQU %d" % mhs,
             "HEAP_SIZE       .EQU %-4d                       ; 7168 - %d = %d"
             % (7168 - mhs, mhs, 7168 - mhs),
-            "HEAP_SIZE       .EQU %-5d                      ; 30208 - %d = %d"
-            % (30208 - mhs, mhs, 30208 - mhs))
+            "HEAP_SIZE       .EQU %-5d                      ; 30194 - %d = %d"
+            % (30194 - mhs, mhs, 30194 - mhs))
 
 _CFG, _MEGA = "CORE/vhdl/config.vhd", "CORE/vhdl/mega65.vhd"
 
@@ -4647,20 +4746,20 @@ MUTANTS = [
     # the Lynx menu: edits of config.vhd and mega65.vhd, which only "verify"
     # reads (fifth element: the gate that must catch them)
     ("mega65.vhd  C_MENU_VOLUME_100 one line too low", _MEGA,
-     "constant C_MENU_VOLUME_100             : natural := 234;",
-     "constant C_MENU_VOLUME_100             : natural := 235;", "verify"),
+     "constant C_MENU_VOLUME_100             : natural := 54;",
+     "constant C_MENU_VOLUME_100             : natural := 55;", "verify"),
     ("mega65.vhd  C_MENU_VOLUME one line too short", _MEGA,
-     "subtype  C_MENU_VOLUME is natural range 254 downto 234;",
-     "subtype  C_MENU_VOLUME is natural range 253 downto 234;", "verify"),
+     "subtype  C_MENU_VOLUME is natural range 74 downto 54;",
+     "subtype  C_MENU_VOLUME is natural range 73 downto 54;", "verify"),
     ("mega65.vhd  C_MENU_FF_133 points to 400%", _MEGA,
-     "constant C_MENU_FF_133                 : natural := 223;",
-     "constant C_MENU_FF_133                 : natural := 222;", "verify"),
+     "constant C_MENU_FF_133                 : natural := 42;",
+     "constant C_MENU_FF_133                 : natural := 41;", "verify"),
     ("mega65.vhd  C_MENU_ORIENT_VERT180 points to the line below the group", _MEGA,
-     "constant C_MENU_ORIENT_VERT180         : natural := 203;",
-     "constant C_MENU_ORIENT_VERT180         : natural := 204;", "verify"),
+     "constant C_MENU_ORIENT_VERT180         : natural := 23;",
+     "constant C_MENU_ORIENT_VERT180         : natural := 24;", "verify"),
     ("mega65.vhd  C_MENU_HDMI_FLT_SCANLINES points to CRT (S-Video)", _MEGA,
-     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 290;",
-     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 291;", "verify"),
+     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 298;",
+     "constant C_MENU_HDMI_FLT_SCANLINES     : natural := 299;", "verify"),
     ("config.vhd  Scanlines is not the default filter", _CFG,
      "OPTM_G_HDMI_FILTER + OPTM_G_STDSEL,", "OPTM_G_HDMI_FILTER,", "verify"),
     ("config.vhd  Cartridge only for Horz (a fatal 0002 on the hardware)", _CFG,
@@ -4709,39 +4808,39 @@ MUTANTS = [
     # caught by verify and by run
     (desc, "CORE/m2m-rom/m2m-rom.asm", old, new, ("verify", "run"))
     for desc, old, new in (
-        ("H1  the sizes of a menu heap that is too small (4600 / 25608 / 2568)",
+        ("H1  the sizes of a menu heap that is too small (4600 / 25594 / 2568)",
          (_MHS, _HS_DBG, _HS_REL), _heap_sizes(4600)),
-        ("H2  HEAP_SIZE 25211 with MENU_HEAP_SIZE 5061 (into the stack area)",
+        ("H2  HEAP_SIZE 25109 with MENU_HEAP_SIZE 5149 (into the stack area)",
          _HS_REL,
-         "HEAP_SIZE       .EQU 25211                      ; 30208 - 5061 = 25147"),
-        ("H3  MENU_HEAP_SIZE 5032, consistent everywhere (161 words headroom)",
+         "HEAP_SIZE       .EQU 25109                      ; 30194 - 5149 = 25045"),
+        ("H3  MENU_HEAP_SIZE 5120, consistent everywhere (161 words headroom)",
          (_MHS, _HS_DBG, _HS_REL,
-          "write 30208-5061=25147", "; 5061 words comfortably fit",
+          "write 30194-5149=25045", "; 5149 words comfortably fit",
           "leaving 190 words of"),
-         _heap_sizes(5032) + (
-          "write 30208-5032=25176", "; 5032 words comfortably fit",
+         _heap_sizes(5120) + (
+          "write 30194-5120=25074", "; 5120 words comfortably fit",
           "leaving 161 words of")),
-        ("H4  MENU_HEAP_SIZE 5048, consistent everywhere (177 words headroom)",
+        ("H4  MENU_HEAP_SIZE 5136, consistent everywhere (177 words headroom)",
          (_MHS, _HS_DBG, _HS_REL,
-          "write 30208-5061=25147", "; 5061 words comfortably fit",
+          "write 30194-5149=25045", "; 5149 words comfortably fit",
           "leaving 190 words of"),
-         _heap_sizes(5048) + (
-          "write 30208-5048=25160", "; 5048 words comfortably fit",
+         _heap_sizes(5136) + (
+          "write 30194-5136=25058", "; 5136 words comfortably fit",
           "leaving 177 words of")),
         ("H5  HEAP_SIZE of the branch without RELEASE left at 4512 (P4 step 1)",
          _HS_DBG,
-         "HEAP_SIZE       .EQU 4512                       ; 7168 - 5061 = 2107"),
+         "HEAP_SIZE       .EQU 4512                       ; 7168 - 5149 = 2019"),
         ("H6  stale line count in the comment at the stack",
-         "; line (326 lines today),", "; line (325 lines today),"),
+         "; line (333 lines today),", "; line (332 lines today),"),
         ("H7  stale submenu count in the comment above MENU_HEAP_SIZE",
-         "326 items, 24 submenus and a", "326 items, 23 submenus and a"),
+         "333 items, 24 submenus and a", "333 items, 23 submenus and a"),
         ("H8  stale item count in the comment above MENU_HEAP_SIZE",
-         "fit the current menu: 326 items", "fit the current menu: 325 items"),
+         "fit the current menu: 333 items", "fit the current menu: 332 items"),
         ("H9  stale length of OPTM_ITEMS in the comment above MENU_HEAP_SIZE",
-         "(2843 now)", "(2853 now)"),
+         "(2903 now)", "(2913 now)"),
         ("H10 stale peak in the comment above MENU_HEAP_SIZE",
-         "Peak use is 4169 + 702 = 4871, leaving 190",
-         "Peak use is 4179 + 702 = 4881, leaving 180"),
+         "Peak use is 4257 + 702 = 4959, leaving 190",
+         "Peak use is 4267 + 702 = 4969, leaving 180"),
     )
 ]
 

@@ -250,65 +250,67 @@ architecture synthesis of mega65_core is
    constant C_MENU_SS_SLOT4               : natural := 9;
    constant C_MENU_SS_SAVE                : natural := 11;
    constant C_MENU_SS_LOAD                : natural := 12;
-   constant C_MENU_ORIENT_HORZ            : natural := 201;
-   constant C_MENU_ORIENT_VERT            : natural := 202;
-   constant C_MENU_ORIENT_VERT180         : natural := 203;
-   constant C_MENU_DOUBLE                 : natural := 206;
-   constant C_MENU_BLEND_OFF              : natural := 210;
-   constant C_MENU_BLEND_2                : natural := 211;
-   constant C_MENU_BLEND_3                : natural := 212;
-   constant C_MENU_BUFFER                 : natural := 215;
-   constant C_MENU_SYNC60                 : natural := 216;
-   constant C_MENU_FPS                    : natural := 217;
-   constant C_MENU_TURBO                  : natural := 218;
-   constant C_MENU_FF_400                 : natural := 222;
-   constant C_MENU_FF_133                 : natural := 223;
-   constant C_MENU_FF_160                 : natural := 224;
-   constant C_MENU_FF_200                 : natural := 225;
-   constant C_MENU_FF_SOUND               : natural := 228;
-   constant C_MENU_PAUSE                  : natural := 229;
-   constant C_MENU_IMPROVE_AUDIO          : natural := 230;
-   constant C_MENU_VOLUME_100             : natural := 234;
-   constant C_MENU_STEREO_MIX_FULL        : natural := 259;
-   constant C_MENU_STEREO_MIX_WIDE        : natural := 260;
-   constant C_MENU_STEREO_MIX_NARROW      : natural := 261;
-   constant C_MENU_STEREO_MIX_MONO        : natural := 262;
-   constant C_MENU_HDMI_16_9_50           : natural := 273;
-   constant C_MENU_HDMI_16_9_60           : natural := 274;
-   constant C_MENU_HDMI_4_3_50            : natural := 275;
-   constant C_MENU_HDMI_5_4_50            : natural := 276;
-   constant C_MENU_HDMI_640_60            : natural := 277;
-   constant C_MENU_HDMI_720_5994          : natural := 278;
-   constant C_MENU_HDMI_800_60            : natural := 279;
-   constant C_MENU_HDMI_DVI               : natural := 281;
-   constant C_MENU_HDMI_FLT_NO_FILTER     : natural := 285;
-   constant C_MENU_HDMI_FLT_SHARP         : natural := 286;
-   constant C_MENU_HDMI_FLT_BICUBIC       : natural := 287;
-   constant C_MENU_HDMI_FLT_SMOOTH        : natural := 288;
-   constant C_MENU_HDMI_FLT_LANCZOS       : natural := 289;
-   constant C_MENU_HDMI_FLT_SCANLINES     : natural := 290;
-   constant C_MENU_HDMI_FLT_CRT_SVIDEO    : natural := 291;
-   constant C_MENU_HDMI_FLT_CRT_COMPOSITE : natural := 292;
-   constant C_MENU_HDMI_ZOOM              : natural := 297;
-   constant C_MENU_VGA_STD                : natural := 301;
-   constant C_MENU_VGA_15KHZHSVS          : natural := 305;
-   constant C_MENU_VGA_15KHZCS            : natural := 306;
-   -- P4 step 2 (padkit): the first line of each list of the Controls submenu
-   constant C_MENU_PAD1_1BTN              : natural := 23;   -- 6 stick types of port 1 (STICK_* of pad_pkg.vhd)
-   constant C_MENU_PAD2_1BTN              : natural := 34;   -- and of port 2
-   constant C_MENU_MAP_FIRE_A             : natural := 46;   -- 6 entries: A, B, Option 1, Option 2, Pause, Nothing
-   constant C_MENU_MAP_B2_A               : natural := 57;
-   constant C_MENU_MAP_B3_A               : natural := 68;
-   constant C_MENU_MAP_SELECT_A           : natural := 79;
-   constant C_MENU_MAP_START_A            : natural := 90;
-   constant C_MENU_PAD_TEST               : natural := 99;   -- "Test the sticks": the Shell only (m2m-rom.asm)
-   constant C_MENU_KEY_A_Z                : natural := 106;  -- 13 keys: Z X C V A S D Q W 1 2 Space Return
-   constant C_MENU_KEY_B_Z                : natural := 124;
-   constant C_MENU_KEY_OPT1_Z             : natural := 142;
-   constant C_MENU_KEY_OPT2_Z             : natural := 160;
-   constant C_MENU_KEY_PAUSE_Z            : natural := 178;
-   subtype  C_MENU_VOLUME is natural range 254 downto 234;  -- " 100%" (C_MENU_VOLUME_100) downto " 0%"
-   subtype  c_menu_osm_scaling is natural range 320 downto 312;  -- menu lines " 50%" downto " 100%"
+   constant C_MENU_ORIENT_HORZ            : natural := 21;
+   constant C_MENU_ORIENT_VERT            : natural := 22;
+   constant C_MENU_ORIENT_VERT180         : natural := 23;
+   constant C_MENU_DOUBLE                 : natural := 26;
+   constant C_MENU_BLEND_OFF              : natural := 30;
+   constant C_MENU_BLEND_2                : natural := 31;
+   constant C_MENU_BLEND_3                : natural := 32;
+   constant C_MENU_BUFFER                 : natural := 35;
+   constant C_MENU_SYNC60                 : natural := 36;
+   constant C_MENU_FPS                    : natural := 37;
+   constant C_MENU_TURBO                  : natural := 47;
+   constant C_MENU_FF_400                 : natural := 41;
+   constant C_MENU_FF_133                 : natural := 42;
+   constant C_MENU_FF_160                 : natural := 43;
+   constant C_MENU_FF_200                 : natural := 44;
+   constant C_MENU_FF_SOUND               : natural := 46;
+   constant C_MENU_PAUSE                  : natural := 50;
+   constant C_MENU_IMPROVE_AUDIO          : natural := 85;
+   constant C_MENU_VOLUME_100             : natural := 54;
+   constant C_MENU_STEREO_MIX_FULL        : natural := 79;
+   constant C_MENU_STEREO_MIX_WIDE        : natural := 80;
+   constant C_MENU_STEREO_MIX_NARROW      : natural := 81;
+   constant C_MENU_STEREO_MIX_MONO        : natural := 82;
+   constant C_MENU_HDMI_16_9_50           : natural := 280;
+   constant C_MENU_HDMI_16_9_60           : natural := 281;
+   constant C_MENU_HDMI_4_3_50            : natural := 282;
+   constant C_MENU_HDMI_5_4_50            : natural := 283;
+   constant C_MENU_HDMI_640_60            : natural := 284;
+   constant C_MENU_HDMI_720_5994          : natural := 285;
+   constant C_MENU_HDMI_800_60            : natural := 286;
+   constant C_MENU_HDMI_DVI               : natural := 288;
+   constant C_MENU_HDMI_FLT_NO_FILTER     : natural := 293;
+   constant C_MENU_HDMI_FLT_SHARP         : natural := 294;
+   constant C_MENU_HDMI_FLT_BICUBIC       : natural := 295;
+   constant C_MENU_HDMI_FLT_SMOOTH        : natural := 296;
+   constant C_MENU_HDMI_FLT_LANCZOS       : natural := 297;
+   constant C_MENU_HDMI_FLT_SCANLINES     : natural := 298;
+   constant C_MENU_HDMI_FLT_CRT_SVIDEO    : natural := 299;
+   constant C_MENU_HDMI_FLT_CRT_COMPOSITE : natural := 300;
+   constant C_MENU_HDMI_ZOOM              : natural := 289;
+   constant C_MENU_VGA_STD                : natural := 308;
+   constant C_MENU_VGA_15KHZHSVS          : natural := 312;
+   constant C_MENU_VGA_15KHZCS            : natural := 313;
+   -- P4 step 2 (padkit): the first line of each list of the Sticks and Keys submenus (P4C)
+   constant C_MENU_PAD1_1BTN              : natural := 97;   -- 6 stick types of port 1 (STICK_* of pad_pkg.vhd)
+   constant C_MENU_PAD2_1BTN              : natural := 108;   -- and of port 2
+   constant C_MENU_MAP_FIRE_A             : natural := 120;   -- 6 entries: A, B, Option 1, Option 2, Pause, Nothing
+   constant C_MENU_MAP_B2_A               : natural := 131;
+   constant C_MENU_MAP_B3_A               : natural := 142;
+   constant C_MENU_MAP_SELECT_A           : natural := 153;
+   constant C_MENU_MAP_START_A            : natural := 164;
+   constant C_MENU_PAD_TEST               : natural := 173;   -- "Test the sticks": the Shell only (m2m-rom.asm)
+   constant C_MENU_DEF_STICKS             : natural := 174;  -- P4C: "Default sticks": the Shell only
+   constant C_MENU_DEF_KEYS               : natural := 271;  -- P4C: "Default keys": the Shell only
+   constant C_MENU_KEY_A_Z                : natural := 183;  -- 13 keys: Z X C V A S D Q W 1 2 Space Return
+   constant C_MENU_KEY_B_Z                : natural := 201;
+   constant C_MENU_KEY_OPT1_Z             : natural := 219;
+   constant C_MENU_KEY_OPT2_Z             : natural := 237;
+   constant C_MENU_KEY_PAUSE_Z            : natural := 255;
+   subtype  C_MENU_VOLUME is natural range 74 downto 54;  -- " 100%" (C_MENU_VOLUME_100) downto " 0%"
+   subtype  c_menu_osm_scaling is natural range 327 downto 319;  -- menu lines " 50%" downto " 100%"
 
    -- Settings that main.vhd needs as numbers (main clock domain)
    signal   main_volume       : natural range 0 to 20 := 20;           -- 0 = 0% (mute) .. 20 = 100%, 5% each
@@ -398,8 +400,8 @@ architecture synthesis of mega65_core is
    signal   hr_sf_readdatavalid : std_logic;
    signal   hr_sf_waitrequest   : std_logic;
 
-   -- P4 step 2: the sticks (padkit, vhdl/padkit): a decoder per port, the lists of the Controls
-   -- submenu, the register of the stick test screen (C_DEV_LYNX_PAD)
+   -- P4 step 2: the sticks (padkit, vhdl/padkit): a decoder per port, the lists of the Sticks
+   -- and Keys submenus, the register of the stick test screen (C_DEV_LYNX_PAD)
    type     t_pad_list is array (0 to 4) of natural range 0 to 12;
    signal   main_pad1_type      : natural range 0 to 5 := 1;     -- STICK_* (1 = 2 btn C64, the default)
    signal   main_pad2_type      : natural range 0 to 5 := 1;
@@ -541,7 +543,7 @@ begin
          kb_key_num_i           => main_kb_key_num_i,
          kb_key_pressed_n_i     => main_kb_key_pressed_n_i,
 
-         -- P4 step 2: the sticks as virtual pads and the Controls submenu (see "Sticks" below)
+         -- P4 step 2: the sticks as virtual pads and the Sticks and Keys lists (see "Sticks" below)
          pad_1_i                => main_pad1_lynx,
          pad_2_i                => main_pad2_lynx,
          btn_map_i              => main_btn_map,
@@ -853,9 +855,9 @@ begin
    ---------------------------------------------------------------------------------------------
    -- Sticks (P4 step 2, padkit in vhdl/padkit; README of padkit): one decoder per joystick port
    -- makes a virtual pad (d-pad, Fire, B2, B3, Select, Start) of the debounced lines and of the
-   -- paddle pins 9 and 5 (buttons 2 and 3), for the stick type of the port in the Controls
+   -- paddle pins 9 and 5 (buttons 2 and 3), for the stick type of the port in the Sticks
    -- submenu. keyboard.vhd maps the pads (both ports the same) and the keys to the Lynx buttons
-   -- with the lists of the submenu. The framework gates the lines of a port with the joystick bit
+   -- with the lists of the Sticks and Keys submenus. The framework gates the lines of a port with the joystick bit
    -- of its CSR (off while the menu is open) but never the paddle pins: the Shell copies the CSR
    -- into the register of the test screen in every HANDLE_IO (PT_CORE_IO), and a pad reaches the
    -- Lynx only while the bit of its port is on and the stick test screen is closed.
@@ -909,7 +911,7 @@ begin
          ignored5_o  => main_pad2_ignored5
       ); -- pad2_inst
 
-   -- The lists of the Controls submenu (radio_hold: held while the Shell moves a selection)
+   -- The lists of the Sticks and Keys submenus (radio_hold: held while the Shell moves a selection)
    pad_lists_proc : process (sys_clk)
    begin
       if rising_edge(sys_clk) then

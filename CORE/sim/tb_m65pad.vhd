@@ -2,7 +2,7 @@
 -- Atari Lynx for MEGA65: the sticks (P4 step 2) at the level of mega65.vhd (xsim)
 --
 -- The whole core, mega65.vhd: the two stick decoders and the register of the stick test screen
--- (padkit, vhdl/padkit), the lists of the Controls submenu, the gate of the pads, main.vhd with
+-- (padkit, vhdl/padkit), the Sticks and Keys lists, the gate of the pads, main.vhd with
 -- keyboard.vhd and the Lynx. The Lynx is held in reset (M2M$CSR_RESET of the Shell): it plays
 -- no part here. The QNICE device bus is driven as the Shell drives it, the menu bits
 -- (main_osm_control_i) as the Shell sets them, the keyboard as m2m_keyb.vhd scans it (one key
@@ -63,19 +63,20 @@ end entity tb_m65pad;
 
 architecture sim of tb_m65pad is
 
-   -- the menu lines of mega65.vhd (C_MENU_*): the first line of each list
-   constant M_PAD1   : natural := 23;     -- 1 button, 2 btn C64, 3 btn C64, 5 btn C64, 2 btn Amiga, 3 btn Amiga
-   constant M_PAD2   : natural := 34;
-   constant M_FIRE   : natural := 46;     -- A, B, Option 1, Option 2, Pause, Nothing
-   constant M_B2     : natural := 57;
-   constant M_B3     : natural := 68;
-   constant M_SELECT : natural := 79;
-   constant M_START  : natural := 90;
-   constant M_KEY_A  : natural := 106;    -- Z X C V A S D Q W 1 2 Space Return
-   constant M_KEY_B  : natural := 124;
-   constant M_KEY_O1 : natural := 142;
-   constant M_KEY_O2 : natural := 160;
-   constant M_KEY_P  : natural := 178;
+   -- the menu lines of mega65.vhd (C_MENU_*): the first line of each list (P4C: the menu of
+   -- 333 lines, Controls a headline over the submenus Sticks and Keys)
+   constant M_PAD1   : natural := 97;     -- 1 button, 2 btn C64, 3 btn C64, 5 btn C64, 2 btn Amiga, 3 btn Amiga
+   constant M_PAD2   : natural := 108;
+   constant M_FIRE   : natural := 120;     -- A, B, Option 1, Option 2, Pause, Nothing
+   constant M_B2     : natural := 131;
+   constant M_B3     : natural := 142;
+   constant M_SELECT : natural := 153;
+   constant M_START  : natural := 164;
+   constant M_KEY_A  : natural := 183;    -- Z X C V A S D Q W 1 2 Space Return
+   constant M_KEY_B  : natural := 201;
+   constant M_KEY_O1 : natural := 219;
+   constant M_KEY_O2 : natural := 237;
+   constant M_KEY_P  : natural := 255;
 
    -- MEGA65 key numbers
    constant K_RETURN : natural := 1;

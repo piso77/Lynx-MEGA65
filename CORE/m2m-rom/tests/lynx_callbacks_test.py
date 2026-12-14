@@ -33,6 +33,7 @@ done by Paolo Pisati in 2026 and licensed under GPL v3
 """
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -110,11 +111,25 @@ def extract(mutant=None):
     for call, stub in (("f32_mnt_sd", "TB_F32_MNT"), ("f32_cd", "TB_F32_CD"), ("f32_fopen", "TB_F32_FOPEN")):
         blk = blk.replace(f"SYSCALL({call}, 1)", f"RSUB    {stub}, 1")
     s = s[:a] + blk + s[b:]
+    # P4C: LYNX_DEFAULTS: the device words of the testbed, the window through TB_WINDOW
+    a = s.index("LYNX_DEFAULTS   SYSCALL(enter, 1)")
+    b = s.index("_LYNX_DEF_NEXT  SUB     1, R1")
+    blk = s[a:b].replace("M2M$RAMROM_DEV", "TB_DEV").replace("M2M$RAMROM_4KWIN", "TB_WIN")
+    blk = blk.replace("MOVE    M2M$RAMROM_DATA, R4", "RSUB    TB_WINDOW, 1   ")
+    s = s[:a] + blk + s[b:]
     if mutant:
         if s.count(mutant[1]) != 1:
             sys.exit(f"mutant {mutant[0]}: pattern found {s.count(mutant[1])} times")
         s = s.replace(mutant[1], mutant[2])
     return s
+
+
+def devsel():
+    # P4C: SAVE_DEVSEL and RESTORE_DEVSEL of M2M/rom/tools.asm, on TB_DEV and TB_WIN
+    t = open(os.path.join(REPO, "M2M", "rom", "tools.asm")).read()
+    a = t.index("SAVE_DEVSEL     INCRB")
+    b = t.index("\n; ---", a)
+    return t[a:b].replace("M2M$RAMROM_DEV", "TB_DEV").replace("M2M$RAMROM_4KWIN", "TB_WIN")
 
 
 def chk_ext():
@@ -242,9 +257,9 @@ _TB_BS          MOVE    @R0++, R8
 
 ; P3 stubs: menu settings, messages, deferred saving
 M2M$FORCE_MENU  INCRB                           ; "Z": a menu line set: R8 line, R9 value
-                MOVE    R8, R1
-                MOVE    R9, R2
-                SHL     8, R8
+                MOVE    R8, R1                  ; (logged as line << 1 | value: P4C has
+                MOVE    R9, R2                  ; lines of 256 and more)
+                SHL     1, R8
                 OR      R8, R9
                 MOVE    0x005A, R8
                 RSUB    TB_LOG1, 1
@@ -271,6 +286,29 @@ M2M$GET_SETTING INCRB
                 ADD     R8, R0
                 MOVE    @R0, R9
                 DECRB
+                RET
+OPTM_SHOW       INCRB                           ; "W": the menu is drawn again (P4C)
+                MOVE    R8, R1
+                MOVE    R9, R2
+                MOVE    0x0057, R8
+                XOR     R9, R9
+                RSUB    TB_LOG1, 1
+                MOVE    R1, R8
+                MOVE    R2, R9
+                DECRB
+                RET
+; P4C: the data window of LYNX_DEFAULTS: R4 = TB_STDSEL (the default flags of config.vhd)
+; if the device and the window are M2M$CONFIG and M2M$CFG_OPTM_STDSEL, else TB_ZEROS
+TB_WINDOW       MOVE    R5, @--SP
+                MOVE    TB_ZEROS, R4
+                MOVE    TB_DEV, R5
+                CMP     M2M$CONFIG, @R5
+                RBRA    _TB_WIN_R, !Z
+                MOVE    TB_WIN, R5
+                CMP     M2M$CFG_OPTM_STDSEL, @R5
+                RBRA    _TB_WIN_R, !Z
+                MOVE    TB_STDSEL, R4
+_TB_WIN_R       MOVE    @SP++, R5
                 RET
 SC$SAVE_LATER   INCRB                           ; "D": the settings are saved later
                 MOVE    R8, R1
@@ -476,6 +514,8 @@ CRTROM_M_UNLD   MOVE    R8, @--SP
 
 {chk_ext()}
 
+{devsel()}
+
 {extract(mutant)}
 
 {data}
@@ -540,7 +580,8 @@ def run_case(code, data, mutant=None):
             trace.append({0x46: ("F",), 0x48: ("H",), 0x50: ("P", names.get(v, f"{v:04X}")),
                           0x55: ("U", v), 0x45: ("E", names.get(v, f"{v:04X}")), 0x52: ("R",), 0x59: ("Y",),
                           0x32: ("2", names.get(v, f"{v:04X}")), 0x33: ("3", names.get(v, f"{v:04X}")),
-                          0x4E: ("N", names.get(v, f"{v:04X}"))}.get(t, (chr(t), v)))
+                          0x4E: ("N", names.get(v, f"{v:04X}")),
+                          0x5A: ("Z", v >> 1, v & 1), 0x57: ("W",)}.get(t, (chr(t), v)))
         return r8, r9, c != 0, trace, addr
 
 
@@ -550,7 +591,7 @@ TB_WIN          .DW     0x5678                  ; and the savestate device: comm
 TB_SS           .DW     0x0000, {us}                  ; time
 TB_MSGPTR       .DW     TB_MSG
 TB_MSG          .BLOCK  80
-TB_SETTINGS     .BLOCK  200
+TB_SETTINGS     .BLOCK  400                     ; P4C: one word per menu line (333)
 SD_CHANGED      .DW     {sdch}                  ; P4: printed as "Q": SD_CHANGED .. TB_MOUNTED
 HANDLE_DEV      .DW     {hdev}
 VD_SDGEN        .DW     0
@@ -566,6 +607,8 @@ _DIRBR_FH       .BLOCK  FAT32$FDH_STRUCT_SIZE
 VDS_K           .DW     9                       ; drive 0: 512 KB, one sector per group
 VDS_NGRP        .DW     {ngrp}
 VDS_BITMAP      .BLOCK  VDS_WORDS
+TB_ZEROS        .BLOCK  400                     ; P4C: a window of another device
+{stdsel}
 '''
 LAST = {}
 
@@ -573,7 +616,40 @@ LAST = {}
 def data(ldf=1, us=0, sdch=0, hdev=1, mounted=0, mnt_ok=1, mnt_err=0, cd_err=0, fo_err=0, size=0x80000,
          ngrp=1024):
     return DATA.format(ldf=ldf, us=us, sdch=sdch, hdev=hdev, mounted=mounted, mnt_ok=mnt_ok, mnt_err=mnt_err,
-                       cd_err=cd_err, fo_err=fo_err, size_lo=size & 0xFFFF, size_hi=size >> 16, ngrp=ngrp)
+                       cd_err=cd_err, fo_err=fo_err, size_lo=size & 0xFFFF, size_hi=size >> 16, ngrp=ngrp,
+                       stdsel=stdsel_asm())
+
+
+# P4C: the menu of ../../vhdl/config.vhd (one item and one group per source line)
+CONFIG = {}
+
+
+def config_menu():
+    if not CONFIG:
+        t = open(os.path.join(REPO, "CORE", "vhdl", "config.vhd")).read().split("\n")
+        a = next(i for i, l in enumerate(t) if l.startswith("constant OPTM_ITEMS"))
+        labels = []
+        for l in t[a + 1:]:
+            m = re.match(r'^\s+"(.*)\\n"\s*([&;])', l)
+            if m:
+                labels.append(m.group(1))
+                if m.group(2) == ";":
+                    break
+        a = next(i for i, l in enumerate(t) if l.startswith("constant OPTM_GROUPS : OPTM_GTYPE := ("))
+        b = next(i for i, l in enumerate(t) if l.startswith("); -- OPTM_GROUPS"))
+        groups = [l.split("--")[0].strip().rstrip(",").strip() for l in t[a + 1:b]]
+        size = next(int(l.split(":=")[1].split(";")[0]) for l in t if l.startswith("constant OPTM_SIZE "))
+        if not (len(labels) == len(groups) == size):
+            sys.exit(f"config.vhd: {len(labels)} items, {len(groups)} groups, OPTM_SIZE {size}")
+        CONFIG.update(labels=labels, groups=groups, stdsel=[int("OPTM_G_STDSEL" in g) for g in groups])
+    return CONFIG
+
+
+def stdsel_asm():
+    # the window M2M$CFG_OPTM_STDSEL of the config device: 1 on a line with OPTM_G_STDSEL
+    w = config_menu()["stdsel"]
+    rows = [", ".join(str(x) for x in w[i:i + 16]) for i in range(0, len(w), 16)]
+    return "TB_STDSEL       .DW     " + "\n                .DW     ".join(rows)
 
 # ------------------------------------------------------------------ the cases and the model
 def prep_start(boot_loaded):
@@ -651,6 +727,26 @@ SS_SIZES = [(0x80000, True), (0x7FFFF, False), (0x80001, False), (0, False), (0x
             (0x90000, False), (0x70000, False), (0x10000, False), (LIMIT, False), (0x180000, False)]
 
 MUTANTS = [
+    # P4C: Default sticks, Default keys
+    ("def_line_kept", "_OSM_SEL_DEF    XOR     R9, R9\n                RSUB    M2M$FORCE_MENU, 1\n",
+     "_OSM_SEL_DEF    XOR     R9, R9\n"),
+    ("def_no_redraw", "                RSUB    LYNX_DEFAULTS, 1\n                RSUB    OPTM_SHOW, 1\n",
+     "                RSUB    LYNX_DEFAULTS, 1\n"),
+    ("def_keys_from_stick_lists", "                MOVE    PT_KEYLISTS, R0", "                MOVE    PT_LISTS, R0   "),
+    ("def_sticks_without_types", "                MOVE    LYNX_DEF_TYPES, R0", "                MOVE    PT_LISTS, R0      "),
+    ("def_one_list_less", "                MOVE    7, R1                           ; and the five lists",
+     "                MOVE    6, R1                           ; and the five lists"),
+    ("def_keys_group_swapped", "CMP     LYNX_OPTM_G_DEF_KEYS, R8", "CMP     LYNX_OPTM_G_DEF_STICKS, R8"),
+    ("def_wrong_window", "MOVE    M2M$CFG_OPTM_STDSEL, @R4", "MOVE    M2M$CFG_OPTM_GROUPS, @R4"),
+    ("def_wrong_device", "                MOVE    M2M$CONFIG, @R4", "                MOVE    0x0001, @R4    "),
+    ("def_set_again", "                CMP     0, R9\n                RBRA    _LYNX_DEF_NEXT, !Z\n", ""),
+    ("def_set_off", "                MOVE    1, R9\n                RSUB    M2M$FORCE_MENU, 1\n\n_LYNX_DEF_NEXT",
+     "                XOR     R9, R9\n                RSUB    M2M$FORCE_MENU, 1\n\n_LYNX_DEF_NEXT"),
+    ("def_first_list_only", "_LYNX_DEF_NEXT  SUB     1, R1\n                RBRA    _LYNX_DEF_LIST, !Z\n",
+     "_LYNX_DEF_NEXT  SUB     1, R1\n"),
+    ("def_list_end_ignored", "                SUB     1, R3\n                RBRA    _LYNX_DEF_LINE, !Z\n",
+     "                RBRA    _LYNX_DEF_LINE, 1\n"),
+    ("def_device_not_restored", "                MOVE    SP, R8\n                RSUB    RESTORE_DEVSEL, 1\n", ""),
     # P4 step 2: Test the sticks
     ("pad_test_line_kept", "                RSUB    M2M$FORCE_MENU, 1\n                RSUB    PT_RUN, 1",
      "                RSUB    PT_RUN, 1"),
@@ -760,7 +856,7 @@ def run_ss(mutant=None):
                                 ("LYNX_OPTM_G_SS_LOAD", "LYNX_OSM_SS_LOAD", 2, 3)):
         regs = f"                MOVE    {grp}, R8\n                MOVE    1, R9\n                MOVE    0x000D, R10\n"
         r = run_case(*ss_case("OSM_SEL_POST", regs, slot), mutant)
-        ok = (r is not None and r[0] == 0 and r[1] == 0 and r[3] == [("Z", k[line] << 8)] and
+        ok = (r is not None and r[0] == 0 and r[1] == 0 and r[3] == [("Z", k[line], 0)] and
               LAST["dev"][:3] == [0x1234, 0x5678, (slot << 4) | op] and LAST["msg"] == "")
         check(ok, f"OSM_SEL_POST {grp}, slot {slot + 1}: {line} cleared, command {(slot << 4) | op:#06x}, device and window restored" + ("" if ok else got(r)))
         if r is not None: COUNTS[f"OSM_SEL_POST {grp}"] = LAST["count"]
@@ -823,7 +919,7 @@ def run_ss(mutant=None):
 T_CD = [("2", "LYNX_SS_DIR")]
 T_OPEN = [("3", "LYNX_SS_FILE")]
 T_MOUNT = [("N", "LYNX_SS_FILE"), ("n", 0)]
-T_MENU = [("G", 0), ("Z", (14 << 8) | 1)]
+T_MENU = [("G", 0), ("Z", 14, 1)]
 T_CARD = [("Y",), ("1", 1)]
 # (what, data, result, trace, [SD_CHANGED, HANDLE_DEV, VD_SDGEN, HM_PRESELECT, TB_MOUNTED] at the end)
 AUTO_CASES = [
@@ -852,6 +948,80 @@ def run_auto(mutant=None):
         check(ok, f"LYNX_SS_AUTO, {what}: result {res}, {len(trace)} steps, the variables {q}" +
               ("" if ok else ("" if r is None else f"\n        got R8={r[0]:#x} trace {r[3]} variables {LAST['q']}")))
         if r is not None and res == 0 and not kw: COUNTS["LYNX_SS_AUTO, card mounted (stubs)"] = LAST["count"]
+
+
+# P4C: Default sticks and Default keys (Paolo, 2026-12-14): the lists and the default of each
+DEFAULTS = [
+    ("LYNX_OPTM_G_DEF_STICKS", "LYNX_OSM_DEF_STICKS",
+     [("LYNX_OSM_PAD1_1BTN", 6, "2 btn C64"), ("LYNX_OSM_PAD2_1BTN", 6, "2 btn C64"),
+      ("LYNX_OSM_MAP_FIRE_A", 6, "A"), ("LYNX_OSM_MAP_B2_A", 6, "B"), ("LYNX_OSM_MAP_B3_A", 6, "Option 1"),
+      ("LYNX_OSM_MAP_SELECT_A", 6, "Option 2"), ("LYNX_OSM_MAP_START_A", 6, "Pause")]),
+    ("LYNX_OPTM_G_DEF_KEYS", "LYNX_OSM_DEF_KEYS",
+     [("LYNX_OSM_KEY_A_Z", 13, "X"), ("LYNX_OSM_KEY_B_Z", 13, "Z"), ("LYNX_OSM_KEY_OPT1_Z", 13, "1"),
+      ("LYNX_OSM_KEY_OPT2_Z", 13, "2"), ("LYNX_OSM_KEY_PAUSE_Z", 13, "Return")])]
+
+
+def defaults_case(group, on):
+    # on: the lines that are selected before (one of each list)
+    pre = "".join(f'''                MOVE    TB_SETTINGS, R0
+                ADD     {line}, R0
+                MOVE    1, @R0
+''' for line in on)
+    code = pre + f'''                MOVE    IO$CYC_STATE, R1        ; the instruction count starts here
+                MOVE    1, @R1
+                MOVE    {group}, R8
+                MOVE    1, R9
+                RSUB    OSM_SEL_POST, 1'''
+    return code, data()
+
+
+def run_defaults(mutant=None):
+    k = osm_consts()
+    cfg = config_menu()
+    for grp, line, lists in DEFAULTS:
+        defs = []
+        for first, n, want in lists:
+            f = k[first]
+            d = [i for i in range(f, f + n) if cfg["stdsel"][i]]
+            ok = len(d) == 1 and cfg["labels"][d[0]].strip() == want
+            if mutant is None:
+                check(ok, f"{grp}: the default of the list {first} in config.vhd is \"{want}\""
+                      + ("" if ok else f"  (got {[cfg['labels'][i] for i in d]})"))
+            defs.append((f, n, d[0] if d else f))
+        for what, at_default in (("every list at its default", lambda i: True),
+                                 ("no list at its default", lambda i: False),
+                                 ("every other list at its default", lambda i: i % 2 == 0)):
+            on, exp = [], [("Z", k[line], 0)]
+            for i, (f, n, d) in enumerate(defs):
+                if at_default(i):
+                    on.append(d)
+                else:
+                    on.append(f + (d - f + 1) % n)
+                    exp.append(("Z", d, 1))
+            exp.append(("W",))
+            r = run_case(*defaults_case(grp, on), mutant)
+            ok = (r is not None and r[0] == 0 and r[1] == 0 and r[3] == exp and LAST["dev"][:2] == [0x1234, 0x5678])
+            check(ok, f"OSM_SEL_POST {grp}, {what}: {line} cleared, {len(exp) - 2} lists set to their default, "
+                  "the menu drawn again, device and window restored"
+                  + ("" if ok or r is None else f"\n        got R8={r[0]:#x} R9={r[1]:#x} trace {r[3]} device "
+                     f"{[hex(x) for x in LAST['dev'][:2]]}\n        expected {exp}"))
+            if r is not None and mutant is None:
+                COUNTS[f"OSM_SEL_POST {grp}, {what}"] = LAST["count"]
+    # LYNX_DEFAULTS alone: a list without a default line (lines 2-5 of the Port 1 list) stays as it is,
+    # the next list is still set; R9 unchanged
+    f1, f2 = k["LYNX_OSM_PAD1_1BTN"], k["LYNX_OSM_PAD2_1BTN"]
+    d2 = next(i for i in range(f2, f2 + 6) if cfg["stdsel"][i])
+    code, dat = defaults_case("0", [f1 + 3, f2 + (d2 - f2 + 1) % 6])
+    code = code[:code.index("                MOVE    0, R8")] + f'''                RBRA    _TB_T_END, 1
+TB_TABLE        .DW     {f1 + 2}, 4, {f2}, 6
+_TB_T_END       MOVE    TB_TABLE, R8
+                MOVE    2, R9
+                RSUB    LYNX_DEFAULTS, 1'''
+    r = run_case(code, dat, mutant)
+    exp = [("Z", d2, 1)]
+    ok = r is not None and r[1] == 2 and r[3] == exp and LAST["dev"][:2] == [0x1234, 0x5678]
+    check(ok, "LYNX_DEFAULTS: a list without a default line stays as it is, the next list is set, R9 kept"
+          + ("" if ok or r is None else f"\n        got R9={r[1]:#x} trace {r[3]}, expected {exp}"))
 
 
 def run_all(mutant=None):
@@ -909,12 +1079,13 @@ def run_all(mutant=None):
         check(False, "OSM_SEL_POST LYNX_OPTM_G_PAD_TEST: the testbed did not finish")
     else:
         line = osm_const("LYNX_OSM_PAD_TEST")
-        exp = [("Z", line << 8), ("T", 0)]
+        exp = [("Z", line, 0), ("T", 0)]
         check(r[3] == exp and r[0] == 0 and r[1] == 0,
               f"OSM_SEL_POST LYNX_OPTM_G_PAD_TEST: line {line} cleared, then the stick test screen"
               + ("" if r[3] == exp else f"\n        got {r[3]}"))
     run_ss(mutant)
     run_auto(mutant)
+    run_defaults(mutant)
 
 
 def main():

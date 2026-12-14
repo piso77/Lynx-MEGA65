@@ -81,8 +81,12 @@ type WHS_RECORD_ARRAY_TYPE is array (0 to WHS_RECORDS - 1) of WHS_RECORD_TYPE;
 -- the first release; the settings file carries the stage, so a new menu layout
 -- never meets the file of an older stage. P4B: P4 step 2 (the Controls submenu, 326 lines
 -- instead of 147), as PCE-MEGA65 P2B: lynxmega65-P4B.cfg next to the lynxmega65-P4.cfg of
--- step 1, so the two builds can share a card.
-constant CORE_VERSION : string := "P4B";
+-- step 1, so the two builds can share a card. P4C (Paolo, 2026-12-14): the menu of the second
+-- P4B build, 333 lines: "Controls" is a headline of the main menu over the submenus Sticks and
+-- Keys (each with a Default line), Fast forward sound and CPU/GPU turbo moved into the Fast
+-- forward submenu, Audio improvements into Volume, HDMI: Zoom-in into HDMI, so that the main
+-- menu has 28 lines; lynxmega65-P4C.cfg next to the P4B file, which stays as it is.
+constant CORE_VERSION : string := "P4C";
 
 constant SCR_WELCOME : string :=
 
@@ -104,7 +108,7 @@ constant HELP_1 : string :=
    " ROM: /lynx/lynxboot.img (512\n" &
    " bytes, not included).\n\n" &
 
-   " Controls (menu: Controls):\n" &
+   " Controls (menu: Sticks, Keys):\n" &
    "   Cursor keys:  D-pad\n" &
    "   Z:            B\n" &
    "   X:            A\n" &
@@ -342,7 +346,7 @@ constant OPTM_S_SAVING     : string := "<Saving>";          -- the internal writ
 --             Do use a lower case \n. If you forget one of them or if you use upper case, you will run into undefined behavior.
 --          2. Start each line that contains an actual menu item (multi- or single-select) with a Space character,
 --             otherwise you will experience visual glitches.
-constant OPTM_SIZE         : natural := 326;  -- amount of items including empty lines:
+constant OPTM_SIZE         : natural := 333;  -- amount of items including empty lines:
                                              -- needs to be equal to the number of lines in OPTM_ITEMS and amount of items in OPTM_GROUPS
                                              -- IMPORTANT: If SAVE_SETTINGS is true and OPTM_SIZE changes: Make sure to re-generate and
                                              -- and re-distribute the config file. You can make a new one using M2M/tools/make_config.sh
@@ -371,8 +375,82 @@ constant OPTM_ITEMS        : string :=
    " States file:%s\n"            &  -- P4: drive 0, /lynx/states.sav; Space: no file (memory only)
    "\n"                           &
    " Back to main menu\n"         &
-   " Controls\n"                  &  -- P4 step 2: the sticks (padkit) and the keys
-   " Controls\n"                  &
+   "\n"                           &
+   " Orientation: %s\n"           &  -- status[11:10]
+   " Orientation\n"               &
+   "\n"                           &
+   " Horz\n"                      &
+   " Vert\n"                      &
+   " Vert180\n"                   &
+   "\n"                           &
+   " Back to main menu\n"         &
+   " Double size\n"               &  -- status[15] ("240p mode"): 320 x 204, horizontal only
+   " Flickerblend: %s\n"          &  -- status[31:30]
+   " Flickerblend\n"              &
+   "\n"                           &
+   " Off\n"                       &
+   " 2 frames\n"                  &
+   " 3 frames\n"                  &
+   "\n"                           &
+   " Back to main menu\n"         &
+   " Buffer video\n"              &  -- status[5]
+   " Sync core to 60 Hz\n"        &  -- status[24]
+   " FPS overlay\n"               &  -- status[12]
+   " Fast forward: %s\n"          &  -- status[33:32]; Tab: hold or tap
+   " Fast forward speed\n"        &
+   "\n"                           &
+   " 400%\n"                      &
+   " 133%\n"                      &
+   " 160%\n"                      &
+   " 200%\n"                      &
+   "\n"                           &
+   " Fast forward sound\n"        &  -- not status[25]
+   " CPU/GPU turbo\n"             &  -- status[9]
+   "\n"                           &
+   " Back to main menu\n"         &
+   " Pause when menu open\n"      &  -- status[26] with OPTM_PAUSE
+   " Volume: %s\n"                &  -- Volume submenu (from C16-MEGA65 V2.1)
+   " Volume Control\n"            &
+   "\n"                           &
+   " 100%\n"                      &
+   " 95%\n"                       &
+   " 90%\n"                       &
+   " 85%\n"                       &
+   " 80%\n"                       &
+   " 75%\n"                       &
+   " 70%\n"                       &
+   " 65%\n"                       &
+   " 60%\n"                       &
+   " 55%\n"                       &
+   " 50%\n"                       &
+   " 45%\n"                       &
+   " 40%\n"                       &
+   " 35%\n"                       &
+   " 30%\n"                       &
+   " 25%\n"                       &
+   " 20%\n"                       &
+   " 15%\n"                       &
+   " 10%\n"                       &
+   " 5%\n"                        &
+   " 0%\n"                        &
+   "\n"                           &
+   " Stereo: %s\n"                &  -- Stereo Mix submenu, nested inside the Volume submenu
+   " Stereo Mix\n"                &
+   "\n"                           &
+   " Full Stereo\n"               &
+   " Wide Stereo\n"               &
+   " Narrow Stereo\n"             &
+   " Mono\n"                      &
+   "\n"                           &
+   " Back\n"                      &
+   " Audio improvements\n"        &
+   "\n"                           &
+   " Back to main menu\n"         &
+   "\n"                           &
+   " Controls\n"                  &  -- P4C: the headline of the Sticks and Keys submenus
+   "\n"                           &
+   " Sticks\n"                    &  -- P4C: the sticks (padkit); was the Controls submenu
+   " Sticks\n"                    &
    "\n"                           &
    " Port 1: %s\n"                &  -- the stick type of port 1 (pad_pkg.vhd STICK_*)
    " Port 1 stick type\n"         &
@@ -454,7 +532,10 @@ constant OPTM_ITEMS        : string :=
    " Back\n"                      &
    "\n"                           &
    " Test the sticks\n"           &  -- an action: m2m-rom.asm OSM_SEL_POST shows the stick test screen
-   " Keys\n"                      &  -- the key of each Lynx button
+   " Default sticks\n"            &  -- P4C, an action: both stick types and the five lists to their defaults
+   "\n"                           &
+   " Back to main menu\n"         &
+   " Keys\n"                      &  -- P4C: the key of each Lynx button; a submenu of the main menu
    " Keys\n"                      &
    "\n"                           &
    " A: %s\n"                     &  -- the key of the Lynx's A
@@ -548,77 +629,7 @@ constant OPTM_ITEMS        : string :=
    "\n"                           &
    " Back\n"                      &
    "\n"                           &
-   " Back\n"                      &
-   "\n"                           &
-   " Back to main menu\n"         &
-   "\n"                           &
-   " Orientation: %s\n"           &  -- status[11:10]
-   " Orientation\n"               &
-   "\n"                           &
-   " Horz\n"                      &
-   " Vert\n"                      &
-   " Vert180\n"                   &
-   "\n"                           &
-   " Back to main menu\n"         &
-   " Double size\n"               &  -- status[15] ("240p mode"): 320 x 204, horizontal only
-   " Flickerblend: %s\n"          &  -- status[31:30]
-   " Flickerblend\n"              &
-   "\n"                           &
-   " Off\n"                       &
-   " 2 frames\n"                  &
-   " 3 frames\n"                  &
-   "\n"                           &
-   " Back to main menu\n"         &
-   " Buffer video\n"              &  -- status[5]
-   " Sync core to 60 Hz\n"        &  -- status[24]
-   " FPS overlay\n"               &  -- status[12]
-   " CPU/GPU turbo\n"             &  -- status[9]
-   " Fast forward: %s\n"          &  -- status[33:32]; Tab: hold or tap
-   " Fast forward speed\n"        &
-   "\n"                           &
-   " 400%\n"                      &
-   " 133%\n"                      &
-   " 160%\n"                      &
-   " 200%\n"                      &
-   "\n"                           &
-   " Back to main menu\n"         &
-   " Fast forward sound\n"        &  -- not status[25]
-   " Pause when menu open\n"      &  -- status[26] with OPTM_PAUSE
-   " Audio improvements\n"        &
-   " Volume: %s\n"                &  -- Volume submenu (from C16-MEGA65 V2.1)
-   " Volume Control\n"            &
-   "\n"                           &
-   " 100%\n"                      &
-   " 95%\n"                       &
-   " 90%\n"                       &
-   " 85%\n"                       &
-   " 80%\n"                       &
-   " 75%\n"                       &
-   " 70%\n"                       &
-   " 65%\n"                       &
-   " 60%\n"                       &
-   " 55%\n"                       &
-   " 50%\n"                       &
-   " 45%\n"                       &
-   " 40%\n"                       &
-   " 35%\n"                       &
-   " 30%\n"                       &
-   " 25%\n"                       &
-   " 20%\n"                       &
-   " 15%\n"                       &
-   " 10%\n"                       &
-   " 5%\n"                        &
-   " 0%\n"                        &
-   "\n"                           &
-   " Stereo: %s\n"                &  -- Stereo Mix submenu, nested inside the Volume submenu
-   " Stereo Mix\n"                &
-   "\n"                           &
-   " Full Stereo\n"               &
-   " Wide Stereo\n"               &
-   " Narrow Stereo\n"             &
-   " Mono\n"                      &
-   "\n"                           &
-   " Back\n"                      &
+   " Default keys\n"              &  -- P4C, an action: the five Keys lists to their defaults
    "\n"                           &
    " Back to main menu\n"         &
    "\n"                           &
@@ -636,6 +647,7 @@ constant OPTM_ITEMS        : string :=
    " 4:3  600p 60 Hz\n"           &
    "\n"                           &
    " HDMI: DVI (no sound)\n"      &
+   " HDMI: Zoom-in\n"             &
    " Filter: %s\n"                &  -- HDMI Filter submenu, nested inside the HDMI submenu (LOAD_HDMI_FILTER)
    " HDMI Filter\n"               &
    "\n"                           &
@@ -651,7 +663,6 @@ constant OPTM_ITEMS        : string :=
    " Back\n"                      &
    "\n"                           &
    " Back to main menu\n"         &
-   " HDMI: Zoom-in\n"             &
    " VGA: %s\n"                   &  -- VGA submenu
    " VGA Display Mode\n"          &
    "\n"                           &
@@ -719,6 +730,8 @@ constant OPTM_G_KEY_B         : integer := 35;
 constant OPTM_G_KEY_OPT1      : integer := 36;
 constant OPTM_G_KEY_OPT2      : integer := 37;
 constant OPTM_G_KEY_PAUSE     : integer := 38;
+constant OPTM_G_DEF_STICKS    : integer := 39;  -- P4C: "Default sticks" and "Default keys", actions of CORE/m2m-rom
+constant OPTM_G_DEF_KEYS      : integer := 40;
 
 -- Smart dependencies (dependency format 2, magic 0x2DEF, see M2M/rom/optm_deps.asm): bits 28..25 are a 4-bit mask of
 -- mother-group items, so a line can be visible for more than one selected item of its mother group:
@@ -754,8 +767,82 @@ constant OPTM_GROUPS : OPTM_GTYPE := (
    OPTM_G_SS_FILE + OPTM_G_MOUNT_DRV,                             -- States file:%s (P4)
    OPTM_G_LINE,                                                   -- 
    OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
-   OPTM_G_SUBMENU,                                                --  Controls
-   OPTM_G_HEADLINE,                                               --  Controls
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_SUBMENU,                                                -- Orientation: %s
+   OPTM_G_HEADLINE,                                               -- Orientation
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_ORIENT + OPTM_G_STDSEL,                                 -- Horz
+   OPTM_G_ORIENT,                                                 -- Vert
+   OPTM_G_ORIENT,                                                 -- Vert180
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
+   OPTM_G_DOUBLE + OPTM_G_SINGLESEL + OPTM_G_STDSEL,              -- Double size
+   OPTM_G_SUBMENU,                                                -- Flickerblend: %s
+   OPTM_G_HEADLINE,                                               -- Flickerblend
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_BLEND + OPTM_G_STDSEL,                                  -- Off
+   OPTM_G_BLEND,                                                  -- 2 frames
+   OPTM_G_BLEND,                                                  -- 3 frames
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
+   OPTM_G_BUFFER + OPTM_G_SINGLESEL + OPTM_G_STDSEL,              -- Buffer video (P2: on by default)
+   OPTM_G_SYNC60 + OPTM_G_SINGLESEL + OPTM_G_STDSEL,              -- Sync core to 60 Hz (P2: on by default)
+   OPTM_G_FPS + OPTM_G_SINGLESEL,                                 -- FPS overlay
+   OPTM_G_SUBMENU,                                                -- Fast forward: %s
+   OPTM_G_HEADLINE,                                               -- Fast forward speed
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_FFSPEED + OPTM_G_STDSEL,                                -- 400%
+   OPTM_G_FFSPEED,                                                -- 133%
+   OPTM_G_FFSPEED,                                                -- 160%
+   OPTM_G_FFSPEED,                                                -- 200%
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_FFSOUND + OPTM_G_SINGLESEL + OPTM_G_STDSEL,             -- Fast forward sound
+   OPTM_G_TURBO + OPTM_G_SINGLESEL,                               -- CPU/GPU turbo
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
+   OPTM_G_PAUSE + OPTM_G_SINGLESEL + OPTM_G_STDSEL,               -- Pause when menu open
+   OPTM_G_SUBMENU,                                                -- Volume: %s
+   OPTM_G_HEADLINE,                                               -- Volume Control
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_VOLUME + OPTM_G_STDSEL,                                 -- 100%
+   OPTM_G_VOLUME,                                                 -- 95%
+   OPTM_G_VOLUME,                                                 -- 90%
+   OPTM_G_VOLUME,                                                 -- 85%
+   OPTM_G_VOLUME,                                                 -- 80%
+   OPTM_G_VOLUME,                                                 -- 75%
+   OPTM_G_VOLUME,                                                 -- 70%
+   OPTM_G_VOLUME,                                                 -- 65%
+   OPTM_G_VOLUME,                                                 -- 60%
+   OPTM_G_VOLUME,                                                 -- 55%
+   OPTM_G_VOLUME,                                                 -- 50%
+   OPTM_G_VOLUME,                                                 -- 45%
+   OPTM_G_VOLUME,                                                 -- 40%
+   OPTM_G_VOLUME,                                                 -- 35%
+   OPTM_G_VOLUME,                                                 -- 30%
+   OPTM_G_VOLUME,                                                 -- 25%
+   OPTM_G_VOLUME,                                                 -- 20%
+   OPTM_G_VOLUME,                                                 -- 15%
+   OPTM_G_VOLUME,                                                 -- 10%
+   OPTM_G_VOLUME,                                                 -- 5%
+   OPTM_G_VOLUME,                                                 -- 0%
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_SUBMENU,                                                -- Stereo: %s
+   OPTM_G_HEADLINE,                                               -- Stereo Mix
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_STEREO_MIX + OPTM_G_STDSEL,                             -- Full Stereo
+   OPTM_G_STEREO_MIX,                                             -- Wide Stereo
+   OPTM_G_STEREO_MIX,                                             -- Narrow Stereo
+   OPTM_G_STEREO_MIX,                                             -- Mono
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back
+   OPTM_G_IMPROVE_AUDIO + OPTM_G_SINGLESEL + OPTM_G_STDSEL,       -- Audio improvements
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_HEADLINE,                                               -- Controls (P4C)
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_SUBMENU,                                                -- Sticks
+   OPTM_G_HEADLINE,                                               -- Sticks
    OPTM_G_LINE,                                                   -- 
    OPTM_G_SUBMENU,                                                --  Port 1: %s
    OPTM_G_HEADLINE,                                               --  Port 1 stick type
@@ -837,6 +924,9 @@ constant OPTM_GROUPS : OPTM_GTYPE := (
    OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 --  Back
    OPTM_G_LINE,                                                   -- 
    OPTM_G_PAD_TEST + OPTM_G_SINGLESEL,                            --  Test the sticks
+   OPTM_G_DEF_STICKS + OPTM_G_SINGLESEL,                          -- Default sticks (P4C)
+   OPTM_G_LINE,                                                   -- 
+   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 --  Back to main menu
    OPTM_G_SUBMENU,                                                --  Keys
    OPTM_G_HEADLINE,                                               --  Keys
    OPTM_G_LINE,                                                   -- 
@@ -931,79 +1021,9 @@ constant OPTM_GROUPS : OPTM_GTYPE := (
    OPTM_G_LINE,                                                   -- 
    OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 --  Back
    OPTM_G_LINE,                                                   -- 
-   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 --  Back
+   OPTM_G_DEF_KEYS + OPTM_G_SINGLESEL,                            -- Default keys (P4C)
    OPTM_G_LINE,                                                   -- 
-   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 --  Back to main menu
-   OPTM_G_LINE,                                                   -- 
-   OPTM_G_SUBMENU,                                                -- Orientation: %s
-   OPTM_G_HEADLINE,                                               -- Orientation
-   OPTM_G_LINE,                                                   -- 
-   OPTM_G_ORIENT + OPTM_G_STDSEL,                                 -- Horz
-   OPTM_G_ORIENT,                                                 -- Vert
-   OPTM_G_ORIENT,                                                 -- Vert180
-   OPTM_G_LINE,                                                   -- 
-   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
-   OPTM_G_DOUBLE + OPTM_G_SINGLESEL + OPTM_G_STDSEL,              -- Double size
-   OPTM_G_SUBMENU,                                                -- Flickerblend: %s
-   OPTM_G_HEADLINE,                                               -- Flickerblend
-   OPTM_G_LINE,                                                   -- 
-   OPTM_G_BLEND + OPTM_G_STDSEL,                                  -- Off
-   OPTM_G_BLEND,                                                  -- 2 frames
-   OPTM_G_BLEND,                                                  -- 3 frames
-   OPTM_G_LINE,                                                   -- 
-   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
-   OPTM_G_BUFFER + OPTM_G_SINGLESEL + OPTM_G_STDSEL,              -- Buffer video (P2: on by default)
-   OPTM_G_SYNC60 + OPTM_G_SINGLESEL + OPTM_G_STDSEL,              -- Sync core to 60 Hz (P2: on by default)
-   OPTM_G_FPS + OPTM_G_SINGLESEL,                                 -- FPS overlay
-   OPTM_G_TURBO + OPTM_G_SINGLESEL,                               -- CPU/GPU turbo
-   OPTM_G_SUBMENU,                                                -- Fast forward: %s
-   OPTM_G_HEADLINE,                                               -- Fast forward speed
-   OPTM_G_LINE,                                                   -- 
-   OPTM_G_FFSPEED + OPTM_G_STDSEL,                                -- 400%
-   OPTM_G_FFSPEED,                                                -- 133%
-   OPTM_G_FFSPEED,                                                -- 160%
-   OPTM_G_FFSPEED,                                                -- 200%
-   OPTM_G_LINE,                                                   -- 
-   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
-   OPTM_G_FFSOUND + OPTM_G_SINGLESEL + OPTM_G_STDSEL,             -- Fast forward sound
-   OPTM_G_PAUSE + OPTM_G_SINGLESEL + OPTM_G_STDSEL,               -- Pause when menu open
-   OPTM_G_IMPROVE_AUDIO + OPTM_G_SINGLESEL + OPTM_G_STDSEL,       -- Audio improvements
-   OPTM_G_SUBMENU,                                                -- Volume: %s
-   OPTM_G_HEADLINE,                                               -- Volume Control
-   OPTM_G_LINE,                                                   -- 
-   OPTM_G_VOLUME + OPTM_G_STDSEL,                                 -- 100%
-   OPTM_G_VOLUME,                                                 -- 95%
-   OPTM_G_VOLUME,                                                 -- 90%
-   OPTM_G_VOLUME,                                                 -- 85%
-   OPTM_G_VOLUME,                                                 -- 80%
-   OPTM_G_VOLUME,                                                 -- 75%
-   OPTM_G_VOLUME,                                                 -- 70%
-   OPTM_G_VOLUME,                                                 -- 65%
-   OPTM_G_VOLUME,                                                 -- 60%
-   OPTM_G_VOLUME,                                                 -- 55%
-   OPTM_G_VOLUME,                                                 -- 50%
-   OPTM_G_VOLUME,                                                 -- 45%
-   OPTM_G_VOLUME,                                                 -- 40%
-   OPTM_G_VOLUME,                                                 -- 35%
-   OPTM_G_VOLUME,                                                 -- 30%
-   OPTM_G_VOLUME,                                                 -- 25%
-   OPTM_G_VOLUME,                                                 -- 20%
-   OPTM_G_VOLUME,                                                 -- 15%
-   OPTM_G_VOLUME,                                                 -- 10%
-   OPTM_G_VOLUME,                                                 -- 5%
-   OPTM_G_VOLUME,                                                 -- 0%
-   OPTM_G_LINE,                                                   -- 
-   OPTM_G_SUBMENU,                                                -- Stereo: %s
-   OPTM_G_HEADLINE,                                               -- Stereo Mix
-   OPTM_G_LINE,                                                   -- 
-   OPTM_G_STEREO_MIX + OPTM_G_STDSEL,                             -- Full Stereo
-   OPTM_G_STEREO_MIX,                                             -- Wide Stereo
-   OPTM_G_STEREO_MIX,                                             -- Narrow Stereo
-   OPTM_G_STEREO_MIX,                                             -- Mono
-   OPTM_G_LINE,                                                   -- 
-   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back
-   OPTM_G_LINE,                                                   -- 
-   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
+   OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu (Keys)
    OPTM_G_LINE,                                                   -- 
    OPTM_G_HEADLINE,                                               -- Display Settings
    OPTM_G_LINE,                                                   -- 
@@ -1019,6 +1039,7 @@ constant OPTM_GROUPS : OPTM_GTYPE := (
    OPTM_G_HDMI_MODES,                                             -- 4:3  600p 60 Hz
    OPTM_G_LINE,                                                   -- 
    OPTM_G_HDMI_DVI + OPTM_G_SINGLESEL,                            -- HDMI: DVI (no sound)
+   OPTM_G_HDMI_ZOOM + OPTM_G_SINGLESEL + OPTM_G_STDSEL,           -- HDMI: Zoom-in (P2: the HDMI fit, on by default)
    OPTM_G_SUBMENU,                                                -- Filter: %s
    OPTM_G_HEADLINE,                                               -- HDMI Filter
    OPTM_G_LINE,                                                   -- 
@@ -1034,7 +1055,6 @@ constant OPTM_GROUPS : OPTM_GTYPE := (
    OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back
    OPTM_G_LINE,                                                   -- 
    OPTM_G_CLOSE + OPTM_G_SUBMENU,                                 -- Back to main menu
-   OPTM_G_HDMI_ZOOM + OPTM_G_SINGLESEL + OPTM_G_STDSEL,           -- HDMI: Zoom-in (P2: the HDMI fit, on by default)
    OPTM_G_SUBMENU,                                                -- VGA: %s
    OPTM_G_HEADLINE,                                               -- VGA Display Mode
    OPTM_G_LINE,                                                   -- 
