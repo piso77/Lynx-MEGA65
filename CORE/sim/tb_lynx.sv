@@ -618,6 +618,7 @@ wire  [9:0] kt_joy;
 keyboard kt (
    .clk_main_i(clk_main), .key_num_i(kt_num), .key_pressed_n_i(kt_pressed_n),
    .pad_1_i(kt_pad1), .pad_2_i(kt_pad2), .btn_map_i(kt_btn), .key_map_i(kt_key),
+   .test_on_i(1'b0), .keys_o(),        // P4C: the ports of M3 (no test screen; tb_m65pad checks them)
    .joy_o(kt_joy)
 );
 int key_errors = 0;

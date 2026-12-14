@@ -1,0 +1,2 @@
+# P4C: the reject run again after the fix of the +keys instance (test_on_i tied to 0)
+reject|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Cd|-|+tags +run_ms=200 +nohdmi +reject +keys
