@@ -58,10 +58,14 @@ PT_R_TYPE2      .EQU    0x0006                  ; port 2: the stick type
 PT_R_CSR        .EQU    0x0007                  ; the CSR: bits 4, 5 are kept
 
 ; the windows of the register and of the two planes of the VRAM (three names,
-; so that a test can give each its own memory)
-PT_REGS         .EQU    M2M$RAMROM_DATA
-PT_VRAM_C       .EQU    M2M$RAMROM_DATA         ; M2M$VRAM_DATA: characters
-PT_VRAM_A       .EQU    M2M$RAMROM_DATA         ; M2M$VRAM_ATTR: attributes
+; so that a test can give each its own memory). All three are M2M$RAMROM_DATA,
+; written as the number: qasm assembles an .EQU whose value is a symbol as
+; 0xFFFF, without a warning (P4B on hardware, 2026-12-14: the screen read the
+; Shell ROM, and the sticks never reached the Lynx). stick_test_test.py checks
+; the number against the framework's sysdef.asm.
+PT_REGS         .EQU    0x7000                  ; = M2M$RAMROM_DATA
+PT_VRAM_C       .EQU    0x7000                  ; = M2M$RAMROM_DATA (M2M$VRAM_DATA: characters)
+PT_VRAM_A       .EQU    0x7000                  ; = M2M$RAMROM_DATA (M2M$VRAM_ATTR: attributes)
 
 PT_CSR_JOY      .EQU    0x0030                  ; M2M$CSR_JOY1 and M2M$CSR_JOY2
 PT_CSR_UNJOY    .EQU    0xFFCF

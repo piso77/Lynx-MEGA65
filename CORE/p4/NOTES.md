@@ -1074,3 +1074,29 @@ and once in port 2.
     F13 "Loaded slot n". F11 slots, "States file:" line as in step 1.
 11. **Regression** (short): `lynxtest.lnx` one solid green block; Klax in Vert upright;
     California Games at 720p 60 Hz smooth.
+
+# P4 step 2, second build (P4B): the 0xFFFF fix, the stray "s", the KEYS block
+
+Paolo's first hardware look at `main-f5b2bee3` (2026-12-14, photo `~/builds/lynx/hw-photos/
+IMG_2518.jpeg`): the stick test screen shows both ports as "1 button", only Fire, no pin values,
+and nothing reacts; the Sega pad does nothing in a game either. The menu shows "Fire: As",
+"B2: Bs" (and in Keys "A: Xs", ...). Paolo's decisions the same day: fix both, and add the keys
+to the test screen (a KEYS block: "[key] then the Lynx button", the cursor keys as its d-pad;
+only Run/Stop and Help close the screen), then one build.
+
+**The cause of the dead sticks:** qasm assembles an `.EQU` whose value is a symbol as 0xFFFF,
+without a warning or an error. `PT_REGS`, `PT_VRAM_C` and `PT_VRAM_A` of `stick_test.asm` were
+`.EQU M2M$RAMROM_DATA`, so the screen read the register at 0xFFFF + n (the Shell ROM: the type
+word gave "1 button"; the words never differed from the 0xFFFF the screen starts from, so
+nothing was drawn) and drew into the ROM (writes there are ignored), and `PT_CORE_IO` wrote the
+joystick bits to 0x0006 (ROM) instead of register 7, so `main_pad_joyN_on` stayed 0 and the core
+never let a stick through. The emulator test had replaced exactly those three lines with its
+own addresses; the VHDL benches drive the register directly. Nothing was harmed (QNICE ignores
+writes below 0x8000, and nothing answers at 0xFFFF).
+
+## State
+
+| Commit | What |
+|---|---|
+| (M1) | padkit `b9849e1`: the three windows as `0x7000`; `stick_test_test.py` checks the source (no `.EQU` of a symbol, the framework's `M2M$RAMROM_DATA`, the real source assembled to 0x7000). New `CORE/m2m-rom/check_rom.sh`, run by `make_rom.sh` (so by every build): no `.EQU` of a symbol in the core's `.asm`, no name 0xFFFF in the EQU-list of `m2m-rom.lis` but `CRTROM_CSR_4KWIN` and `LYNX_FLT_SAME`. New `tests/rom_listing_test.py` (in `run_shell_tests.sh`): runs `make_rom.sh`, checks `PT_REGS`/`PT_VRAM_C`/`PT_VRAM_A` = 0x7000 and `PT_DEVICE` = `C_DEV_LYNX_PAD`, and feeds `check_rom.sh` made-up bad input. Shell ROM unchanged: 21,616 of 28,672 words. |
+

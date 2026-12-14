@@ -19,6 +19,12 @@ screen, as before after), register 7 (PT_CORE_IO), the device selection
 (restored), the names from the lists of the menu. Then each mutant of the
 code must make a check fail.
 
+First the source itself: no .EQU whose value is a symbol in the files of the
+screen (qasm assembles it as 0xFFFF, without a warning: the P4B screen read the
+Shell ROM on hardware), M2M$RAMROM_DATA of the framework is the 0x7000 that
+stick_test.asm writes, and the real source (without the memory of the testbed)
+assembles PT_REGS, PT_VRAM_C and PT_VRAM_A as 0x7000.
+
 Instruction counts (the emulator's cycle counter counts instructions):
 one redraw of a port (_PT_DRAW), one poll without and with changes
 (_PT_POLL), and the opening of the screen (PT_RUN up to the first key).
@@ -34,6 +40,7 @@ Paolo Pisati, 2026, GPL v3
 """
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -108,11 +115,17 @@ def words(text):
     return out + [0]
 
 
-def source(mutant=None):
+# the three windows of stick_test.asm, all M2M$RAMROM_DATA (0x7000), as the testbed gives each
+# its own memory
+def WINDOWS(regs, chars, attr):
+    return [("PT_REGS         .EQU    0x7000", f"PT_REGS         .EQU    0x{regs:04X}"),
+            ("PT_VRAM_C       .EQU    0x7000", f"PT_VRAM_C       .EQU    0x{chars:04X}"),
+            ("PT_VRAM_A       .EQU    0x7000", f"PT_VRAM_A       .EQU    0x{attr:04X}")]
+
+
+def source(mutant=None, real=False):
     s = open(SRC).read()
-    repl = [("PT_REGS         .EQU    M2M$RAMROM_DATA", f"PT_REGS         .EQU    0x{TB_REGS:04X}"),
-            ("PT_VRAM_C       .EQU    M2M$RAMROM_DATA", f"PT_VRAM_C       .EQU    0x{TB_CHARS:04X}"),
-            ("PT_VRAM_A       .EQU    M2M$RAMROM_DATA", f"PT_VRAM_A       .EQU    0x{TB_ATTR:04X}")]
+    repl = [] if real else WINDOWS(TB_REGS, TB_CHARS, TB_ATTR)
     for a, b in repl:
         if s.count(a) != 1:
             sys.exit("stick_test.asm: not found once: " + a)
@@ -294,7 +307,7 @@ _TB_HX          MOVE    @R1++, R8
 '''
 
 
-def testbed(case, mutant=None):
+def testbed(case, mutant=None, real=False):
     dx, dy = case["screen"]
     sentinel_cells = dx * (dy + 2)
     regs = [0] + [case["regs"][0][0], case["regs"][0][1], case["types"][0],
@@ -435,7 +448,7 @@ _TB_DE          MOVE    TB_S_END, R8
 
 ; ---------------------------------------------------------------------------
 TB_PT_START
-{source(mutant)}
+{source(mutant, real)}
 TB_PT_END
 {STUBS}
 ; the part of the core
@@ -605,6 +618,54 @@ def compare(case, res, tag):
     return bad
 
 
+# qasm assembles an .EQU whose value is a symbol as 0xFFFF, without a warning or an error (P4B on
+# hardware, 2026-12-14: PT_REGS, PT_VRAM_C and PT_VRAM_A were ".EQU M2M$RAMROM_DATA", the screen
+# read the Shell ROM and drew into it, and the sticks never reached the Lynx; the testbed had
+# replaced those lines with its own numbers, so nothing here saw it)
+EQU_SYMBOL = re.compile(r"^[ \t]*[A-Za-z_$][A-Za-z0-9_$.]*[ \t]+\.EQU[ \t]+[A-Za-z_$].*$", re.I | re.M)
+
+
+def equ_symbols(text):
+    """The .EQU lines whose value is a symbol"""
+    return [m.group(0).strip() for m in EQU_SYMBOL.finditer(text)]
+
+
+def listing_equs(text):
+    """{name: value} of the EQU-list of a qasm listing"""
+    a = text.find("EQU-list:")
+    b = text.find("Label-list:", a)
+    part = text[a:b] if a >= 0 else ""
+    return {n: int(v, 16) for n, v in re.findall(r"([A-Za-z_$][A-Za-z0-9_$.]*)\s+:\s+0x([0-9A-Fa-f]{4})", part)}
+
+
+def check_source():
+    for f in (SRC, VARS):
+        bad = equ_symbols(open(f).read())
+        check(not bad, f"{os.path.basename(f)}: no .EQU whose value is a symbol"
+              + ("" if not bad else ": " + "; ".join(bad)))
+    check(equ_symbols("X               .EQU    M2M$RAMROM_DATA ; c\nY .EQU 0x7000\n; Z .EQU W\n")
+          == ["X               .EQU    M2M$RAMROM_DATA ; c"], "the .EQU check finds an .EQU with a symbol")
+    m = re.search(r"^M2M\$RAMROM_DATA\s+\.EQU\s+0x([0-9A-Fa-f]+)", open(os.path.join(M2M, "rom", "sysdef.asm")).read(),
+                  re.M)
+    window = int(m.group(1), 16) if m else None
+    check(window == 0x7000, f"M2M$RAMROM_DATA of the framework is 0x7000, the number in stick_test.asm ({window})")
+    # the real source, without the windows of the testbed: assembled with a listing
+    case = next(c for n, c in cases())
+    with tempfile.TemporaryDirectory() as d:
+        open(os.path.join(d, "tb.asm"), "w").write(testbed(case, real=True))
+        pre = subprocess.run(["gcc", "-xc", "-E", "tb.asm"], cwd=d, capture_output=True, text=True)
+        open(os.path.join(d, "pre.asm"), "w").write("\n".join(l for l in pre.stdout.splitlines()
+                                                              if not l.startswith("#")) + "\n")
+        subprocess.run([os.path.join(QNICE, "assembler", "qasm"), "pre.asm", "pre.out", "pre.lis"], cwd=d,
+                       capture_output=True, text=True)
+        lis = open(os.path.join(d, "pre.lis")).read() if os.path.exists(os.path.join(d, "pre.lis")) else ""
+    equs = listing_equs(lis)
+    for n in ("PT_REGS", "PT_VRAM_C", "PT_VRAM_A"):
+        check(equs.get(n) == 0x7000, f"the real source assembles {n} as 0x7000 ({equs.get(n)})")
+    ffff = sorted(n for n, v in equs.items() if v == 0xFFFF and n.startswith("PT_"))
+    check(not ffff, "no PT_ name is 0xFFFF in the listing" + ("" if not ffff else ": " + ", ".join(ffff)))
+
+
 # ---------------------------------------------------------------------------
 
 def cases():
@@ -726,6 +787,7 @@ def main():
     args = sys.argv[1:]
     QUIET = "-q" in args
     print(f"stick_test.asm: {SRC}\nM2M: {M2M}")
+    check_source()
     run_all()
     counts()
     if "--mutants" in args:

@@ -399,3 +399,7 @@ if [ "$ROM_WORDS" -gt "$ROM_MAX_WORDS" ]; then
     exit 1
 fi
 echo "Shell ROM: ${ROM_WORDS}/${ROM_MAX_WORDS} words."
+
+# qasm assembles an .EQU whose value is a symbol as 0xFFFF without a warning (P4 step 2 on
+# hardware, 2026-12-14): check_rom.sh fails the build on such an .EQU and on unexpected 0xFFFF
+./check_rom.sh . || exit 1
