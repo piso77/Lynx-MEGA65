@@ -8,7 +8,7 @@
 # Usage (run with cwd = Lynx-MEGA65/CORE so the .xpr relative paths resolve):
 #   vivado -mode batch -source build_core.tcl -tclargs <xpr> <synth_run> <impl_run> [jobs]
 #
-# Prefer the wrapper run_vivado_r6.sh (or ~/builds/lynx/build.sh for a named build).
+# Prefer the wrappers run_vivado_r6.sh and run_vivado_r3.sh.
 
 set xpr        [lindex $argv 0]
 set synth_run  [lindex $argv 1]

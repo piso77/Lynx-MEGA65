@@ -1,16 +1,19 @@
 #!/bin/bash
 # Compile and elaborate the whole R6 design (top entity mega65_r6) in xsim, with the file list
-# and the VHDL language of each file taken from CORE/CORE-R6.xpr (SFType VHDL2008 or VHDL-93).
+# and the VHDL language of each file taken from CORE/CORE-R6.xpr (SFType VHDL2008 or VHDL-93);
+# BOARD=R3 does the same for the R3 design (CORE-R3.xpr, mega65_r3, work directory work_top_r3).
 # A quick check of the glue (mega65.vhd, config.vhd, main.vhd ...) before a Vivado build; no
 # simulation run (see the two xelab steps at the end). Work directory CORE/sim/work_top.
 # Usage: CORE/sim/elab_top.sh   (or ELAB_ONLY=1 to reuse the compiled libraries)
 set -e
 SIM=$(cd "$(dirname "$0")" && pwd)
 CORE=$(dirname "$SIM")
-WORK=$SIM/work_top
+BOARD=${BOARD:-R6}
+b=$(echo "$BOARD" | tr 'A-Z' 'a-z')
+WORK=$SIM/work_top$([ "$BOARD" = R6 ] || echo "_$b")
 source ${VIVADO_SETTINGS:-/opt/amd/2025.2/Vivado/settings64.sh} > /dev/null
 mkdir -p "$WORK"; cd "$WORK"
-python3 -I - "$CORE/CORE-R6.xpr" "$CORE" > files.txt <<'PY'
+python3 -I - "$CORE/CORE-$BOARD.xpr" "$CORE" > files.txt <<'PY'
 import re, sys
 x = open(sys.argv[1]).read()
 files = []
@@ -39,7 +42,7 @@ echo "v $XILINX_VIVADO/data/verilog/src/glbl.v" >> files.txt   # unisim Verilog 
 #    the whole Lynx core) is elaborated completely and must give no warnings (the one of glbl,
 #    which has no G_BOARD, aside).
 XE="nice xelab --relax --mt off -debug off -timescale 1ns/1ps -L unisim -L unisims_ver -L xpm"
-$XE --generic_top G_BOARD=MEGA65_R6 mega65_core glbl -s core > xelab_core.log 2>&1 < /dev/null \
+$XE --generic_top G_BOARD=MEGA65_$BOARD mega65_core glbl -s core > xelab_core.log 2>&1 < /dev/null \
     || { grep -E "ERROR" xelab_core.log | head -20; exit 1; }
 w=$(grep "^WARNING" xelab_core.log | grep -v -c "glbl' does not have a parameter named 'g_board'" || true)
 echo "xelab mega65_core OK, warnings: $w"
@@ -50,7 +53,7 @@ echo "xelab mega65_core OK, warnings: $w"
 #    VRFC 10-3760 "type unresolved_unsigned does not match with the integer literal" in
 #    ieee_2019/numeric_std.vhdl): the entity framework alone does the same, mega65_core does not.
 #    So only the static elaboration is checked here; the Vivado build is the full check.
-$XE mega65_r6 glbl -s top > xelab.log 2>&1 < /dev/null || true
+$XE mega65_$b glbl -s top > xelab.log 2>&1 < /dev/null || true
 grep -q "^Completed static elaboration" xelab.log || { grep -E "ERROR" xelab.log | head -20; exit 1; }
-echo "xelab mega65_r6: static elaboration OK, warnings: $(grep -c "^WARNING" xelab.log)" \
+echo "xelab mega65_$b: static elaboration OK, warnings: $(grep -c "^WARNING" xelab.log)" \
      "($(grep -q "^ERROR" xelab.log && echo "then the known framework crash" || echo "and it completed"))"
