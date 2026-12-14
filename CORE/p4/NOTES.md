@@ -1075,6 +1075,16 @@ and once in port 2.
 11. **Regression** (short): `lynxtest.lnx` one solid green block; Klax in Vert upright;
     California Games at 720p 60 Hz smooth.
 
+### Results on hardware (Paolo, 2026-12-14)
+
+| Test | Result |
+|---|---|
+| 1. Start, Help and the menu | **PASSED**, except the stray "s" after one-letter names ("Fire: As", "B2: Bs"; the Keys lines the same): the menu draws `%s` first and prints the name over it without blanking the rest. Fixed in the next build (a trailing space on each one-letter name). |
+| 2. The keyboard at the defaults | **PASSED** |
+| 3 - 5 | not run (the sticks are dead, see 6) |
+| 6. The test screen | **FAILED**: both ports "1 button", only Fire, no pin values, nothing reacts (photo `~/builds/lynx/hw-photos/IMG_2518.jpeg`); the Sega pad adapter does nothing in a game either, in port 1 or 2. Cause: `PT_REGS`, `PT_VRAM_C`, `PT_VRAM_A` assembled as 0xFFFF (qasm and `.EQU M2M$RAMROM_DATA`), see the next section. |
+| 7 - 11 | not run |
+
 # P4 step 2, second build (P4B): the 0xFFFF fix, the stray "s", the KEYS block
 
 Paolo's first hardware look at `main-f5b2bee3` (2026-12-14, photo `~/builds/lynx/hw-photos/
