@@ -1083,7 +1083,9 @@ and once in port 2.
 | 2. The keyboard at the defaults | **PASSED** |
 | 3 - 5 | not run (the sticks are dead, see 6) |
 | 6. The test screen | **FAILED**: both ports "1 button", only Fire, no pin values, nothing reacts (photo `~/builds/lynx/hw-photos/IMG_2518.jpeg`); the Sega pad adapter does nothing in a game either, in port 1 or 2. Cause: `PT_REGS`, `PT_VRAM_C`, `PT_VRAM_A` assembled as 0xFFFF (qasm and `.EQU M2M$RAMROM_DATA`), see the next section. |
-| 7 - 11 | not run |
+| 7 | not run |
+| 8. The Keys menu | **PASSED** in a game (A = Space, B = Q, Pause = S, then back to X, Z, Return) |
+| 9 - 11 | not run |
 
 # P4 step 2, second build (P4B): the 0xFFFF fix, the stray "s", the KEYS block
 
