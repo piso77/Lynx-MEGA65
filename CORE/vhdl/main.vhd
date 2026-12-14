@@ -65,6 +65,10 @@ entity main is
       pad_2_i                : in    std_logic_vector(8 downto 0);
       btn_map_i              : in    std_logic_vector(14 downto 0);
       key_map_i              : in    std_logic_vector(19 downto 0);
+      -- P4B, second build: the stick test screen is open (no key reaches the Lynx, Tab included)
+      -- and the keys for its KEYS block (padkit register word 8); see keyboard.vhd
+      pad_test_on_i          : in    std_logic;
+      pad_keys_o             : out   std_logic_vector(8 downto 0);
 
       -- MEGA65 joysticks: outputs (the Lynx drives no joystick pin)
       joy_1_up_n_o           : out   std_logic;
@@ -184,6 +188,8 @@ begin
          pad_2_i         => pad_2_i,
          btn_map_i       => btn_map_i,
          key_map_i       => key_map_i,
+         test_on_i       => pad_test_on_i,
+         keys_o          => pad_keys_o,
          joy_o           => joy
       ); -- keyboard_inst
 

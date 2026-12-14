@@ -18,12 +18,13 @@ SIM=$(cd "$(dirname "$0")" && pwd)
 CORE=$(dirname "$SIM")
 WORK=${WORK:-$SIM/work/m65pad}
 MODE=${1:-all}
-MUTANTS=${MUTANTS:-"no_gate no_test_gate pots_swapped port2_pin9_of_port1 lists_swapped key_list_short no_mux type_of_port1"}
+MUTANTS=${MUTANTS:-"no_gate no_test_gate pots_swapped port2_pin9_of_port1 lists_swapped key_list_short no_mux type_of_port1 keys_reach_lynx tab_not_held keys_word_gated test_on_not_to_main keys_word_shifted"}
 source ${VIVADO_SETTINGS:-/opt/amd/2025.2/Vivado/settings64.sh} > /dev/null
 XE="nice xelab --relax --mt off -debug off -timescale 1ns/1ps -L unisim -L unisims_ver -L xpm"
 
-# the mutants of mega65.vhd: the exact text (it must occur once), its replacement
-mutate() {      # $1: mutant, $2: folder; prints the path of the mutated copy
+# the mutants of mega65.vhd (or of keyboard.vhd: the file first): the exact text (it must occur
+# once), its replacement
+mutate() {      # $1: mutant, $2: folder; prints the files to compile again, in order
     python3 -I - "$CORE/vhdl" "$1" "$2" <<'PY'
 import os, sys
 vhdl, name, out = sys.argv[1:4]
@@ -51,16 +52,40 @@ M = {
     # G: the decoder of port 2 gets the type of port 1
     "type_of_port1": ("type_i      => std_logic_vector(to_unsigned(main_pad2_type, 3)),",
                       "type_i      => std_logic_vector(to_unsigned(main_pad1_type, 3)),"),
+    # P4B, second build. D: the keys reach the Lynx while the test screen is open
+    "keys_reach_lynx": ("keyboard.vhd",
+                        "if test_on_i = '1' then                                 -- and only for it",
+                        "if false then                                           -- and only for it"),
+    # D: Tab (fast-forward) reaches the Lynx while the test screen is open
+    "tab_not_held": ("keyboard.vhd",
+                     "joy_o(9) <= not key_pressed_n(m65_tab) and not test_on_i;",
+                     "joy_o(9) <= not key_pressed_n(m65_tab);"),
+    # D: register 8 gets the keys after the gate (nothing while the screen is open)
+    "keys_word_gated": ("keyboard.vhd",
+                        "keys_o <= keys;                                         -- for the test screen\n"
+                        "         if test_on_i = '1' then                                 -- and only for it\n"
+                        "            keys := (others => '0');\n"
+                        "         end if;",
+                        "if test_on_i = '1' then\n"
+                        "            keys := (others => '0');\n"
+                        "         end if;\n"
+                        "         keys_o <= keys;"),
+    # D: mega65.vhd does not tell main.vhd that the screen is open
+    "test_on_not_to_main": ("pad_test_on_i          => main_pad_test_on,", "pad_test_on_i          => '0',"),
+    # D: the keys word one bit off on its way to the register
+    "keys_word_shifted": ("main_keys_i    => main_pad_keys,", "main_keys_i    => main_pad_keys(7 downto 0) & '0',"),
 }
 if name not in M:
     sys.exit(f"unknown mutant {name}")
-a, b = M[name]
-src = open(os.path.join(vhdl, "mega65.vhd")).read()
+f, a, b = M[name] if len(M[name]) == 3 else ("mega65.vhd",) + M[name]
+src = open(os.path.join(vhdl, f)).read()
 if src.count(a) != 1:
-    sys.exit(f"mutant {name}: the text occurs {src.count(a)} times in mega65.vhd")
+    sys.exit(f"mutant {name}: the text occurs {src.count(a)} times in {f}")
 os.makedirs(out, exist_ok=True)
-open(os.path.join(out, "mega65.vhd"), "w").write(src.replace(a, b))
-print(os.path.join(out, "mega65.vhd"))
+open(os.path.join(out, f), "w").write(src.replace(a, b))
+# keyboard.vhd: main.vhd and mega65.vhd above it are compiled again too
+print(os.path.join(out, f), *([os.path.join(vhdl, "main.vhd"), os.path.join(vhdl, "mega65.vhd")]
+                              if f == "keyboard.vhd" else []))
 PY
 }
 
@@ -108,10 +133,11 @@ compile_mutant() {  # $1: mutant, $2: its folder; the base library of $WORK, meg
     cp -r "$WORK/xsim.dir" .
     src=$(mutate "$m" "$w/src")
     : > xvhdl.log
-    for f in "$src" "$SIM/tb_m65pad.vhd"; do
+    # shellcheck disable=SC2086
+    for f in $src "$SIM/tb_m65pad.vhd"; do
         nice xvhdl --2008 --relax "$f" >> xvhdl.log 2>&1 < /dev/null || { grep ERROR xvhdl.log | head; return 1; }
     done
-    echo "mutant $m: mega65.vhd compiled again with the bench"
+    echo "mutant $m: $src compiled again with the bench"
     elab "-generic_top G_STOP=true"
 }
 

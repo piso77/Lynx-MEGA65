@@ -426,6 +426,7 @@ architecture synthesis of mega65_core is
    signal   main_pad2_ignored9  : std_logic;
    signal   main_pad2_ignored5  : std_logic;
    signal   main_pad_test_on    : std_logic;
+   signal   main_pad_keys       : std_logic_vector(8 downto 0);   -- the keys, for register 8
    signal   main_pad_joy1_on    : std_logic;
    signal   main_pad_joy2_on    : std_logic;
    signal   qnice_sel_pad       : std_logic;
@@ -545,6 +546,8 @@ begin
          pad_2_i                => main_pad2_lynx,
          btn_map_i              => main_btn_map,
          key_map_i              => main_key_map,
+         pad_test_on_i          => main_pad_test_on,
+         pad_keys_o             => main_pad_keys,
 
          -- MEGA65 joysticks: outputs
          joy_1_up_n_o           => main_joy_1_up_n_o,
@@ -946,6 +949,7 @@ begin
                                          main_pad2_ignored9, main_pad2_ignored5),
          main_raw2_i    => main_pad2_raw5 & main_pad2_raw9,
          main_type2_i   => std_logic_vector(to_unsigned(main_pad2_type, 3)),
+         main_keys_i    => main_pad_keys,
          main_test_on_o => main_pad_test_on,
          main_joy1_on_o => main_pad_joy1_on,
          main_joy2_on_o => main_pad_joy2_on,

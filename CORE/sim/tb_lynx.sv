@@ -135,6 +135,7 @@ main dut (
    .kb_key_pressed_n_i(kb_key_pressed_n),
    .pad_1_i(9'd0), .pad_2_i(9'd0),                    // P4 step 2: no stick, the default lists
    .btn_map_i(KT_BTN_DEFAULT), .key_map_i(KT_KEY_DEFAULT),
+   .pad_test_on_i(1'b0), .pad_keys_o(),                 // P4B, second build: no test screen
    .joy_1_up_n_o(joy_out[0]), .joy_1_down_n_o(joy_out[1]), .joy_1_left_n_o(joy_out[2]), .joy_1_right_n_o(joy_out[3]), .joy_1_fire_n_o(joy_out[4]),
    .joy_2_up_n_o(joy_out[5]), .joy_2_down_n_o(joy_out[6]), .joy_2_left_n_o(joy_out[7]), .joy_2_right_n_o(joy_out[8]), .joy_2_fire_n_o(joy_out[9]),
    .video_ce_o(video_ce),

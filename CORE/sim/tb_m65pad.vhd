@@ -18,15 +18,18 @@
 -- "tb_m65pad: END PASS" or "tb_m65pad: END FAIL (<n> errors)".
 --   A  The menu bits of the defaults (OPTM_G_STDSEL), register 7 still 0 (the Shell has not
 --      written it yet): every key of the defaults reaches the Lynx alone, the sticks do not;
---      the registers: 0 and 7 read 0, 3 and 6 the type "2 btn C64" (1).
+--      the registers: 0, 7 and 8 read 0, 3 and 6 the type "2 btn C64" (1).
 --   B  The first HANDLE_IO of the Shell (register 7 = the CSR, here 0xFFFF: it keeps bits 4
 --      and 5): Fire and the four directions of each port.
 --   C  After 6 ms at rest (the guard of the decoder): pin 9 of port 1 pulled up gives B2 = B;
 --      register 1 shows B2 and "pulled up" for pin 9, register 2 the counts (pin 5 255, pin 9
 --      20), register 4 nothing. Pin 5 of port 1 pulled up: nothing more ("2 btn C64" reads no
 --      pin 5). Then pin 9 of port 2 instead: B, register 4 shows B2, register 1 no longer.
---   D  The stick test screen (register 0 = 1): nothing of the sticks reaches the Lynx, the keys
---      still do, the registers still show the pads; closed again: B.
+--   D  The stick test screen (register 0 = 1): nothing of the sticks and no key reaches the
+--      Lynx, Tab included (P4B, second build); register 8 shows the keys: the keys of A, B,
+--      Option 1, Option 2, Pause in bits 4-8, the cursor keys in bits 0-3 (PAD_*), two at once,
+--      Tab and Space (no Lynx button) nothing; the registers still show the pads. Closed again:
+--      B, X = A again, and register 8 still shows X (it is never gated).
 --   E  The framework turns port 2 off (register 7 = 0x0010): port 2 reaches nothing, port 1
 --      does; both off (0x0000): nothing.
 --   F  Port 1 as "3 btn C64": register 3 reads 2; after 6 ms at rest pin 5 pulled up gives B3 =
@@ -35,7 +38,8 @@
 --      A = Space, B = Q, Option 1 = C, Option 2 = W, Pause = S: each new key gives its button,
 --      the old keys nothing; Fire of both ports Pause; pin 9 of port 2 nothing, pin 5 of port 2
 --      A; port 1 as "5 btn C64": up + down = Select = B, left + right = Start = Option 1; port 2
---      (still "3 btn C64"): up + down = up and down.
+--      (still "3 btn C64"): up + down = up and down. Register 8 follows the Keys lists: Space
+--      is the key of A, S the key of Pause, X nothing.
 --   H  A list without a set bit (the Shell between two values) keeps its value; the lists back
 --      to the defaults: X, Z, 1, 2 and Return again (Return is the last line of its list).
 --   I  The QNICE reset clears register 0 and 7: the sticks reach nothing until the Shell
@@ -338,6 +342,27 @@ begin
          joy_is(J_NONE, what & ", released");
       end procedure key;
 
+      -- a key with the test screen open: nothing for the Lynx, register 8 shows it
+      procedure key8(k : natural; want8 : std_logic_vector(15 downto 0); what : string) is
+      begin
+         keys(k) <= '1';
+         joy_is(J_NONE, what & ": not to the Lynx");
+         q_check(8, want8, what);
+         keys(k) <= '0';
+         joy_is(J_NONE, what & ", released");
+         q_check(8, x"0000", what & ", released");
+      end procedure key8;
+
+      -- register 8 while a key is held (the screen open or not)
+      procedure reg8(k : natural; want8 : std_logic_vector(15 downto 0); what : string) is
+      begin
+         keys(k) <= '1';
+         wait for 3 us;                                  -- two scans of the keyboard and more
+         q_check(8, want8, what);
+         keys(k) <= '0';
+         wait for 3 us;
+      end procedure reg8;
+
       procedure line1(l : natural; want : std_logic_vector(9 downto 0); what : string) is
       begin
          j1(l) <= '0';
@@ -400,6 +425,7 @@ begin
       line2(L_UP, J_NONE, "A: up of port 2 before the Shell writes register 7");
       q_check(0, x"0000", "A: the test screen is closed");
       q_check(7, x"0000", "A: no port on");
+      q_check(8, x"0000", "A: no key");
       q_check(3, x"0001", "A: port 1 is 2 btn C64");
       q_check(6, x"0001", "A: port 2 is 2 btn C64");
 
@@ -446,10 +472,31 @@ begin
       q_check(0, x"0001", "D: the test screen is open");
       joy_is(J_NONE, "D: the B2 of port 2 does not reach the Lynx");
       line1(L_FIRE, J_NONE, "D: Fire of port 1 does not reach the Lynx");
-      key(K_X, J_A, "D: X = A still");
       q_mask(4, x"01FF", x"0020", "D: the register still shows B2 of port 2");
+      key8(K_X, x"0010", "D: X, the key of A");
+      key8(K_Z, x"0020", "D: Z, the key of B");
+      key8(K_1, x"0040", "D: 1, the key of Option 1");
+      key8(K_2, x"0080", "D: 2, the key of Option 2");
+      key8(K_RETURN, x"0100", "D: Return, the key of Pause");
+      key8(K_UP, x"0001", "D: cursor up");
+      key8(K_DOWN, x"0002", "D: cursor down");
+      key8(K_LEFT, x"0004", "D: cursor left");
+      key8(K_RIGHT, x"0008", "D: cursor right");
+      key8(K_TAB, x"0000", "D: Tab (fast-forward, not on the screen)");
+      key8(K_SPACE, x"0000", "D: Space (no Lynx button at the defaults)");
+      keys(K_X) <= '1';
+      keys(K_UP) <= '1';
+      joy_is(J_NONE, "D: X and cursor up at once: not to the Lynx");
+      q_check(8, x"0011", "D: X and cursor up at once");
+      keys(K_X) <= '0';
+      keys(K_UP) <= '0';
       q_write(0, x"0000");
       joy_is(J_B, "D: closed: B again");
+      keys(K_X) <= '1';
+      joy_is(J_A or J_B, "D: closed: X = A again (and B2 of port 2)");
+      q_check(8, x"0010", "D: closed: register 8 still shows X");
+      keys(K_X) <= '0';
+      joy_is(J_B, "D: closed: X released");
 
       say("tb_m65pad: E: the joystick bits of the framework");
       q_write(7, x"0010");
@@ -499,6 +546,9 @@ begin
       key(K_RETURN, J_NONE, "G: Return = nothing");
       key(K_A, J_NONE, "G: A = nothing");
       key(K_TAB, J_FF, "G: Tab = fast-forward still");
+      reg8(K_SPACE, x"0010", "G: register 8: Space is the key of A");
+      reg8(K_S, x"0100", "G: register 8: S is the key of Pause");
+      reg8(K_X, x"0000", "G: register 8: X is no key any more");
       line1(L_FIRE, J_PAUSE, "G: Fire of port 1 = Pause");
       line2(L_FIRE, J_PAUSE, "G: Fire of port 2 = Pause");
       pot2_x <= POT_PULLED;

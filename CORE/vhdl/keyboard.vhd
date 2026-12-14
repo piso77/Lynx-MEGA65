@@ -27,6 +27,13 @@
 --    Select               Option 2
 --    Start                Pause
 --
+-- P4B, second build: the stick test screen shows the keys too (its KEYS block). While the screen
+-- is open (test_on_i) no key reaches the Lynx, Tab included, and keys_o gives the keys to the
+-- register of the screen (padkit pad_register.vhd, word 8) in the bits of the virtual pad: the
+-- cursor keys in PAD_UP .. PAD_RIGHT, the key of A, B, Option 1, Option 2, Pause in PAD_FIRE ..
+-- PAD_START. The framework gives the core no key at all while the keyboard bit of its CSR is off
+-- (m2m_keyb.vhd), so the Shell turns that bit on for the screen, after register 0.
+--
 -- based on gbc4mega65's keyboard.vhd by sy2002
 -- done by Paolo Pisati <p.pisati@gmail.com> in 2026 and licensed under GPL v3
 ----------------------------------------------------------------------------------
@@ -56,6 +63,10 @@ entity keyboard is
       -- Lynx button (A, B, Option 1, Option 2, Pause in bits 3:0, 7:4, ...: C_KEYS below)
       btn_map_i          : in    std_logic_vector(14 downto 0);
       key_map_i          : in    std_logic_vector(19 downto 0);
+      -- the stick test screen is open (pad_register): no key reaches the Lynx
+      test_on_i          : in    std_logic;
+      -- the keys alone for the screen, in the bits of the virtual pad (see the top); never gated
+      keys_o             : out   std_logic_vector(PAD_BITS - 1 downto 0);
 
       joy_o              : out   std_logic_vector(9 downto 0)
    );
@@ -100,34 +111,44 @@ begin
    end process keyboard_state_proc;
 
    joy_proc : process (clk_main_i)
+      variable keys : std_logic_vector(PAD_BITS - 1 downto 0);  -- the keys, PAD_* bits
       variable pads : std_logic_vector(PAD_BITS - 1 downto 0);
       variable btn  : std_logic_vector(4 downto 0);              -- A, B, Option 1, Option 2, Pause
       variable sel  : natural range 0 to 7;
       variable key  : natural range 0 to 15;
    begin
       if rising_edge(clk_main_i) then
+         keys := (others => '0');
+         keys(PAD_UP)    := not key_pressed_n(m65_up_crsr);
+         keys(PAD_DOWN)  := not key_pressed_n(m65_vert_crsr);
+         keys(PAD_LEFT)  := not key_pressed_n(m65_left_crsr);
+         keys(PAD_RIGHT) := not key_pressed_n(m65_horz_crsr);
+         for b in 0 to 4 loop                                    -- the key of each Lynx button
+            key := to_integer(unsigned(key_map_i(4 * b + 3 downto 4 * b)));
+            if key <= 12 then
+               if key_pressed_n(C_KEYS(key)) = '0' then
+                  keys(PAD_FIRE + b) := '1';
+               end if;
+            end if;
+         end loop;
+         keys_o <= keys;                                         -- for the test screen
+         if test_on_i = '1' then                                 -- and only for it
+            keys := (others => '0');
+         end if;
          pads := pad_1_i or pad_2_i;                             -- both ports drive the one Lynx
-         btn  := (others => '0');
-         for i in 0 to 4 loop                                    -- the stick buttons
+         btn  := keys(PAD_START downto PAD_FIRE);                -- the keys (A in bit 0)
+         for i in 0 to 4 loop                                    -- and the stick buttons
             sel := to_integer(unsigned(btn_map_i(3 * i + 2 downto 3 * i)));
             if pads(PAD_FIRE + i) = '1' and sel <= 4 then
                btn(sel) := '1';
             end if;
          end loop;
-         for b in 0 to 4 loop                                    -- the keys
-            key := to_integer(unsigned(key_map_i(4 * b + 3 downto 4 * b)));
-            if key <= 12 then
-               if key_pressed_n(C_KEYS(key)) = '0' then
-                  btn(b) := '1';
-               end if;
-            end if;
-         end loop;
-         joy_o(0) <= not key_pressed_n(m65_horz_crsr) or pads(PAD_RIGHT);
-         joy_o(1) <= not key_pressed_n(m65_left_crsr) or pads(PAD_LEFT);
-         joy_o(2) <= not key_pressed_n(m65_vert_crsr) or pads(PAD_DOWN);
-         joy_o(3) <= not key_pressed_n(m65_up_crsr)   or pads(PAD_UP);
+         joy_o(0) <= keys(PAD_RIGHT) or pads(PAD_RIGHT);
+         joy_o(1) <= keys(PAD_LEFT)  or pads(PAD_LEFT);
+         joy_o(2) <= keys(PAD_DOWN)  or pads(PAD_DOWN);
+         joy_o(3) <= keys(PAD_UP)    or pads(PAD_UP);
          joy_o(8 downto 4) <= btn;
-         joy_o(9) <= not key_pressed_n(m65_tab);
+         joy_o(9) <= not key_pressed_n(m65_tab) and not test_on_i;
       end if;
    end process joy_proc;
 
