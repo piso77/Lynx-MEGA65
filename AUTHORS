@@ -1,0 +1,76 @@
+Atari Lynx for MEGA65 aka Lynx-MEGA65
+=====================================
+
+done in 2026 by
+    * Paolo Pisati <p.pisati@gmail.com>   https://github.com/piso77/Lynx-MEGA65
+
+Lynx-MEGA65 is licensed under the terms of GNU/GPL v3, for more information please read the file LICENSE.
+Parts of Lynx-MEGA65 are licensed under other Free-software licenses as described in the source code.
+
+The Atari Lynx core (the submodule CORE/AtariLynx_MiSTer) is licensed under the terms of GNU/GPL v2:
+its LICENSE file is the GPL v2 text, without an "or later" clause. The header of its AtariLynx.sv,
+on which CORE/rtl/lynx_core.sv is based, says "version 2 of the License, or (at your option) any
+later version"; its VHDL files in rtl/ have no license header.
+
+Lynx-MEGA65:
+-----------
+
+  Lynx-MEGA65 is a port of MiSTer's AtariLynx_MiSTer
+      done by Robert Peip
+      Original GitHub Repository: https://github.com/MiSTer-devel/AtariLynx_MiSTer
+      Contributors:
+      * Robert Peip (the Lynx core)
+      * birdybro (updates of the MiSTer framework, releases, on-screen menu)
+      * MikeS11 (updates of the MiSTer framework, video timing)
+      * Keith Conger (ComLynx over USER_IO and its fixes)
+      * misteraddons (full range YPbPr)
+      * Terry Janas (support of the .lyx file extension)
+      * Brendan Saricks (update of the MiSTer framework, release)
+
+  The MiSTer framework part of AtariLynx.sv (CORE/rtl/lynx_core.sv is based on it)
+      done by Sorgelig
+
+  The Shell (on-screen menu, file browser, settings, keyboard shortcuts) is based on the one of C16-MEGA65 V2.1
+      done by Paolo Pisati, on the Shell of C64MEGA65 by sy2002 and MJoergen
+      https://github.com/piso77/C16-MEGA65
+      https://github.com/MJoergen/C64MEGA65
+
+  padkit: the decoder of the 2, 3 and 5-button joysticks and the stick test screen
+      (CORE/vhdl/padkit/, CORE/m2m-rom/stick_test*.asm, padkit 8c6ef6b)
+      done by Paolo Pisati
+
+Other than that and our own work, Lynx-MEGA65 uses:
+--------------------------------------------------
+
+  * MiSTer2MEGA65 by The MiSTer2MEGA65 Development Team (sy2002 and MJoergen)
+    https://github.com/sy2002/MiSTer2MEGA65
+
+  * QNICE Co-Processor and System-on-a-Chip for file operations and on-screen-menu by The QNICE Development Team
+    https://github.com/sy2002/QNICE-FPGA
+
+  * Various MEGA65 drivers taken from the MEGA65 VHDL source by Paul Gardner-Stephen
+    https://github.com/MEGA65/mega65-core
+
+  * HDMI IP core, done by Adam Barnes
+    https://github.com/amb5l/tyto2
+
+  * AVALON SCALER used for scaling on HDMI, done by temlib.org
+    http://temlib.org/site/?page_id=10
+
+  * HyperRAM controller, done by MJoergen
+    https://mjoergen.github.io/HyperRAM/
+
+  * Debouncer: I/O debouncing used for the joysticks, done by Scott Larson
+    https://www.digikey.com/eewiki/pages/viewpage.action?pageId=4980758
+
+  * Optimal choice of MiSTer video post-processing filters, done by KiDra
+    https://github.com/KiDraDragon
+
+  * Anikki-16x16 font, archived and provided by k80w
+    https://github.com/k80w/consolefonts
+
+  * PSF font to text file converter nafe-0.1 by Corvus Corax
+    https://sourceforge.net/projects/nafe/
+
+  * PSF font to C include file converter psftools-1.1.1 by John Elliott
+    https://www.seasip.info/Unix/PSF/
