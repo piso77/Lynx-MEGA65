@@ -1081,13 +1081,16 @@ and once in port 2.
 |---|---|
 | 1. Start, Help and the menu | **PASSED**, except the stray "s" after one-letter names ("Fire: As", "B2: Bs"; the Keys lines the same): the menu draws `%s` first and prints the name over it without blanking the rest. Fixed in the next build (a trailing space on each one-letter name). |
 | 2. The keyboard at the defaults | **PASSED** |
-| 3 - 5 | not run (the sticks are dead, see 6) |
+| 3 - 5 | blocked by the bug of 6 |
 | 6. The test screen | **FAILED**: both ports "1 button", only Fire, no pin values, nothing reacts (photo `~/builds/lynx/hw-photos/IMG_2518.jpeg`); the Sega pad adapter does nothing in a game either, in port 1 or 2. Cause: `PT_REGS`, `PT_VRAM_C`, `PT_VRAM_A` assembled as 0xFFFF (qasm and `.EQU M2M$RAMROM_DATA`), see the next section. |
-| 7 | not run |
+| 7 | blocked by the bug of 6 |
 | 8. Remapped keys | **PASSED** in a game (A = Space, B = Q, Pause = S, then back to X, Z, Return) |
 | 9. Settings | **PASSED**: the defaults at the first start, three changes kept over a power cycle, P4 step 1 with its own settings, then back to the P4B settings |
 | 10. Savestates of step 1 | **PASSED**: F9 save, power cycle, F13 load, F11 slots, the "States file:" line. The first hardware run of the SD savestates; the full step-1 list ("Hardware test list" of step 1, this file) has still not been run. |
-| 11 | not run |
+| 11. Regression | **PASSED**: `lynxtest.lnx`, Klax in Vert, California Games at 720p 60 Hz |
+
+Tally: PASS 1 (apart from the stray "s"), 2, 8 (in a game), 9, 10, 11; FAIL 6 (the sticks dead on the
+test screen and in a game: the 0xFFFF `.EQU` bug); blocked by the same bug: 3, 4, 5, 7.
 
 # P4 step 2, second build (P4B): the 0xFFFF fix, the stray "s", the KEYS block
 
