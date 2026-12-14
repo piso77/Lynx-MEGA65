@@ -77,16 +77,12 @@ type WHS_RECORD_ARRAY_TYPE is array (0 to WHS_RECORDS - 1) of WHS_RECORD_TYPE;
 -- window contains the amount of pages, so each zero-terminated string can be up to 4095 bytes = 4094 characters long.
 
 -- Single source of truth for the core version: used by SCR_WELCOME, HELP_1,
--- HELP_2, CORENAME and CFG_FILE below. Development stages are named P<n> until
--- the first release; the settings file carries the stage, so a new menu layout
--- never meets the file of an older stage. P4B: P4 step 2 (the Controls submenu, 326 lines
--- instead of 147), as PCE-MEGA65 P2B: lynxmega65-P4B.cfg next to the lynxmega65-P4.cfg of
--- step 1, so the two builds can share a card. P4C (Paolo, 2026-12-14): the menu of the second
--- P4B build, 333 lines: "Controls" is a headline of the main menu over the submenus Sticks and
--- Keys (each with a Default line), Fast forward sound and CPU/GPU turbo moved into the Fast
--- forward submenu, Audio improvements into Volume, HDMI: Zoom-in into HDMI, so that the main
--- menu has 28 lines; lynxmega65-P4C.cfg next to the P4B file, which stays as it is.
-constant CORE_VERSION : string := "P4C";
+-- HELP_2, HELP_3, CORENAME and CFG_FILE below, checked by make_release.py (CORE/release.toml)
+-- and CORE/m2m-rom/tests/release_test.py. The settings file carries the version, so a new menu
+-- layout never meets the file of an older version. The development stages before the first
+-- release were named P<n> (P1 .. P4C, see CORE/p1 .. CORE/p4); V1.0 is the first release, with
+-- the menu of P4C (333 lines), in its own file lynxmega65-V1.0.cfg.
+constant CORE_VERSION : string := "V1.0";
 
 constant SCR_WELCOME : string :=
 

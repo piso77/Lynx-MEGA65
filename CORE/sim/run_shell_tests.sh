@@ -32,6 +32,7 @@ run "$T" lynx_callbacks     lynx_callbacks_test.py
 run "$T" lynx_states_time   lynx_states_time_test.py
 run "$T" rom_listing        rom_listing_test.py                # P4B: the real ROM listing, check_rom.sh
 run "$T" stick_test_mutants stick_test_test.py --mutants      # P4 step 2 (padkit)
+run "$T" release_mutants    release_test.py --mutants          # V1.0: the version, what a user sees
 run "$M" menu_run           menu_test.py run
 run "$M" menu_verify        menu_test.py verify
 run "$M" menu_mutate        menu_test.py mutate
