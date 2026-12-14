@@ -1086,7 +1086,8 @@ and once in port 2.
 | 7 | not run |
 | 8. Remapped keys | **PASSED** in a game (A = Space, B = Q, Pause = S, then back to X, Z, Return) |
 | 9. Settings | **PASSED**: the defaults at the first start, three changes kept over a power cycle, P4 step 1 with its own settings, then back to the P4B settings |
-| 10 - 11 | not run |
+| 10. Savestates of step 1 | **PASSED**: F9 save, power cycle, F13 load, F11 slots, the "States file:" line. The first hardware run of the SD savestates; the full step-1 list ("Hardware test list" of step 1, this file) has still not been run. |
+| 11 | not run |
 
 # P4 step 2, second build (P4B): the 0xFFFF fix, the stray "s", the KEYS block
 
