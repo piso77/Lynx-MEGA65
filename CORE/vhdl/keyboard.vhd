@@ -4,7 +4,7 @@
 -- MEGA65 keyboard and joysticks to the Lynx controls (joystick_0 of hps_io, active high:
 -- 0 right, 1 left, 2 down, 3 up, 4 A, 5 B, 6 Option 1, 7 Option 2, 8 Pause, 9 fast-forward)
 --
--- The common keyboard rule of the console cores (~/mega65_stuff/port-studies/CONSOLE-KEYS.md):
+-- The common keyboard rule of the console cores (README.md, "Keys"):
 -- cursor keys = D-pad, Z X C V = the face buttons left to right as on the real pad, Return =
 -- Start (on the Lynx: Pause); the extras of this core stay on keys 1, 2 and Tab.
 --

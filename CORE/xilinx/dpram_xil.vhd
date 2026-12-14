@@ -13,6 +13,8 @@
 -- clock) is undefined on both vendors; the core does not rely on it.
 --
 -- dpram_dif (also in rtl/dpram.vhd) is not used by the core and is not provided.
+--
+-- done by Paolo Pisati <p.pisati@gmail.com> in 2026 for Atari Lynx for MEGA65 and licensed under GPL v3
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;

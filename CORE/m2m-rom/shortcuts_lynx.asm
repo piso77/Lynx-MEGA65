@@ -14,7 +14,7 @@
 ; (F10, F12, F14) does nothing. keyboard.vhd does not map the function keys
 ; to the Lynx.
 ;
-; done in 2026 and licensed under GPL v3
+; done by Paolo Pisati <p.pisati@gmail.com> in 2026 and licensed under GPL v3
 ; ****************************************************************************
 
 ; SC_KEY callback function (see M2M/rom/shortcuts.asm):

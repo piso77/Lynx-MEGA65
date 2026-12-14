@@ -15,6 +15,7 @@
 -- __primary_________100.000____________0.010
 --
 -- MiSTer2MEGA65 done by sy2002 and MJoergen in 2022 and licensed under GPL v3
+-- Lynx clock (64.1667 MHz) by Paolo Pisati <p.pisati@gmail.com> in 2026, licensed under GPL v3
 -------------------------------------------------------------------------------------------------------------
 
 library ieee;

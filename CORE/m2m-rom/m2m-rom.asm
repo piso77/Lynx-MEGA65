@@ -7,11 +7,12 @@
 ; The execution starts at the label START_FIRMWARE.
 ;
 ; done by sy2002 in 2023 and licensed under GPL v3
-; Atari Lynx port by Paolo Pisati in 2026: no virtual drives. The cartridge
-; is a file on the SD card that the Shell streams into the cartridge memory of
-; the core (lynx_loader.vhd, CRT/ROM loader protocol); the boot ROM is loaded
-; the same way at startup (auto-load, no CSR). The Shell is the one of
-; C64MEGA65 (via C16-MEGA65 V2.1 and MSX-MEGA65).
+; Atari Lynx port by Paolo Pisati in 2026. The cartridge is a file on the SD
+; card that the Shell streams into the cartridge memory of the core
+; (lynx_loader.vhd, CRT/ROM loader protocol); the boot ROM is loaded the same
+; way at startup (auto-load, no CSR). One virtual drive: the savestates file
+; /lynx/states.sav (ss_file.vhd). The Shell is the one of C64MEGA65 (via
+; C16-MEGA65 V2.1 and MSX-MEGA65).
 ; ****************************************************************************
 
 ; If the define RELEASE is defined, then the ROM will be a self-contained and
