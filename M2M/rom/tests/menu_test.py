@@ -541,8 +541,8 @@ CORE_MENU = [
     (' Fire: %s',                   None,          OPEN),
     (' Stick Fire',                 None,          ['HEADLINE']),
     ('',                            None,          ['LINE']),
-    (' A',                          'MAP_FIRE',    ['STDSEL']),
-    (' B',                          'MAP_FIRE',    []),
+    (' A ',                         'MAP_FIRE',    ['STDSEL']),
+    (' B ',                         'MAP_FIRE',    []),
     (' Option 1',                   'MAP_FIRE',    []),
     (' Option 2',                   'MAP_FIRE',    []),
     (' Pause',                      'MAP_FIRE',    []),
@@ -552,8 +552,8 @@ CORE_MENU = [
     (' B2: %s',                     None,          OPEN),
     (' Stick button 2 (B2)',        None,          ['HEADLINE']),
     ('',                            None,          ['LINE']),
-    (' A',                          'MAP_B2',      []),
-    (' B',                          'MAP_B2',      ['STDSEL']),
+    (' A ',                         'MAP_B2',      []),
+    (' B ',                         'MAP_B2',      ['STDSEL']),
     (' Option 1',                   'MAP_B2',      []),
     (' Option 2',                   'MAP_B2',      []),
     (' Pause',                      'MAP_B2',      []),
@@ -563,8 +563,8 @@ CORE_MENU = [
     (' B3: %s',                     None,          OPEN),
     (' Stick button 3 (B3)',        None,          ['HEADLINE']),
     ('',                            None,          ['LINE']),
-    (' A',                          'MAP_B3',      []),
-    (' B',                          'MAP_B3',      []),
+    (' A ',                         'MAP_B3',      []),
+    (' B ',                         'MAP_B3',      []),
     (' Option 1',                   'MAP_B3',      ['STDSEL']),
     (' Option 2',                   'MAP_B3',      []),
     (' Pause',                      'MAP_B3',      []),
@@ -574,8 +574,8 @@ CORE_MENU = [
     (' Select: %s',                 None,          OPEN),
     (' Stick Select',               None,          ['HEADLINE']),
     ('',                            None,          ['LINE']),
-    (' A',                          'MAP_SELECT',  []),
-    (' B',                          'MAP_SELECT',  []),
+    (' A ',                         'MAP_SELECT',  []),
+    (' B ',                         'MAP_SELECT',  []),
     (' Option 1',                   'MAP_SELECT',  []),
     (' Option 2',                   'MAP_SELECT',  ['STDSEL']),
     (' Pause',                      'MAP_SELECT',  []),
@@ -585,8 +585,8 @@ CORE_MENU = [
     (' Start: %s',                  None,          OPEN),
     (' Stick Start',                None,          ['HEADLINE']),
     ('',                            None,          ['LINE']),
-    (' A',                          'MAP_START',   []),
-    (' B',                          'MAP_START',   []),
+    (' A ',                         'MAP_START',   []),
+    (' B ',                         'MAP_START',   []),
     (' Option 1',                   'MAP_START',   []),
     (' Option 2',                   'MAP_START',   []),
     (' Pause',                      'MAP_START',   ['STDSEL']),
@@ -601,17 +601,17 @@ CORE_MENU = [
     (' A: %s',                      None,          OPEN),
     (' Key for A',                  None,          ['HEADLINE']),
     ('',                            None,          ['LINE']),
-    (' Z',                          'KEY_A',       []),
-    (' X',                          'KEY_A',       ['STDSEL']),
-    (' C',                          'KEY_A',       []),
-    (' V',                          'KEY_A',       []),
-    (' A',                          'KEY_A',       []),
-    (' S',                          'KEY_A',       []),
-    (' D',                          'KEY_A',       []),
-    (' Q',                          'KEY_A',       []),
-    (' W',                          'KEY_A',       []),
-    (' 1',                          'KEY_A',       []),
-    (' 2',                          'KEY_A',       []),
+    (' Z ',                         'KEY_A',       []),
+    (' X ',                         'KEY_A',       ['STDSEL']),
+    (' C ',                         'KEY_A',       []),
+    (' V ',                         'KEY_A',       []),
+    (' A ',                         'KEY_A',       []),
+    (' S ',                         'KEY_A',       []),
+    (' D ',                         'KEY_A',       []),
+    (' Q ',                         'KEY_A',       []),
+    (' W ',                         'KEY_A',       []),
+    (' 1 ',                         'KEY_A',       []),
+    (' 2 ',                         'KEY_A',       []),
     (' Space',                      'KEY_A',       []),
     (' Return',                     'KEY_A',       []),
     ('',                            None,          ['LINE']),
@@ -619,17 +619,17 @@ CORE_MENU = [
     (' B: %s',                      None,          OPEN),
     (' Key for B',                  None,          ['HEADLINE']),
     ('',                            None,          ['LINE']),
-    (' Z',                          'KEY_B',       ['STDSEL']),
-    (' X',                          'KEY_B',       []),
-    (' C',                          'KEY_B',       []),
-    (' V',                          'KEY_B',       []),
-    (' A',                          'KEY_B',       []),
-    (' S',                          'KEY_B',       []),
-    (' D',                          'KEY_B',       []),
-    (' Q',                          'KEY_B',       []),
-    (' W',                          'KEY_B',       []),
-    (' 1',                          'KEY_B',       []),
-    (' 2',                          'KEY_B',       []),
+    (' Z ',                         'KEY_B',       ['STDSEL']),
+    (' X ',                         'KEY_B',       []),
+    (' C ',                         'KEY_B',       []),
+    (' V ',                         'KEY_B',       []),
+    (' A ',                         'KEY_B',       []),
+    (' S ',                         'KEY_B',       []),
+    (' D ',                         'KEY_B',       []),
+    (' Q ',                         'KEY_B',       []),
+    (' W ',                         'KEY_B',       []),
+    (' 1 ',                         'KEY_B',       []),
+    (' 2 ',                         'KEY_B',       []),
     (' Space',                      'KEY_B',       []),
     (' Return',                     'KEY_B',       []),
     ('',                            None,          ['LINE']),
@@ -637,17 +637,17 @@ CORE_MENU = [
     (' Option 1: %s',               None,          OPEN),
     (' Key for Option 1',           None,          ['HEADLINE']),
     ('',                            None,          ['LINE']),
-    (' Z',                          'KEY_OPT1',    []),
-    (' X',                          'KEY_OPT1',    []),
-    (' C',                          'KEY_OPT1',    []),
-    (' V',                          'KEY_OPT1',    []),
-    (' A',                          'KEY_OPT1',    []),
-    (' S',                          'KEY_OPT1',    []),
-    (' D',                          'KEY_OPT1',    []),
-    (' Q',                          'KEY_OPT1',    []),
-    (' W',                          'KEY_OPT1',    []),
-    (' 1',                          'KEY_OPT1',    ['STDSEL']),
-    (' 2',                          'KEY_OPT1',    []),
+    (' Z ',                         'KEY_OPT1',    []),
+    (' X ',                         'KEY_OPT1',    []),
+    (' C ',                         'KEY_OPT1',    []),
+    (' V ',                         'KEY_OPT1',    []),
+    (' A ',                         'KEY_OPT1',    []),
+    (' S ',                         'KEY_OPT1',    []),
+    (' D ',                         'KEY_OPT1',    []),
+    (' Q ',                         'KEY_OPT1',    []),
+    (' W ',                         'KEY_OPT1',    []),
+    (' 1 ',                         'KEY_OPT1',    ['STDSEL']),
+    (' 2 ',                         'KEY_OPT1',    []),
     (' Space',                      'KEY_OPT1',    []),
     (' Return',                     'KEY_OPT1',    []),
     ('',                            None,          ['LINE']),
@@ -655,17 +655,17 @@ CORE_MENU = [
     (' Option 2: %s',               None,          OPEN),
     (' Key for Option 2',           None,          ['HEADLINE']),
     ('',                            None,          ['LINE']),
-    (' Z',                          'KEY_OPT2',    []),
-    (' X',                          'KEY_OPT2',    []),
-    (' C',                          'KEY_OPT2',    []),
-    (' V',                          'KEY_OPT2',    []),
-    (' A',                          'KEY_OPT2',    []),
-    (' S',                          'KEY_OPT2',    []),
-    (' D',                          'KEY_OPT2',    []),
-    (' Q',                          'KEY_OPT2',    []),
-    (' W',                          'KEY_OPT2',    []),
-    (' 1',                          'KEY_OPT2',    []),
-    (' 2',                          'KEY_OPT2',    ['STDSEL']),
+    (' Z ',                         'KEY_OPT2',    []),
+    (' X ',                         'KEY_OPT2',    []),
+    (' C ',                         'KEY_OPT2',    []),
+    (' V ',                         'KEY_OPT2',    []),
+    (' A ',                         'KEY_OPT2',    []),
+    (' S ',                         'KEY_OPT2',    []),
+    (' D ',                         'KEY_OPT2',    []),
+    (' Q ',                         'KEY_OPT2',    []),
+    (' W ',                         'KEY_OPT2',    []),
+    (' 1 ',                         'KEY_OPT2',    []),
+    (' 2 ',                         'KEY_OPT2',    ['STDSEL']),
     (' Space',                      'KEY_OPT2',    []),
     (' Return',                     'KEY_OPT2',    []),
     ('',                            None,          ['LINE']),
@@ -673,17 +673,17 @@ CORE_MENU = [
     (' Pause: %s',                  None,          OPEN),
     (' Key for Pause',              None,          ['HEADLINE']),
     ('',                            None,          ['LINE']),
-    (' Z',                          'KEY_PAUSE',   []),
-    (' X',                          'KEY_PAUSE',   []),
-    (' C',                          'KEY_PAUSE',   []),
-    (' V',                          'KEY_PAUSE',   []),
-    (' A',                          'KEY_PAUSE',   []),
-    (' S',                          'KEY_PAUSE',   []),
-    (' D',                          'KEY_PAUSE',   []),
-    (' Q',                          'KEY_PAUSE',   []),
-    (' W',                          'KEY_PAUSE',   []),
-    (' 1',                          'KEY_PAUSE',   []),
-    (' 2',                          'KEY_PAUSE',   []),
+    (' Z ',                         'KEY_PAUSE',   []),
+    (' X ',                         'KEY_PAUSE',   []),
+    (' C ',                         'KEY_PAUSE',   []),
+    (' V ',                         'KEY_PAUSE',   []),
+    (' A ',                         'KEY_PAUSE',   []),
+    (' S ',                         'KEY_PAUSE',   []),
+    (' D ',                         'KEY_PAUSE',   []),
+    (' Q ',                         'KEY_PAUSE',   []),
+    (' W ',                         'KEY_PAUSE',   []),
+    (' 1 ',                         'KEY_PAUSE',   []),
+    (' 2 ',                         'KEY_PAUSE',   []),
     (' Space',                      'KEY_PAUSE',   []),
     (' Return',                     'KEY_PAUSE',   ['STDSEL']),
     ('',                            None,          ['LINE']),
@@ -4163,6 +4163,35 @@ def c16_c_menu_errors():
     return errors
 
 
+def percent_s_label_errors(menu):
+    """The %s of a submenu line: the Shell prints the line with the %s
+    replaced by the label of the selected item (OPTM_CB_SHOW drops its leading
+    spaces only) over the line as it is, without blanking it first
+    (_OPTM_HM_HS in menu.asm). A label of one character leaves the "s" of
+    "%s" on the screen ("Fire: As", Lynx P4B on hardware, 2026-12-14): every
+    item that can be the selected one under a %s opener needs a label of at
+    least two characters, a trailing space included (" A ")."""
+    errors = []
+    for i, (label, _, flags) in enumerate(menu):
+        if "%s" not in label or "SUBMENU" not in flags or "CLOSEF" in flags:
+            continue
+        depth = 0
+        for j in range(i + 1, len(menu)):
+            lbl, g, fl = menu[j]
+            if "CLOSEF" in fl:
+                if depth == 0:
+                    break
+                depth -= 1
+            elif "SUBMENU" in fl:
+                depth += 1
+            elif depth == 0 and g is not None and len(lbl.lstrip(" ")) < len("%s"):
+                errors.append("%r (line %d) under %r (line %d): a label of "
+                              "%d character leaves the 's' of %%s on the "
+                              "screen; add a trailing space"
+                              % (lbl, j, label, i, len(lbl.lstrip(" "))))
+    return errors
+
+
 def core_layout_errors():
     """The intended layout of the Lynx menu, checked on the golden model: no
     view shows two separator lines in a row, in every state of the
@@ -4170,7 +4199,8 @@ def core_layout_errors():
     not allow OPTM_DEP on load lines, see boot_check_errors); the radio
     groups that become status bits have the order of the core (the index is
     the value, the default is 0) and the groups that the Shell or mega65.vhd
-    walk by flat index are contiguous."""
+    walk by flat index are contiguous; no label under a %s opener is one
+    character long (percent_s_label_errors)."""
     import itertools
     errors = []
     menu = CORE_MENU
@@ -4194,6 +4224,8 @@ def core_layout_errors():
     for lv, x, y in sorted(doubles):
         errors.append("view %d shows the separators %d and %d in a row in "
                       "some state of the dependency mothers" % (lv, x, y))
+    # no label of one character under a %s opener (the stray "s")
+    errors += percent_s_label_errors(menu)
     # the radio groups in the order of the core, each with its default first
     for gname, items in sorted(CORE_RADIO.items()):
         m = group_members(menu, gname)
@@ -4369,7 +4401,7 @@ def verify():
           % (n, exp_dy, num_regions(menu_masked(CORE_MENU, CORE_G)),
              len(CORE_C_MENU) + len(CORE_OPENERS) + 2))
     print("  dependent lines=%d (every OPTM_DEP in config.vhd is tracked in "
-          "CORE_DEPS); layout: no double separators, Cartridge line always visible, radio groups in core order, contiguous groups; boot check OPTM_DEPS_VAL OK"
+          "CORE_DEPS); layout: no double separators, Cartridge line always visible, radio groups in core order, contiguous groups, no one-letter label under %%s; boot check OPTM_DEPS_VAL OK"
           % len(cfg_deps))
     print("  " + heap_summary(hnum))
     # additionally drive the real decoders of config.vhd through ghdl
@@ -4417,7 +4449,8 @@ def run():
     else:
         print("PASS: menu layout (V6 fixture model: Model submenu %s visible "
               "lines, turbo toggle walk; Lynx menu: no double separators, "
-              "Cartridge line always visible, radio groups in core order)"
+              "Cartridge line always visible, radio groups in core order, "
+              "no one-letter label under %%s)"
               % "/".join("%s=%d" % kv for kv in MODEL_VISIBLE.items()))
     herrors, hnum = heap_check()        # real menu against m2m-rom.asm
     if herrors:
@@ -4503,9 +4536,9 @@ def run():
 # ---------------------------------------------------------------------------
 
 # the lines of m2m-rom.asm that the heap mutants below edit
-_MHS = "MENU_HEAP_SIZE  .EQU 4996"
-_HS_DBG = "HEAP_SIZE       .EQU 2172                       ; 7168 - 4996 = 2172"
-_HS_REL = "HEAP_SIZE       .EQU 25212                      ; 30208 - 4996 = 25212"
+_MHS = "MENU_HEAP_SIZE  .EQU 5061"
+_HS_DBG = "HEAP_SIZE       .EQU 2107                       ; 7168 - 5061 = 2107"
+_HS_REL = "HEAP_SIZE       .EQU 25147                      ; 30208 - 5061 = 25147"
 
 
 def _heap_sizes(mhs):
@@ -4638,6 +4671,21 @@ MUTANTS = [
      ("OPTM_G_CART + OPTM_G_LOAD_ROM + OPTM_G_START,", "\nCORE_DEPS = {}\n"),
      ("OPTM_G_CART + OPTM_G_LOAD_ROM + OPTM_G_START + OPTM_DEP(OPTM_G_ORIENT, 0),",
       "\nCORE_DEPS = {2: ('ORIENT', 0b0001)}\n"), "verify"),
+    ("config.vhd + model  Fire: one-letter A in both (the stray 's' of P4B)",
+     (_CFG, "M2M/rom/tests/menu_test.py"),
+     ('" Stick Fire\\n"                &\n   "\\n"                           &\n   " A \\n"',
+      "\n    (' A ',                         'MAP_FIRE',    ['STDSEL']),"),
+     ('" Stick Fire\\n"                &\n   "\\n"                           &\n   " A\\n"',
+      "\n    (' A',                          'MAP_FIRE',    ['STDSEL']),"), "verify"),
+    ("config.vhd + model  Key for A: one-letter Z in both (the stray 's' of P4B)",
+     (_CFG, "M2M/rom/tests/menu_test.py"),
+     ('" Key for A\\n"                 &\n   "\\n"                           &\n   " Z \\n"',
+      "\n    (' Z ',                         'KEY_A',       []),"),
+     ('" Key for A\\n"                 &\n   "\\n"                           &\n   " Z\\n"',
+      "\n    (' Z',                          'KEY_A',       []),"), "verify"),
+    ("config.vhd  Start: A back to one letter, the model kept (config.vhd differs)", _CFG,
+     '" Stick Start\\n"               &\n   "\\n"                           &\n   " A \\n"',
+     '" Stick Start\\n"               &\n   "\\n"                           &\n   " A\\n"', "verify"),
     ("menu_test.py  the boot check ignores load and help lines (self-test)",
      "M2M/rom/tests/menu_test.py",
      "                or special[i]):                   # class 4: special line\n            return",
@@ -4663,26 +4711,26 @@ MUTANTS = [
     for desc, old, new in (
         ("H1  the sizes of a menu heap that is too small (4600 / 25608 / 2568)",
          (_MHS, _HS_DBG, _HS_REL), _heap_sizes(4600)),
-        ("H2  HEAP_SIZE 25276 with MENU_HEAP_SIZE 4996 (into the stack area)",
+        ("H2  HEAP_SIZE 25211 with MENU_HEAP_SIZE 5061 (into the stack area)",
          _HS_REL,
-         "HEAP_SIZE       .EQU 25276                      ; 30208 - 4996 = 25212"),
-        ("H3  MENU_HEAP_SIZE 4967, consistent everywhere (161 words headroom)",
+         "HEAP_SIZE       .EQU 25211                      ; 30208 - 5061 = 25147"),
+        ("H3  MENU_HEAP_SIZE 5032, consistent everywhere (161 words headroom)",
          (_MHS, _HS_DBG, _HS_REL,
-          "write 30208-4996=25212", "; 4996 words comfortably fit",
+          "write 30208-5061=25147", "; 5061 words comfortably fit",
           "leaving 190 words of"),
-         _heap_sizes(4967) + (
-          "write 30208-4967=25241", "; 4967 words comfortably fit",
+         _heap_sizes(5032) + (
+          "write 30208-5032=25176", "; 5032 words comfortably fit",
           "leaving 161 words of")),
-        ("H4  MENU_HEAP_SIZE 4983, consistent everywhere (177 words headroom)",
+        ("H4  MENU_HEAP_SIZE 5048, consistent everywhere (177 words headroom)",
          (_MHS, _HS_DBG, _HS_REL,
-          "write 30208-4996=25212", "; 4996 words comfortably fit",
+          "write 30208-5061=25147", "; 5061 words comfortably fit",
           "leaving 190 words of"),
-         _heap_sizes(4983) + (
-          "write 30208-4983=25225", "; 4983 words comfortably fit",
+         _heap_sizes(5048) + (
+          "write 30208-5048=25160", "; 5048 words comfortably fit",
           "leaving 177 words of")),
         ("H5  HEAP_SIZE of the branch without RELEASE left at 4512 (P4 step 1)",
          _HS_DBG,
-         "HEAP_SIZE       .EQU 4512                       ; 7168 - 4996 = 2172"),
+         "HEAP_SIZE       .EQU 4512                       ; 7168 - 5061 = 2107"),
         ("H6  stale line count in the comment at the stack",
          "; line (326 lines today),", "; line (325 lines today),"),
         ("H7  stale submenu count in the comment above MENU_HEAP_SIZE",
@@ -4690,10 +4738,10 @@ MUTANTS = [
         ("H8  stale item count in the comment above MENU_HEAP_SIZE",
          "fit the current menu: 326 items", "fit the current menu: 325 items"),
         ("H9  stale length of OPTM_ITEMS in the comment above MENU_HEAP_SIZE",
-         "(2778 now)", "(2788 now)"),
+         "(2843 now)", "(2853 now)"),
         ("H10 stale peak in the comment above MENU_HEAP_SIZE",
-         "Peak use is 4104 + 702 = 4806, leaving 190",
-         "Peak use is 4114 + 702 = 4816, leaving 180"),
+         "Peak use is 4169 + 702 = 4871, leaving 190",
+         "Peak use is 4179 + 702 = 4881, leaving 180"),
     )
 ]
 

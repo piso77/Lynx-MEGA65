@@ -400,8 +400,8 @@ constant OPTM_ITEMS        : string :=
    " Fire: %s\n"                  &  -- the Lynx button of the stick's Fire (both ports)
    " Stick Fire\n"                &
    "\n"                           &
-   " A\n"                         &
-   " B\n"                         &
+   " A \n"                        &
+   " B \n"                        &
    " Option 1\n"                  &
    " Option 2\n"                  &
    " Pause\n"                     &
@@ -411,8 +411,8 @@ constant OPTM_ITEMS        : string :=
    " B2: %s\n"                    &  -- the Lynx button of the stick's B2 (both ports)
    " Stick button 2 (B2)\n"       &
    "\n"                           &
-   " A\n"                         &
-   " B\n"                         &
+   " A \n"                        &
+   " B \n"                        &
    " Option 1\n"                  &
    " Option 2\n"                  &
    " Pause\n"                     &
@@ -422,8 +422,8 @@ constant OPTM_ITEMS        : string :=
    " B3: %s\n"                    &  -- the Lynx button of the stick's B3 (both ports)
    " Stick button 3 (B3)\n"       &
    "\n"                           &
-   " A\n"                         &
-   " B\n"                         &
+   " A \n"                        &
+   " B \n"                        &
    " Option 1\n"                  &
    " Option 2\n"                  &
    " Pause\n"                     &
@@ -433,8 +433,8 @@ constant OPTM_ITEMS        : string :=
    " Select: %s\n"                &  -- the Lynx button of the stick's Select (both ports)
    " Stick Select\n"              &
    "\n"                           &
-   " A\n"                         &
-   " B\n"                         &
+   " A \n"                        &
+   " B \n"                        &
    " Option 1\n"                  &
    " Option 2\n"                  &
    " Pause\n"                     &
@@ -444,8 +444,8 @@ constant OPTM_ITEMS        : string :=
    " Start: %s\n"                 &  -- the Lynx button of the stick's Start (both ports)
    " Stick Start\n"               &
    "\n"                           &
-   " A\n"                         &
-   " B\n"                         &
+   " A \n"                        &
+   " B \n"                        &
    " Option 1\n"                  &
    " Option 2\n"                  &
    " Pause\n"                     &
@@ -460,17 +460,17 @@ constant OPTM_ITEMS        : string :=
    " A: %s\n"                     &  -- the key of the Lynx's A
    " Key for A\n"                 &
    "\n"                           &
-   " Z\n"                         &
-   " X\n"                         &
-   " C\n"                         &
-   " V\n"                         &
-   " A\n"                         &
-   " S\n"                         &
-   " D\n"                         &
-   " Q\n"                         &
-   " W\n"                         &
-   " 1\n"                         &
-   " 2\n"                         &
+   " Z \n"                        &
+   " X \n"                        &
+   " C \n"                        &
+   " V \n"                        &
+   " A \n"                        &
+   " S \n"                        &
+   " D \n"                        &
+   " Q \n"                        &
+   " W \n"                        &
+   " 1 \n"                        &
+   " 2 \n"                        &
    " Space\n"                     &
    " Return\n"                    &
    "\n"                           &
@@ -478,17 +478,17 @@ constant OPTM_ITEMS        : string :=
    " B: %s\n"                     &  -- the key of the Lynx's B
    " Key for B\n"                 &
    "\n"                           &
-   " Z\n"                         &
-   " X\n"                         &
-   " C\n"                         &
-   " V\n"                         &
-   " A\n"                         &
-   " S\n"                         &
-   " D\n"                         &
-   " Q\n"                         &
-   " W\n"                         &
-   " 1\n"                         &
-   " 2\n"                         &
+   " Z \n"                        &
+   " X \n"                        &
+   " C \n"                        &
+   " V \n"                        &
+   " A \n"                        &
+   " S \n"                        &
+   " D \n"                        &
+   " Q \n"                        &
+   " W \n"                        &
+   " 1 \n"                        &
+   " 2 \n"                        &
    " Space\n"                     &
    " Return\n"                    &
    "\n"                           &
@@ -496,17 +496,17 @@ constant OPTM_ITEMS        : string :=
    " Option 1: %s\n"              &  -- the key of the Lynx's Option 1
    " Key for Option 1\n"          &
    "\n"                           &
-   " Z\n"                         &
-   " X\n"                         &
-   " C\n"                         &
-   " V\n"                         &
-   " A\n"                         &
-   " S\n"                         &
-   " D\n"                         &
-   " Q\n"                         &
-   " W\n"                         &
-   " 1\n"                         &
-   " 2\n"                         &
+   " Z \n"                        &
+   " X \n"                        &
+   " C \n"                        &
+   " V \n"                        &
+   " A \n"                        &
+   " S \n"                        &
+   " D \n"                        &
+   " Q \n"                        &
+   " W \n"                        &
+   " 1 \n"                        &
+   " 2 \n"                        &
    " Space\n"                     &
    " Return\n"                    &
    "\n"                           &
@@ -514,17 +514,17 @@ constant OPTM_ITEMS        : string :=
    " Option 2: %s\n"              &  -- the key of the Lynx's Option 2
    " Key for Option 2\n"          &
    "\n"                           &
-   " Z\n"                         &
-   " X\n"                         &
-   " C\n"                         &
-   " V\n"                         &
-   " A\n"                         &
-   " S\n"                         &
-   " D\n"                         &
-   " Q\n"                         &
-   " W\n"                         &
-   " 1\n"                         &
-   " 2\n"                         &
+   " Z \n"                        &
+   " X \n"                        &
+   " C \n"                        &
+   " V \n"                        &
+   " A \n"                        &
+   " S \n"                        &
+   " D \n"                        &
+   " Q \n"                        &
+   " W \n"                        &
+   " 1 \n"                        &
+   " 2 \n"                        &
    " Space\n"                     &
    " Return\n"                    &
    "\n"                           &
@@ -532,17 +532,17 @@ constant OPTM_ITEMS        : string :=
    " Pause: %s\n"                 &  -- the key of the Lynx's Pause
    " Key for Pause\n"             &
    "\n"                           &
-   " Z\n"                         &
-   " X\n"                         &
-   " C\n"                         &
-   " V\n"                         &
-   " A\n"                         &
-   " S\n"                         &
-   " D\n"                         &
-   " Q\n"                         &
-   " W\n"                         &
-   " 1\n"                         &
-   " 2\n"                         &
+   " Z \n"                        &
+   " X \n"                        &
+   " C \n"                        &
+   " V \n"                        &
+   " A \n"                        &
+   " S \n"                        &
+   " D \n"                        &
+   " Q \n"                        &
+   " W \n"                        &
+   " 1 \n"                        &
+   " 2 \n"                        &
    " Space\n"                     &
    " Return\n"                    &
    "\n"                           &

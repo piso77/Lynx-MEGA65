@@ -1017,28 +1017,31 @@ END_OF_ROM      .DW 0
 ; The On-Screen-Menu uses the heap for several data structures. This heap
 ; is located before the main system heap in memory.
 ; You need to deduct MENU_HEAP_SIZE from the actual heap size below.
-; Example: If your HEAP_SIZE would be 30208, then you write 30208-4996=25212
+; Example: If your HEAP_SIZE would be 30208, then you write 30208-5061=25147
 ; instead, but when doing the sanity check calculations, you use 30208
 ;
-; 4996 words comfortably fit the current menu: 326 items, 24 submenus and a
-; 2778-character OPTM_ITEMS string give budget 1 = 22 + 2778 + 4*326 = 4104
+; 5061 words comfortably fit the current menu: 326 items, 24 submenus and a
+; 2843-character OPTM_ITEMS string give budget 1 = 22 + 2843 + 4*326 = 4169
 ; words (record header + item string + the groups/stdsel/lines/dependency
 ; arrays, one word per item each). Budget 2 = (2 * VDRIVES_NUM + submenus +
 ; CRTROM_MAN_NUM) * OSM width = 27 x 26 = 702 words for the "%s" replacement
 ; strings and one parking slot per virtual drive (see HELP_MENU). It does
 ; NOT depend on the item count: it grows by one OSM width (26 words) per
 ; submenu and per manually loadable CRT/ROM and by two OSM widths per virtual
-; drive. Peak use is 4104 + 702 = 4806, leaving 190 words of headroom (see
+; drive. Peak use is 4169 + 702 = 4871, leaving 190 words of headroom (see
 ; LOG_HEAP1/LOG_HEAP2 on the serial console for the live numbers). Keep this
 ; as small as it safely can be: every word reserved here is one word less
 ; for the (sorted) file browser heap. Cross-check with
 ; "python3 M2M/rom/tests/menu_test.py verify".
 ;
 ; The OPTM_ITEMS string is read through a 4K window of config.vhd, so it must
-; stay below 4096 characters (2778 now).
+; stay below 4096 characters (2843 now).
 ; P4 step 2: the Controls submenu (179 more lines, 14 more submenus) took the
 ; menu heap from 2656 to 4996 words and the file browser heap down by as much.
-MENU_HEAP_SIZE  .EQU 4996
+; P4B, second build: a trailing space on the 65 one-letter names of the
+; Controls lists (" A ", without it the menu shows "Fire: As") made OPTM_ITEMS
+; 65 characters longer: the menu heap 5061 words, the file browser heap 65 less.
+MENU_HEAP_SIZE  .EQU 5061
 
 #ifndef RELEASE
 
@@ -1046,14 +1049,14 @@ MENU_HEAP_SIZE  .EQU 4996
 ; this needs to be the last variable before the monitor variables as it is
 ; only defined as "BLOCK 1" to avoid a large amount of null-values in
 ; the ROM file
-HEAP_SIZE       .EQU 2172                       ; 7168 - 4996 = 2172
+HEAP_SIZE       .EQU 2107                       ; 7168 - 5061 = 2107
 HEAP            .BLOCK 1
 
 ; in RELEASE mode: 27k of heap which leads to a better user experience when
 ; it comes to folders with a lot of files
 #else
 
-HEAP_SIZE       .EQU 25212                      ; 30208 - 4996 = 25212
+HEAP_SIZE       .EQU 25147                      ; 30208 - 5061 = 25147
 HEAP            .BLOCK 1
 
 ; The monitor variables use 22 words, round to 32 for being safe and subtract
