@@ -1235,7 +1235,8 @@ test outputs, `padkit/` the padkit test of the screen, `m65ss/` the run, `tb_lyn
 
 ## Open points (P4C)
 
-- Not on hardware: everything of P4C (the fix of the dead sticks included).
+- Not on hardware: everything of P4C (the fix of the dead sticks included). **All 12 tests
+  passed on hardware on 2026-12-14**, see "Results on hardware (P4C)" at the end of this file.
 - The opening of the KEYS block on the Lynx is estimated (about 42,000 instructions more than
   in the testbed, for the walk to the labels), not measured; the wait is measured in the
   emulator only (its counter counts instructions there, cycles on hardware).
@@ -1365,3 +1366,20 @@ in: each device once in port 1 and once in port 2.
     d. Saved like a hand selection: set Port 1 "3 btn C64" and Key A Space, close the menu,
        power cycle (both kept); then "Default sticks" and "Default keys", close the menu, power
        cycle: "Port 1: 2 btn C64" and "A: X".
+
+### Results on hardware (P4C, Paolo, 2026-12-14)
+
+All 12 tests of `main-38ad7161` (R6) **PASSED**: 1 to 12, the stick tests 3, 4, 5 and 7 (blocked
+in P4B by the dead sticks) included. P4C is the first hardware pass of padkit: the decoder of both
+ports with the Sega pad adapter, the HID2AMI + F500 (C64 and Amiga mode) and the USB4AMI + 8BitDo,
+the stick test screen with its KEYS block, the Sticks and Keys lists, Default sticks and Default
+keys, and the P4C settings file. P4 step 2 (the sticks) is done.
+
+- Test 4b: Paolo first read it as a failure: after the first press of C the pin 9 line says
+  "open" while C is not held. The screen was right: the [B2] box is in reverse (B2 pressed), the
+  wrong convention the test wants to see (in Amiga style "open" is the pressed state). The list
+  said "B2 shows pressed" without naming the box; later lists name the box and say what "open"
+  means in Amiga style (the SMS P3B list is reworded the same way).
+
+Still open from step 1: its full hardware test list (savestates, "Hardware test list" of step 1
+in this file) has not been run; test 10 of P4B and of P4C ran only its short form.
