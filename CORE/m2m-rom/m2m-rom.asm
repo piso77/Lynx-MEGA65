@@ -1023,12 +1023,20 @@ PT_LISTS        .DW     LYNX_OSM_MAP_FIRE_A, 6  ; Fire, B2, B3, Select, Start: t
                 .DW     LYNX_OSM_MAP_SELECT_A, 6 ; Pause, Nothing)
                 .DW     LYNX_OSM_MAP_START_A, 6
 ; P4C: the lists of the Keys submenu (A, B, Option 1, Option 2, Pause: 13
-; keys each), for "Default keys" (LYNX_DEFAULTS)
+; keys each), for "Default keys" (LYNX_DEFAULTS) and the KEYS block of the
+; stick test screen, in the order of bits 4-8 of register 8 of PT_DEVICE
+; (keyboard.vhd); PT_KEYBTNS: the names of those Lynx buttons on the screen
 PT_KEYLISTS     .DW     LYNX_OSM_KEY_A_Z, 13
                 .DW     LYNX_OSM_KEY_B_Z, 13
                 .DW     LYNX_OSM_KEY_OPT1_Z, 13
                 .DW     LYNX_OSM_KEY_OPT2_Z, 13
                 .DW     LYNX_OSM_KEY_PAUSE_Z, 13
+PT_KEYBTNS      .DW     PT_KB_A, PT_KB_B, PT_KB_OPT1, PT_KB_OPT2, PT_KB_PAUSE
+PT_KB_A         .ASCII_W "A"
+PT_KB_B         .ASCII_W "B"
+PT_KB_OPT1      .ASCII_W "Option 1"
+PT_KB_OPT2      .ASCII_W "Option 2"
+PT_KB_PAUSE     .ASCII_W "Pause"
 #include "stick_test.asm"
 
 ; CRT/ROM ids: the order of C_CRTROMS_MAN in globals.vhd and of the
@@ -1156,8 +1164,8 @@ HEAP            .BLOCK 1
 ; The stack starts at 0xFEE0 (search var VAR$STACK_START in m2m-rom.lis to
 ; calculate the address). To see, if there is enough room for the stack
 ; given the HEAP_SIZE do this calculation: Add 30194 words to HEAP which
-; is currently 0x82D8 and subtract the result from 0xFEE0. This yields
-; currently a stack size of 1558, which is more than 1.5k words, and therefore
+; is currently 0x82DA and subtract the result from 0xFEE0. This yields
+; currently a stack size of 1556, which is more than 1.5k words, and therefore
 ; sufficient for this program.
 ; Mind the menu: OPTM_RUN and OPTM_SHOW each reserve one stack word per menu
 ; line (333 lines today), so a much larger menu needs a larger stack.
@@ -1168,8 +1176,11 @@ HEAP            .BLOCK 1
 ; stack of 1599 words (its m2m-rom.asm, December 2026).
 ; P4C: 2 x 334 + 3 = 671 for 333 lines (also for Default sticks and Default
 ; keys, which draw the menu again from the callback); the heap total is 14
-; words smaller (30194 instead of 30208), so 788 words are below B_STACK_SIZE
-; and 117 stay free, as before.
+; words smaller (30194 instead of 30208), so 788 words were below
+; B_STACK_SIZE and 117 free, as before. The KEYS block of the stick test
+; screen adds 2 words of variables (HEAP 0x82DA): 786 below B_STACK_SIZE,
+; 115 free (tests/rom_listing_test.py computes it from the listing and wants
+; at least 100).
 
                 .ORG    0xFEE0                  ; @TODO: automate calculation
 #endif

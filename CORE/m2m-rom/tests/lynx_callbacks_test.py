@@ -975,9 +975,26 @@ def defaults_case(group, on):
     return code, data()
 
 
+def keybtns_names():
+    """the strings of PT_KEYBTNS in m2m-rom.asm (the Lynx buttons of the KEYS block)"""
+    src = open(os.path.join(ROMDIR, "m2m-rom.asm")).read()
+    m = re.search(r"^PT_KEYBTNS\s+\.DW\s+([^;\n]+)", src, re.M)
+    names = [x.strip() for x in m.group(1).split(",")] if m else []
+    strs = dict(re.findall(r'^(\w+)\s+\.ASCII_W\s+"([^"]*)"', src, re.M))
+    return [strs.get(n) for n in names]
+
+
 def run_defaults(mutant=None):
     k = osm_consts()
     cfg = config_menu()
+    if mutant is None:
+        # P4C, the KEYS block of the stick test screen: the button names of PT_KEYBTNS are the
+        # names of the Keys lists of PT_KEYLISTS in the menu (" A: %s" three lines above the
+        # list's first key: the line, its headline, an empty line)
+        want = [cfg["labels"][k[first] - 3].strip().replace(": %s", "")
+                for first, n, w in next(lists for grp, line, lists in DEFAULTS if grp == "LYNX_OPTM_G_DEF_KEYS")]
+        got = keybtns_names()
+        check(got == want, f"PT_KEYBTNS names the Lynx buttons as the Keys submenu does ({got}, {want})")
     for grp, line, lists in DEFAULTS:
         defs = []
         for first, n, want in lists:
