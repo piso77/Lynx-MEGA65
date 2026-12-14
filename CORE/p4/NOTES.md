@@ -1124,3 +1124,214 @@ writes below 0x8000, and nothing answers at 0xFFFF).
 | (P4C) | the menu of P4C (Paolo, 2026-12-14). The main menu has 28 lines: Cartridge, Savestates; Orientation, Double size, Flickerblend, Buffer video, Sync core to 60 Hz, FPS overlay, Fast forward, Pause when menu open, Volume; the headline "Controls" (as Display Settings) over the submenus Sticks (Port 1, Port 2, Fire, B2, B3, Select, Start, Test the sticks, Default sticks) and Keys (A, B, Option 1, Option 2, Pause, Default keys); Display Settings: HDMI, VGA, OSM; About & Help, Close Menu. Folded: Fast forward sound and CPU/GPU turbo into Fast forward, Audio improvements into Volume, HDMI: Zoom-in into HDMI, each toggle after the radio list of its submenu, so the `%s` shows the radio entry (`menu_test.py` checks it with every other line on). `config.vhd`: `OPTM_SIZE` 333 (was 326), `OPTM_ITEMS` 2903 characters (was 2843), `OPTM_G_DEF_STICKS` 39, `OPTM_G_DEF_KEYS` 40, `CORE_VERSION` "P4C" (so `lynxmega65-P4C.cfg`; the P4B file stays as it is), Help page 1 "Controls (menu: Sticks, Keys)"; `mega65.vhd`: every `C_MENU_*` at its new line, `C_MENU_DEF_STICKS` 174, `C_MENU_DEF_KEYS` 271. **Default sticks / Default keys** (`m2m-rom.asm`, `OSM_SEL_POST`): the line is cleared (`M2M$FORCE_MENU`), then `LYNX_DEFAULTS` walks a table of lists (sticks: `LYNX_DEF_TYPES` + `PT_LISTS`, both types and the five button lists; keys: `PT_KEYLISTS`), finds each default in the STDSEL flags of `config.vhd` (window `M2M$CFG_OPTM_STDSEL` of the config device) and selects it with `M2M$FORCE_MENU`, skipping a list that is at its default already (`OPTM_SET` of a selected radio line goes FATAL), then `OPTM_SHOW` draws the menu again; the menu stays open, the core takes the lists through `radio_hold`, the settings file is written when the menu closes. Heap: `MENU_HEAP_SIZE` 5149 (was 5061: budget 1 = 22 + 2903 + 4 x 333 = 4257, peak 4959, 190 of headroom), the heap total 30194 (was 30208), so the file browser heap 25045 (was 25147) and the stack 1558 words: while a callback draws the menu again OPTM_RUN and OPTM_SHOW hold 2 x 334 + 3 = 671, 117 words stay free below `B_STACK_SIZE`, as in P4B (`rom_listing_test.py` now computes this from the listing and fails under 100). Shell ROM 21,721 of 28,672 words (was 21,616: +105, the two actions). Instructions with the stubs of the Shell (`lynx_callbacks_test.py`): Default sticks 608 (all at the default) to 769 (7 lists set), Default keys 983 to 1098 (5 lists set). Tests: `menu_test.py` verify/run OK (28 lines in the main menu, a `%s` never shows a toggle, with a self-test), mutate 49 of 49 killed (the heap mutants at the new numbers); `lynx_callbacks_test.py` PASS, 71 mutants killed (13 new: the line kept, no redraw, the keys from the stick lists, the types missing, a list less, the groups swapped, the wrong window or device, a list set again or set off, only the first list, the end of a list ignored, the device not restored); `tb_m65pad` END PASS, 192 checks, with its menu lines moved to P4C; the whole Shell suite as before (strrom 1 of 4, known). |
 | (M4) | the KEYS block. padkit `8c6ef6b` (`shell/stick_test.asm`, `stick_test_vars.asm`, `stick_test_test.py`, copied to `CORE/m2m-rom` and `CORE/m2m-rom/tests`): on an OSM of 30 rows or more (the Lynx) a core with keys gets a KEYS block under port 2 (rows 21-26, the footer moves to row 28): the cursor keys as its d-pad, then a box per Lynx button, "[key] button" (the selected entry of the button's Keys list, at most 6 characters, and the name from `PT_KEYBTNS`), reversed while register 8 says the key is pressed; the SMS's 32 x 24 shows no block, the stick blocks are as before, Tab is not shown. Only Run/Stop and Help close the screen (footer "Run/Stop: back to the menu"); every other key is ignored. With the block the keyboard bit of the CSR goes on with the joystick bits. The order: the test on, then the CSR bits (and `PT_CORE_IO`); at the end the CSR as before (all three bits from `PT_CSRSAVE`, `PT_CORE_IO`), then `_PT_SETTLE` waits for three ticks of `IO$CYC_MID` (2.6 to 3.9 ms at 50 MHz; the framework releases a held key for the core only when its 1 kHz scan reaches that key, so without the wait a key still held at Run/Stop could reach the Lynx for up to 1 ms; at most 65535 turns, so it cannot hang), then the test off. `_PT_KSTATIC` and `_PT_KDRAW` take the first row of the block in R8 (for the second page that SMS and PCE will get); padkit's README documents what a core supplies (`PT_KEYLISTS`, `PT_KEYBTNS`, register 8) and the order. `m2m-rom.asm`: `PT_KEYBTNS` (A, B, Option 1, Option 2, Pause), `PT_KEYLISTS` was there for Default keys. Numbers: Shell ROM 22,007 of 28,672 words (P4C menu 21,721: +286; `stick_test.asm` 1,313 words, was 1,054), 6,665 free; RAM +2 words (`PT_KROW`, the keys in `PT_LAST`; `HEAP` 0x82D8 -> 0x82DA), the stack 1,556 words, 115 free while a menu callback draws the menu again (was 117; `rom_listing_test.py` wants 100). Instructions (emulator, with the stubs of the Shell): a redraw of a port 793 (was 757: the shared `_PT_ATTRS`/`_PT_ROWADDR`), a turn of the loop without a change 67 (was 64), 72 with the KEYS block, a redraw of the keys 472 (a poll with only the keys changed 542), the opening of the block 10,870 in the testbed's short menu (on the Lynx the selected keys sit at lines 184-267 of `OPTM_ITEMS`, 1,689 to 2,195 characters in, and `_PT_LABEL` walks them at 4 instructions a character: about 42,000 instructions more, estimated, once at the opening; the stick names of P4B cost 38,000 the same way), the whole screen without the wait 12,256 (32 x 24; was 11,670) and 26,640 (40 x 30 with the block). Tests: `stick_test_test.py` 175 checks (the block on 40 x 30, none on 32 x 24, the block from row 3, the OSM moved; the exit keys after all the others; the keyboard bit; hooks at `PT_CORE_IO` and `_PT_SETTLE` log the state, plus the source order of `PT_RUN`; the CSR numbers against `sysdef.asm`), 48 mutants (21 before, 27 new), all killed, in padkit and in the Lynx copy; `lynx_callbacks_test.py`: `PT_KEYBTNS` names the buttons as the Keys submenu does (PASS, 71 mutants killed); the whole Shell suite (`run_shell_tests.sh`) as before (strrom 1 of 4, known). |
 
+
+## Performance (P4C)
+
+| What | P4C `main-38ad7161` | P4B `main-f5b2bee3` |
+|---|---|---|
+| `HANDLE_IO` | +15 instructions (`PT_CORE_IO`) | the same |
+| The test screen (emulator, stubs of the Shell) | a redraw of a port (5 buttons) 793; a turn of its loop without a change 67, with the KEYS block 72 (plus `HANDLE_IO` and the keyboard); the KEYS block: drawn at the opening 10,870 (testbed menu; on the Lynx about 42,000 more for the walk to the labels, estimated), a redraw of the keys 472, a poll with only the keys changed 542; the case "change" (32 x 24: open, 6 turns, one change, close, without the wait) 12,256; the same on 40 x 30 with the block 26,640; the wait at the end: 3 ticks of `IO$CYC_MID`, 2.6 - 3.9 ms | 757; 64; no KEYS block; 11,670; no wait |
+| Shell ROM | 22,007 / 28,672 words (+391: the menu of P4C +105, the KEYS block +286), 6,665 free | 21,616, 7,056 free |
+| Shell RAM | +66 words (`stick_test_vars.asm`, was 64); `HEAP` 0x82DA | 0x82D8 |
+| Menu heap | 5,149 words, peak 4,959 (333 lines) | 4,996, peak 4,806 (326 lines) |
+| File browser heap | 25,045 words (RELEASE), 2,019 (without) | 25,212, 2,172 |
+| Stack | 1,556 words; 115 free while a menu callback draws the menu again | 1,544; 117 |
+
+## Build (P4C)
+
+- **`main-38ad7161`** (R6, from commit `38ad716`, clean tree, `~/builds/lynx/build.sh`; built
+  2026-12-14 12:34-12:43: synthesis 5 minutes, implementation 4, while the three `tb_lynx`
+  lanes and `tb_m65ss` compiled and ran beside it). Timing met at the first pass, no re-roll.
+  The same warnings as P4B: 380 in synthesis, 24 in implementation, no critical warning, no
+  latch.
+
+| | P4B `main-f5b2bee3` | P4C `main-38ad7161` | change |
+|---|---|---|---|
+| BRAM tiles | 264 | 264 | 0 |
+| DSP | 69 | 69 | 0 |
+| FF | 23,255 | 23,310 | +55 |
+| LUT | 26,877 | 26,929 | +52 |
+| WHS | 0.052 | 0.051 | |
+| WNS | 0.366 | 0.356 | |
+
+  Per clock (WNS / WHS, ns; P4B in brackets): core clock `main_clk` 1.188 / 0.051 (0.757 /
+  0.052), QNICE 0.596 / 0.060 (0.870 / 0.076), HyperRAM `hr_clk` 0.751 / 0.070 (1.152 / 0.055),
+  `hr_rwds` 0.436 / 0.101 (0.463 / 0.247), `clk` 1.806 / 0.109 (1.750 / 0.127), HDMI 2.128 /
+  0.063 (2.150 / 0.053), audio 62.626 / 0.073 (61.697 / 0.096), SD card 30.209 / 0.060 (28.341
+  / 0.075). The worst setup slack is still the HyperRAM read strobe into its clock (`hr_rwds ->
+  hr_clk`, 0.356 ns), the worst hold the core clock (0.051 ns). The core clock gained 0.43 ns.
+  The QNICE clock lost 0.27 ns: its worst path is now the framework's read multiplexer from the
+  4K window register (`reg_ramrom_4kwin_reg`) through the device data into the CPU's address
+  register (12 levels, 78 % routing; the flattened names do not show which device's data is on
+  it); P4B's worst, the file browser's name RAM into the CPU (0.870), is now 0.630. On the
+  QNICE read side P4C adds only the bigger menu (`shell_cfg`: 7 more lines, 60 more
+  characters) and the 4th address bit of `pad_register` (M3); the rest of P4C is Shell code.
+
+## SD card (P4C)
+
+`~/builds/lynx/main-38ad7161/sd/lynx/`:
+
+- from the build: `lynxmega65-P4C.cfg` (333 bytes of `FF`, `make_config.sh auto`: the Shell
+  writes the menu defaults into it at the first start) and `lynxtest.lnx` (the same as P4's);
+- copied from `main-f5b2bee3` (P4B): `lynxboot.img`, `games/` (94), `test/` (the five test
+  files of P4), `states.sav` (four empty slots), `lynxmega65-P4.cfg` and `lynxmega65-P4B.cfg`
+  (blank; `cp -rn` keeps the ones on the card, for test 9, which goes back to `main-f5b2bee3`);
+- `README.txt` for P4C: the P4B README with the menu of P4C (Controls, Sticks, Keys, the
+  folded lines), the KEYS block, Run/Stop and Help, Default sticks and Default keys, and the
+  three settings files.
+
+Next to the bitstream: `states_tool.py` (as in step 1) and `xsim-logs/` (`shell/` the Shell
+test outputs, `padkit/` the padkit test of the screen, `m65ss/` the run, `tb_lynx/` the lanes).
+
+
+## Decisions to review (P4C)
+
+1. **The wait before the test goes off** (not in the brief, which says only "CSR restored first,
+   test off last"): with its CSR bit off the framework reports a key as released only when its
+   1 kHz scan reaches that key, and `keyboard.vhd` keeps the last state it got; so a key still
+   held at Run/Stop would reach the Lynx for up to 1 ms if the test went off at once.
+   `_PT_SETTLE` waits for three ticks of `IO$CYC_MID` (2.6 to 3.9 ms; at most 65,535 turns, so
+   a stopped counter cannot hang the Shell). The same wait without the KEYS block (SMS): it
+   costs nothing visible.
+2. **The keyboard bit only with the KEYS block**: a core without keys, or an OSM under 30 rows
+   (SMS), never touches it; the CSR save and restore always covers all three bits.
+3. **The interface for cores**: every core that takes this padkit defines `PT_KEYLISTS` (five
+   pairs, all 0 for a core without keys) and `PT_KEYBTNS` (five names, 0 for none), or the
+   Shell does not assemble; padkit README, "What the core supplies".
+4. **A key name is cut at 6 characters** (the box); every key of the Lynx lists fits ("Return",
+   "Space").
+5. **The heap total stays 30,194 words**: the two new variables leave 115 words of stack free
+   while a menu callback draws the menu again (P4B and the P4C menu: 117; the check wants 100).
+6. **`lynx_callbacks_test.py`** checks that the names of `PT_KEYBTNS` are those of the Keys
+   submenu (A, B, Option 1, Option 2, Pause).
+
+## Open points (P4C)
+
+- Not on hardware: everything of P4C (the fix of the dead sticks included).
+- The opening of the KEYS block on the Lynx is estimated (about 42,000 instructions more than
+  in the testbed, for the walk to the labels), not measured; the wait is measured in the
+  emulator only (its counter counts instructions there, cycles on hardware).
+- The KEYS block needs 30 rows: the SMS (32 x 24) and the PC Engine get it on a second page
+  that F1 switches, to be added to padkit by a later agent (`_PT_KSTATIC`/`_PT_KDRAW` take the
+  first row in R8 for that).
+- `strrom_test.py` 1 of 4 checks, as since P2 (it pins names of the C64 core).
+
+## Hardware test list for `main-38ad7161` (P4C)
+
+```
+scp -r 'nasone:builds/lynx/main-38ad7161/sd/lynx' /tmp/ && cp -rn /tmp/lynx/* /media/$USER/MEGA65FDISK/lynx/ && cp /tmp/lynx/README.txt /media/$USER/MEGA65FDISK/lynx/
+scp 'nasone:builds/lynx/main-38ad7161/lynx-main-38ad7161-r6.bit' /tmp/ && m65 -q '/tmp/lynx-main-38ad7161-r6.bit'
+```
+
+`cp -rn` adds what the card lacks and overwrites nothing: `states.sav` keeps its states,
+`lynxmega65-P4.cfg` and `lynxmega65-P4B.cfg` stay as they are; the new `lynxmega65-P4C.cfg`
+(333 bytes of `FF`) makes this build start from the menu defaults. The second `cp` puts the
+README of P4C on the card. (If `/tmp/lynx` of an older build is still on the desktop, remove it
+first: `scp` merges into it.)
+
+The list is the one of `main-f5b2bee3` with tests 1, 6, 8 and 9 rewritten and test 12 new;
+3, 4, 5 and 7 are as before (they were blocked by the dead sticks). Menu paths: the Controls
+lines are now in the submenus **Sticks** and **Keys** under the headline "Controls" of the main
+menu. Adapters can be swapped with the power on. "Port n" below means the port the adapter is
+in: each device once in port 1 and once in port 2.
+
+1. **Start, Help and the menu.**
+   a. The welcome screen says "Atari Lynx for MEGA65 P4C". Help page 1: "Controls (menu:
+      Sticks, Keys):" and "Joysticks: fire A, 2nd B"; pages 2 and 3 unchanged.
+   b. The main menu (28 lines, fits the screen): Cartridge, "Savestates: Slot 1"; "Orientation:
+      Horz", Double size, "Flickerblend: Off", Buffer video, Sync core to 60 Hz, FPS overlay,
+      "Fast forward: 400%", Pause when menu open, "Volume: 100%"; the headline "Controls" (drawn
+      like "Display Settings"), Sticks, Keys; "Display Settings", "HDMI: 16:9 720p 60 Hz",
+      "VGA: Standard", "OSM: 100%"; About & Help, Close Menu.
+   c. **No stray "s"**: Sticks shows "Port 1: 2 btn C64", "Port 2: 2 btn C64", "Fire: A",
+      "B2: B", "B3: Option 1", "Select: Option 2", "Start: Pause", "Test the sticks",
+      "Default sticks", "Back to main menu"; Keys shows "A: X", "B: Z", "Option 1: 1",
+      "Option 2: 2", "Pause: Return", "Default keys", "Back to main menu". Each list opens with
+      its headline (e.g. "Port 1 stick type", "Stick button 2 (B2)", "Key for A"), Run/Stop
+      leaves it. Set Fire to B, Key A to Z, Pause to Space: "Fire: B", "A: Z", "Pause: Space",
+      no letter left over; back to A, X, Return.
+   d. **The folded lines work where they live now.** Fast forward: the speeds, then "Fast
+      forward sound" (on) and "CPU/GPU turbo" (off); Tab in California Games with the sound
+      off: silent fast forward, on again: with sound. Volume: the levels, Stereo, "Audio
+      improvements" (on). HDMI: the modes, "HDMI: DVI (no sound)", "HDMI: Zoom-in" (on by
+      default; off and on again changes the size of the picture as in P4B), Filter. Whatever
+      the toggles, the main menu line shows the speed, the volume and the mode ("Fast forward:
+      400%", "Volume: 100%", "HDMI: 16:9 720p 60 Hz"), never the name of a toggle.
+2. **The keyboard at the defaults** (California Games): cursor keys, X = A, Z = B, 1 and 2 =
+   Option 1 and 2, Return = Pause, Tab = fast-forward: as in step 1.
+3. **Devices at the defaults ("2 btn C64")**, each first on the test screen (Controls, Sticks,
+   "Test the sticks"), then in a game:
+   a. **Sega pad adapter** (OpenC64MegaDrivePadAdapter, J4 on C64, the Sega 3-button pad): at
+      rest pin 9 "255 open", pin 5 "255 open". B = [Fire] A, C = [B2] B in reverse, pin 9 near
+      0 "pulled up" while C is held. In the game B (pad) = A (Lynx), C (pad) = B (Lynx). A and
+      Start of the pad never reach the MEGA65 (the adapter).
+   b. **HID2AMI + F500** (F500 on DIN, the HID2AMI DIP in C64 mode: SW1 OFF, SW2 ON): T1, T4,
+      B3, B4 = [Fire] A; T3, B1 = [B2] B (pin 9 "pulled up" while held, its count near 50:
+      JOYMON read 49-50; "255 open" released); T2 = up, B2 = down. Pin 5 shows "pulled up" all
+      the time, its count near 0 (JOYMON read 0: the HID2AMI drives it in C64 mode; "2 btn C64"
+      does not read it). In the game: T1 = A, T3 = B.
+   c. **USB4AMI + 8BitDo** (stick on S or X, USB4AMI in C64 mode, blue LED): the bottom-row 1st
+      button = [Fire] A, the directions; no other button. Pin 9 "255 open"; pin 5 "pulled up",
+      its count near 37 (JOYMON read 36-38; "2 btn C64" does not read it).
+   d. **A plain 1-button stick**: directions, [Fire] A; pins "255 open".
+   e. Two devices at once, one per port: both drive the Lynx (the same mapping).
+4. **Wrong settings.**
+   a. The HID2AMI (C64 mode) with its port at "3 btn C64": the screen shows [B3] "ignored" (pin
+      5 never at rest); in the game the stick gives no Option 1, and B2 (T3) still works. The
+      same with the USB4AMI (C64 mode). Back to "2 btn C64": no "ignored", B3 not shown.
+   b. The Sega adapter (J4 C64) with its port at "2 btn Amiga": [B2] "ignored" at first (pin 9
+      never seen pulled up, the Amiga rest). Press C once and let go: from then on B2 shows
+      pressed whenever C is NOT held (the wrong convention, visible on the screen). Back to "2
+      btn C64": normal again (B2 "ignored" for a moment is fine).
+5. **Unplugging in Amiga style.** The HID2AMI in Amiga mode (SW1 OFF, SW2 OFF) with its port at
+   "2 btn Amiga": at rest pin 9 "pulled up", its count near 50 (JOYMON read 49-50); T3 and B1 =
+   [B2] B (pin 9 "255 open" while held).
+   Unplug the adapter: [B2] shows pressed (pin 9 open) and the game sees B held: known and
+   wanted (padkit README). Plug it in again: released.
+6. **The test screen** (Controls, Sticks, "Test the sticks").
+   a. Both ports one under the other, each with its type and only its buttons; the name after
+      each button follows the lists (set Fire to Pause: the screen says Pause). A pressed
+      direction or button in reverse; the counts change at once.
+   b. **The KEYS block** under port 2: "KEYS", a d-pad (U, L, R, D), then "[X     ] A",
+      "[Z     ] B", "[1     ] Option 1", "[2     ] Option 2", "[Return] Pause"; the footer
+      "Run/Stop: back to the menu" at the bottom, just above the frame. Each cursor key turns
+      its letter reverse, X, Z, 1, 2 and Return their boxes; two keys at once, both. Tab,
+      Space, the other letters and the F keys change nothing on the screen. Right after opening
+      the screen with Return, "[Return]" can show pressed for a moment (the key is still
+      down): fine.
+   c. **Only Run/Stop and Help close it**: back in the Sticks submenu, "Test the sticks" not
+      marked, the menu stays open (also with Help). Return, Space, the cursor keys, F1, F3, F9,
+      F11, F13 and the sticks do not close it (and F9/F13 save or load nothing).
+   d. Menu "Pause when menu open" off, a game running behind the menu (California Games):
+      while the test screen is open the game reacts neither to the sticks nor to the keys (the
+      cursor keys, X, Z, Return does not pause, Tab does not fast-forward); with the menu open
+      (no test screen), B2 held on a "2 btn C64" port does not reach the game either (the
+      core's gate). After the screen and the menu are closed, keys and sticks work again.
+7. **The lists.** Fire = Pause, B2 = Nothing, B3 = A (port at "3 btn C64" with a device that
+   has a pin-5 button, if any), Select = B, Start = Option 1: in the game the stick's fire
+   pauses, its B2 does nothing. Back to the defaults ("Default sticks", test 12, is fine).
+8. **Remapped keys.** Keys: A = Space, B = Q, Pause = S. On the test screen the KEYS block says
+   "[Space ] A", "[Q     ] B", "[S     ] Pause", and Space, Q and S light those boxes (X, Z and
+   Return nothing). In the game Space = A, Q = B, S = Pause; X, Z and Return do nothing. Back
+   to the defaults (by hand or "Default keys"): X, Z, Return again, on the screen too.
+9. **Settings.** First start of this build: the defaults (the new `lynxmega65-P4C.cfg`). Change
+   Port 1 to "3 btn C64", Fire to B, Key A to Space and Fast forward sound to off, close the
+   menu (the settings are saved then), power cycle: all four kept. Then `m65 -q` of
+   `main-f5b2bee3` (P4B): its own settings, as you left them in its test 9 (P4C does not touch
+   `lynxmega65-P4B.cfg`); back to this build: the P4C settings again.
+10. **Savestates of step 1** (short): F9 "Saved to slot n", LED yellow, then off; power cycle;
+    F13 "Loaded slot n". F11 slots, "States file:" line as in step 1.
+11. **Regression** (short): `lynxtest.lnx` one solid green block; Klax in Vert upright;
+    California Games at 720p 60 Hz smooth.
+12. **Default sticks and Default keys** (new).
+    a. Sticks: Port 1 "3 btn C64", Port 2 "1 button", Fire B, Start Nothing, then "Default
+       sticks": at once "Port 1: 2 btn C64", "Port 2: 2 btn C64", "Fire: A", "Start: Pause",
+       the other lists as they were (at their defaults); the menu stays open, "Default
+       sticks" is not marked; the Keys lines do not change. The test screen agrees, and so
+       does a game.
+    b. Keys: A Space, Option 2 Q, then "Default keys": at once "A: X", "Option 2: 2"; the
+       Sticks lines do not change.
+    c. Both again with everything at the default already: nothing changes, no error screen.
+    d. Saved like a hand selection: set Port 1 "3 btn C64" and Key A Space, close the menu,
+       power cycle (both kept); then "Default sticks" and "Default keys", close the menu, power
+       cycle: "Port 1: 2 btn C64" and "A: X".

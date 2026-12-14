@@ -1,0 +1,5 @@
+# P4C (the second build of step 2): the P3/P4 benches again, lane C (reject runs +keys: the keys and the pads)
+nosync|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Cc|-|+tags +run_ms=260 +sync=0 +expect_free
+p2def|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Cc|-|+errors +eject
+p1exact|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Cc|-|+errors +eject +nohdmi +buffer=0 +sync=0
+reject|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Cc|-|+tags +run_ms=200 +nohdmi +reject +keys

@@ -1,0 +1,5 @@
+# P4C (the second build of step 2): the P3/P4 benches again, lane B
+late_nobuf|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Cb|-|+tags +run_ms=260 +buffer=0 +load_delay_us=8870 +expect_smooth +expect_locked
+late_buf2|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Cb|-|+tags +run_ms=260 +load_delay_us=9310 +expect_lockin +expect_locked
+h576_r50|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Cb|-|+tags +run_ms=300 +hdmi=576 +rate=50 +expect_smooth +expect_locked
+r50|/home/flag/mega65_stuff/Lynx-MEGA65/CORE/sim/work_p4Cb|-|+tags +run_ms=260 +rate=50 +expect_repeats
