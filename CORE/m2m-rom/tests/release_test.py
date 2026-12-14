@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Lynx for MEGA65: the version of a release and the text a user sees (no emulator, no build).
+Lynx for MEGA65: the version of a release, the text a user sees, the documents and the
+packaging of a release (no emulator, no build).
 
 Checks of the sources of this repository:
   1. config.vhd has exactly one CORE_VERSION, and it follows the release grammar of
@@ -11,6 +12,18 @@ Checks of the sources of this repository:
      "alpha", "beta" or "debug" in a string a user sees: SCR_WELCOME, HELP_*, CORENAME,
      OPTM_ITEMS and OPTM_S_* of config.vhd, and every .ASCII_W / .ASCII_P string of the core's
      Shell code (CORE/m2m-rom/*.asm);
+  4. the documents: VERSIONS.md starts with the entry of CORE_VERSION ("Version 1.0" for
+     V1.0); README.md names the settings file and the .cor files of CORE_VERSION and only that
+     settings file, gives the MD5 of the boot ROM and says that R3 is not tested on real
+     hardware; doc/release-README.md (the README.md of the release) the same; no stage name
+     in VERSIONS.md and doc/release-README.md; LICENSE is the GPL v3; AUTHORS credits the
+     upstream core and states both licenses;
+  5. the packaging: make_release.py is the copy of C64MEGA65 (develop, dca3d7e3), unmodified;
+     CORE/release.toml: Lynx-MEGA65, the boards R3 and R6, the version check on CORE_VERSION
+     of config.vhd, an empty [cor] (no file associations), VERSIONS.md required, the settings
+     file named as CFG_FILE names it; CORE/release_hooks.py (loaded from its text): its guards
+     reject a settings file name that CFG_FILE does not open, and a release folder with the
+     boot ROM, a cartridge, a file that is not a release file or a missing file;
 
 --mutants: every check must fail on a broken copy of the sources (changed in memory, the files
 are not touched); the run ends with the number of mutants killed.
@@ -21,9 +34,12 @@ done by Paolo Pisati <p.pisati@gmail.com> in 2026 and licensed under GPL v3
 """
 
 import glob
+import hashlib
 import os
 import re
 import sys
+import tomllib
+import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROM = os.path.dirname(HERE)                                    # CORE/m2m-rom
@@ -35,6 +51,11 @@ RE_STAGE = re.compile(r"\bP[1-9][A-Z]?\b|work in progress|\bWIP\b|\balpha\b|\bbe
                       re.IGNORECASE)
 USER_CONSTANTS = ("SCR_WELCOME", "HELP_1", "HELP_2", "HELP_3", "CORENAME", "OPTM_ITEMS",
                   "OPTM_S_MOUNT", "OPTM_S_CRTROM", "OPTM_S_SAVING")
+BOOT_MD5 = "FCD403DB69F54290B51035D82F835E7B"                  # upstream README, P1 notes
+# make_release.py of C64MEGA65 (origin/develop, last changed in dca3d7e3, 2026-07-14)
+MAKE_RELEASE_SHA256 = "45e7bfe6434f4834c635d8a931891b66568b9eaa7c9e2d688a262258cc5b7e35"
+DOCS = ("README.md", "VERSIONS.md", "AUTHORS", "LICENSE", "doc/release-README.md",
+        "CORE/release.toml", "CORE/release_hooks.py", "make_release.py")
 
 
 def read_sources():
@@ -46,7 +67,17 @@ def read_sources():
         if name in ("globals.asm", "osm_const.asm", "shell_fhandles.asm", "shell_fh_ptrs.asm"):
             continue
         src["m2m-rom/" + name] = open(path).read()
+    for name in DOCS:
+        path = os.path.join(ROOT, name)
+        src[name] = open(path).read() if os.path.isfile(path) else ""
     return src
+
+
+def load_hooks(text):
+    """CORE/release_hooks.py as a module, from its (possibly changed) text."""
+    mod = types.ModuleType("release_hooks_under_test")
+    exec(compile(text, "release_hooks.py", "exec"), mod.__dict__)
+    return mod
 
 
 def vhdl_constant(text, name):
@@ -115,6 +146,93 @@ def check_all(src):
             if m:
                 for s in RE_STAGE.finditer(m.group(1)):
                     fails.append("3: %s:%d shows %r" % (fname, lineno, s.group(0)))
+    if version is None:
+        return fails
+
+    # 4. the documents
+    number = version[1:]                                        # V1.0 -> 1.0
+    cfg_name = "lynxmega65-%s.cfg" % version
+    m = re.search(r"^Version (\S+) - ", src["VERSIONS.md"], re.M)
+    if not m or m.group(1) != number:
+        fails.append("4: VERSIONS.md starts with %r, not the entry of %s"
+                     % (m.group(0) if m else None, version))
+    for doc in ("README.md", "doc/release-README.md"):
+        text = src[doc]
+        for want in (cfg_name, "Lynx-MEGA65-%s-R6.cor" % version,
+                     "Lynx-MEGA65-%s-R3.cor" % version, BOOT_MD5, "not tested on real hardware"):
+            if want not in text:
+                fails.append("4: %s does not say %r" % (doc, want))
+    for doc in ("README.md", "VERSIONS.md", "doc/release-README.md"):
+        for other in sorted(set(re.findall(r"lynxmega65-[\w.]+?\.cfg", src[doc])) - {cfg_name}):
+            fails.append("4: %s names the settings file %s" % (doc, other))
+    if not re.search(r"^Atari Lynx for MEGA65 - Version %s$" % re.escape(number),
+                     src["doc/release-README.md"], re.M):
+        fails.append("4: doc/release-README.md has no title \"Atari Lynx for MEGA65 - Version %s\""
+                     % number)
+    for doc in ("VERSIONS.md", "doc/release-README.md"):
+        for s in RE_STAGE.finditer(src[doc]):
+            fails.append("4: %s shows %r" % (doc, s.group(0)))
+    if "GNU GENERAL PUBLIC LICENSE" not in src["LICENSE"] or \
+            "Version 3, 29 June 2007" not in src["LICENSE"]:
+        fails.append("4: LICENSE is not the GPL v3")
+    for want in ("AtariLynx_MiSTer", "Robert Peip", "Paolo Pisati", "GNU/GPL v3", "GNU/GPL v2",
+                 "MiSTer2MEGA65", "QNICE"):
+        if want not in src["AUTHORS"]:
+            fails.append("4: AUTHORS does not name %r" % want)
+
+    # 5. the packaging
+    if hashlib.sha256(src["make_release.py"].encode()).hexdigest() != MAKE_RELEASE_SHA256:
+        fails.append("5: make_release.py is not the unmodified copy of C64MEGA65")
+    try:
+        toml = tomllib.loads(src["CORE/release.toml"])
+    except tomllib.TOMLDecodeError as e:
+        return fails + ["5: CORE/release.toml: %s" % e]
+    core = toml.get("core", {})
+    ver = toml.get("version", {})
+    shell_cfg = toml.get("shell_config", {})
+    want = {"file_base": "Lynx-MEGA65", "display_name": "Atari Lynx for MEGA65",
+            "boards": ["R3", "R6"]}
+    for key, value in want.items():
+        if core.get(key) != value:
+            fails.append("5: release.toml core.%s is %r, not %r" % (key, core.get(key), value))
+    if (ver.get("check"), ver.get("file"), ver.get("constant")) != \
+            ("core_version_constant", "CORE/vhdl/config.vhd", "CORE_VERSION"):
+        fails.append("5: release.toml does not check CORE_VERSION of config.vhd: %r" % ver)
+    if any(v != "" for v in toml.get("cor", {}).values()):
+        fails.append("5: release.toml [cor] is not empty: %r" % toml.get("cor"))
+    if toml.get("release_notes", {}).get("versions_md") != "required":
+        fails.append("5: release.toml: VERSIONS.md is not required")
+    if shell_cfg.get("enabled") is not True:
+        fails.append("5: release.toml: no settings file in the release")
+    try:
+        hooks = load_hooks(src["CORE/release_hooks.py"])
+    except Exception as e:                                       # noqa: BLE001
+        return fails + ["5: CORE/release_hooks.py does not load: %s" % e]
+    for p in hooks.cfg_name_problems(cfg, version, shell_cfg.get("filename", "")):
+        fails.append("5: " + p)
+    wrong_cfg = cfg.replace('"/lynx/lynxmega65-" & CORE_VERSION & ".cfg"', '"/lynx/lynxmega65.cfg"')
+    if wrong_cfg == cfg or not hooks.cfg_name_problems(wrong_cfg, version,
+                                                         "lynxmega65-{version}.cfg"):
+        fails.append("5: release_hooks.py accepts a CFG_FILE that does not carry the version")
+    if not hooks.cfg_name_problems(cfg, version, "lynxmega65.cfg"):
+        fails.append("5: release_hooks.py accepts a settings file the core does not open")
+    targets = ("R3", "R6")
+    good = sorted(hooks.expected_names("Lynx-MEGA65", version, targets))
+    if len(good) != 8 or hooks.release_problems(good, "Lynx-MEGA65", version, targets):
+        fails.append("5: release_hooks.py: the release file list %r is not 8 files without "
+                     "problems" % good)
+    for extra, msg in (("lynxboot.img", "must never be in a release"),
+                       ("games/Klax (USA, Europe).lnx", "must never be in a release"),
+                       ("lynxtest.lnx", "must never be in a release"),
+                       ("notes.txt", "not a release file")):
+        got = hooks.release_problems(good + [extra], "Lynx-MEGA65", version, targets)
+        if not any(msg in p and extra in p for p in got):
+            fails.append("5: release_hooks.py: %s in a release gives %r, not %r"
+                         % (extra, got, msg))
+    got = hooks.release_problems([n for n in good if n != "states.sav"], "Lynx-MEGA65", version,
+                                 targets)
+    if "missing: states.sav" not in got:
+        fails.append("5: release_hooks.py: a release without states.sav gives %r" % got)
     return fails
 
 
@@ -130,6 +248,9 @@ def mutants(src):
 
     cfg = "config.vhd"
     shell = "m2m-rom/m2m-rom.asm"
+    toml = "CORE/release.toml"
+    hooks = "CORE/release_hooks.py"
+    rel = "doc/release-README.md"
     return [
         ("stage version",        sub(cfg, 'CORE_VERSION : string := "V1.0"', 'CORE_VERSION : string := "P4C"')),
         ("three-part version",   sub(cfg, 'CORE_VERSION : string := "V1.0"', 'CORE_VERSION : string := "V1.0.0"')),
@@ -144,6 +265,30 @@ def mutants(src):
         ("stage in the menu",    sub(cfg, '" Default keys\\n"', '" Default keys P4C\\n"')),
         ("stage in a message",   sub(shell, '"Savestate slot "', '"P4 savestate slot "')),
         ("debug in a message",   sub(shell, '"Saved to slot "', '"debug: saved to slot "')),
+        ("old VERSIONS entry",   sub("VERSIONS.md", "Version 1.0 - TBD", "Version 0.9 - TBD")),
+        ("old settings file",    sub("README.md", "lynxmega65-V1.0.cfg", "lynxmega65-P4C.cfg")),
+        ("cor of another version", sub(rel, "Lynx-MEGA65-V1.0-R3.cor", "Lynx-MEGA65-V0.9-R3.cor")),
+        ("boot ROM MD5 typo",    sub("README.md", "FCD403DB69F54290B51035D82F835E7B",
+                                     "FCD403DB69F54290B51035D82F835E7C")),
+        ("R3 said tested",       sub(rel, "**not tested on real hardware**", "tested")),
+        ("stage in release README", sub(rel, "- Version 1.0\n", "- Version 1.0 (P4C)\n")),
+        ("LICENSE GPL v2",       sub("LICENSE", "Version 3, 29 June 2007", "Version 2, June 1991")),
+        ("AUTHORS no upstream",  sub("AUTHORS", "Robert Peip", "someone", count=-1)),
+        ("make_release edited",  sub("make_release.py", "def main() -> None:",
+                                     "def main() -> None:  # edited")),
+        ("one board",            sub(toml, 'boards = ["R3", "R6"]', 'boards = ["R6"]')),
+        ("file associations",    sub(toml, "[cor]\n", '[cor]\ncoretool_flags = "c64cart"\n')),
+        ("no version check",     sub(toml, 'check = "core_version_constant"', 'check = "none"')),
+        ("settings file name",   sub(toml, 'filename = "lynxmega65-{version}.cfg"',
+                                     'filename = "lynxmega65.cfg"')),
+        ("VERSIONS optional",    sub(toml, 'versions_md = "required"', 'versions_md = "optional"')),
+        ("hooks allow boot ROM", sub(hooks, 'FORBIDDEN_EXT = (".img", ', 'FORBIDDEN_EXT = (')),
+        ("hooks allow .lnx",     sub(hooks, '".lnx", ".lyx", ', '')),
+        ("hooks any file",       sub(hooks, '        problems.append("not a release file: %s" % name)',
+                                     '        pass')),
+        ("hooks no states.sav",  sub(hooks, '"README.md", "states.sav"}', '"README.md"}')),
+        ("hooks cfg guard off",  sub(hooks, '    match = _CFG_FILE_RE.search(config_text)',
+                                     '    return []\n    match = _CFG_FILE_RE.search(config_text)')),
     ]
 
 
@@ -152,7 +297,8 @@ def main():
     fails = check_all(src)
     for f in fails:
         print("  FAIL  " + f)
-    print("checks: CORE_VERSION %s, settings file, the version on 5 screens, %d strings of the Shell"
+    print("checks: CORE_VERSION %s, settings file, the version on 5 screens, %d strings of the Shell,"
+          " the documents, the packaging"
           % (re.search(r'CORE_VERSION\s*:\s*string\s*:=\s*"([^"]*)"', src["config.vhd"]).group(1),
              sum(len(re.findall(r'\.ASCII_[WP]\s+"', t)) for k, t in src.items() if k.endswith(".asm"))))
     if "--mutants" in sys.argv[1:]:
