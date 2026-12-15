@@ -186,7 +186,7 @@ no header).
   anti-thrashing and iteration constants are one value for all virtual drives; the Lynx has
   one), `config.vhd:324` (a reminder in "DO NOT TOUCH"), `globals.vhd:130` (`C_CRTROMTYPE_SDRAM`
   reserved), `globals.vhd:147` (a pointer to another @TODO), `globals.vhd:188` ("Sample values
-  from the C64: adjust to your needs": the audio filter, see "Open points"), `mega65.vhd:460`
+  from the C64: adjust to your needs": the audio filter, see "Settled on 2026-12-15"), `mega65.vhd:460`
   (expansion port bus master), `mega65.vhd:1106` (ascal triple buffering only OFF).
 
 ## Build (V1.0): `main-0dc73501`
@@ -325,7 +325,7 @@ list passed and `unzip -l` shows the 8 files. Dating `VERSIONS.md` later means p
 8. **The welcome screen stays off** (as since P1): the version is on the Help pages and in the
    core menu (the `.cor` header). Turning it on would change the start of the core after the
    hardware tests.
-9. **`audio_cx1` stays 2** (see "Open points"): changing it would change the sound that passed.
+9. **`audio_cx1` stays 2** (see "Settled on 2026-12-15"): changing it would change the sound that passed.
 10. **The `@todo` hits are listed, not resolved**: all are template text that does not apply
     to the Lynx or would need framework work.
 11. **AUTHORS**: Sorgelig credited for the MiSTer framework part of `AtariLynx.sv`; the
@@ -337,7 +337,7 @@ list passed and `unzip -l` shows the 8 files. Dating `VERSIONS.md` later means p
     holds a lock per build name.
 13. **The license paragraph in AUTHORS**: the Lynx core is stated as GPL v2 (its `LICENSE`),
     the whole as GPL v3 as C16 does; whether GPL v2 parts without "or later" can be combined
-    with the GPL v3 parts is for Paolo to judge (see "Open points").
+    with the GPL v3 parts was for Paolo to judge: kept as it is (see "Settled on 2026-12-15").
 
 ## Not verified
 
@@ -351,8 +351,6 @@ list passed and `unzip -l` shows the 8 files. Dating `VERSIONS.md` later means p
   (P3 hardware), "a few seconds" of the write-back (P4: an estimate of 2.5 s; the P4C test saw
   the LED go off), the P4 step-1 savestate list (never run in full; Paolo: no more savestate
   testing before the release).
-- **"FPGAzumSpass"** on Help page 1 (since P1): Robert Peip's handle, not found in a local
-  source (upstream's commits say "RobertPeip"); the README uses the GitHub user `RobertPeip`.
 - **The submodule commits on GitHub**: `3708e45` is on `origin/main` of the local
   AtariLynx_MiSTer clone, `5ccb507` on `origin/dev-V1.61` of the local QNICE-FPGA clone (both
   as of their last fetch); not checked online.
@@ -362,14 +360,34 @@ list passed and `unzip -l` shows the 8 files. Dating `VERSIONS.md` later means p
 
 - **Before publishing** (Paolo): the hardware test of the release candidate (below); then the
   date in `VERSIONS.md` (still "TBD") and packaging again (`publish.md`, step 1).
-- **`audio_cx1`** (`globals.vhd`, the "Audio improvements" filter): 2, as in C16-MEGA65 and
-  C64MEGA65 (the M2M template); the MiSTer `sys_top.v` of AtariLynx_MiSTer (and of other MiSTer
-  cores) has `acx1 = 3`, the other coefficients equal. A filter of 1-2-1 instead of 1-3-3-1
-  numerators looks like a template slip; worth a question to the M2M authors, not a change for
-  V1.0.
-- **Licenses**: AtariLynx_MiSTer's `LICENSE` is the GPL v2 text (no "or later" statement in the
-  repository; `AtariLynx.sv` has "or later", `rtl/*.vhd` no header); Lynx-MEGA65 is GPL v3.
-  Paolo to decide whether that needs a word with upstream or another wording.
+- **Release order** (Paolo, 2026-12-15): each core as soon as its release candidate passes,
+  the Lynx first, then SMS-MEGA65, then PCE-MEGA65; each with its own release and
+  announcement.
+
+## Settled on 2026-12-15 (evening)
+
+- **The package, checked again after the history rewrite:** the two bitstreams of
+  `release/Lynx-MEGA65-V1.0.zip` are those of the builds (`md5` R6 `37d28519e2e152aba611ae48c23e620b`,
+  R3 `858d110fea646f165771f375c72928d1`); its `README.md` equals `doc/release-README.md` and its
+  `VERSIONS.md` equals `VERSIONS.md` of the tip (`ed941a1`); `lynxmega65-V1.0.cfg` is 333 bytes
+  of FFh, `states.sav` 524,288 zeros; no collection name in the texts. The commits after the
+  packaging commit `92b6a32` touch only the notes, `doc/history-rewrite.md` and a test.
+- **"FPGAzumSpass"** on Help page 1 (since P1) is right: Robert Peip develops under that name
+  (RetroRGB, https://www.retrorgb.com/?p=29223 and
+  https://retrorgb.com/misterfpga-psx-core-in-development-by-fpgazumspass.html; his Patreon
+  https://www.patreon.com/FPGAzumSpass). No change.
+- **Licenses: kept as they are** (Paolo). AtariLynx_MiSTer's `LICENSE` is the GPL v2 text
+  (`AtariLynx.sv` says "or later", `rtl/*.vhd` have no header); Lynx-MEGA65 is GPL v3 and has
+  to be: the M2M framework and QNICE-FPGA are GPL v3. Upstream itself ships GPL v3 files next to
+  its GPL v2 `LICENSE` (`sys/hps_io.sv`, `sys/sd_card.sv`, `sys/ddr_svc.sv`, `sys/scandoubler.v`:
+  "either version 3"), so the port mixes the two as upstream does. `AUTHORS` and the release
+  README already say it; no request upstream.
+- **`audio_cx1`** (`globals.vhd`, the "Audio improvements" filter): 2, as in every M2M core (the
+  template), where MiSTer's `sys_top.v` has 3. Computed with the filter of
+  `M2M/vhdl/controllers/MiSTer/iir_filter.v` (the taps weigh `cx/16`): the response is **0.39 dB
+  lower at every frequency** (0.24 dB below unity at DC with 3, 0.62 dB with 2; at 1, 5, 10,
+  15, 20 and 24 kHz the difference is 0.39 dB each time), so the shape of the filter is the same
+  and the change is inaudible. Paolo: not reported to the M2M authors for now; no change.
 - `strrom_test.py`: 1 of 4 checks fails, as since P2 (it pins C64 names); known.
 - The older test lists (P4B, P4C) speak of a welcome screen that the core does not show.
 - After the release: R3 reports from owners; the version bump rule for the next release
