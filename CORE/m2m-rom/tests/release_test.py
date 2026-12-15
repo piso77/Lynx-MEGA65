@@ -102,8 +102,13 @@ def strip_vhdl_comments(text):
 
 
 def literals(rhs):
-    """The string literals of a VHDL expression, joined."""
-    return "".join(re.findall(r'"((?:[^"]|"")*)"', rhs or ""))
+    """The string literals of a VHDL expression, joined, with the \\n of the Shell as a line
+    break (so that a word right after a \\n has its word boundary)."""
+    return unescape("".join(re.findall(r'"((?:[^"]|"")*)"', rhs or "")))
+
+
+def unescape(text):
+    return text.replace("\\n", "\n")
 
 
 def check_all(src):
@@ -144,7 +149,7 @@ def check_all(src):
         for lineno, line in enumerate(text.splitlines(), 1):
             m = re.search(r'\.ASCII_[WP]\s+"((?:[^"\\]|\\.)*)"', line)
             if m:
-                for s in RE_STAGE.finditer(m.group(1)):
+                for s in RE_STAGE.finditer(unescape(m.group(1))):
                     fails.append("3: %s:%d shows %r" % (fname, lineno, s.group(0)))
     if version is None:
         return fails
@@ -264,6 +269,7 @@ def mutants(src):
                                      '" Powered by MiSTer2MEGA65 (WIP)\\n\\n" &\n   " Press Space')),
         ("stage in the menu",    sub(cfg, '" Default keys\\n"', '" Default keys P4C\\n"')),
         ("stage in a message",   sub(shell, '"Savestate slot "', '"P4 savestate slot "')),
+        ("stage after a \\n",     sub(shell, '"\\n\\nThe file is empty.\\n"', '"\\n\\nP4: the file is empty.\\n"')),
         ("debug in a message",   sub(shell, '"Saved to slot "', '"debug: saved to slot "')),
         ("old VERSIONS entry",   sub("VERSIONS.md", "Version 1.0 - TBD", "Version 0.9 - TBD")),
         ("old settings file",    sub("README.md", "lynxmega65-V1.0.cfg", "lynxmega65-P4C.cfg")),
