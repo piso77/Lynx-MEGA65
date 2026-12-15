@@ -4,6 +4,14 @@ P5 is the first public release, **V1.0**, prepared locally on nasone (2026-12-14
 published: no push, no remote, no tag, no upload, no post. Paolo publishes later with the
 commands and drafts of `publish.md` (next to this file).
 
+**History rewrite (2026-12-15):** before the first publication the history was rewritten once
+(Paolo's choice, the same for SMS-MEGA65): the development notes no longer name local folders and
+sets of the test files. The development notes are published with the repository (Paolo,
+2026-12-15). The hashes and build names in these notes are the old ones; `doc/history-rewrite.md`
+maps them: the release builds `main-0dc73501` are of the commit now called `92b6a32a`. Nothing
+that goes into a bitstream changed (every file but three notes files is byte for byte the same in
+every commit).
+
 Paolo's decisions (2026-12-14), not revisited here:
 
 - the version is "V1.0";

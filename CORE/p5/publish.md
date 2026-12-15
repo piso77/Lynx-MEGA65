@@ -43,8 +43,9 @@ scp 'nasone:builds/lynx/main-0dc73501/release/Lynx-MEGA65-V1.0.zip' /tmp/ && gh 
 
 (`v1.0` is a lightweight tag, as `v1.0` and `v2.0` of C16-MEGA65. `git tag` without a
 commit tags `HEAD`: the commit with the dated `VERSIONS.md`; the
-bitstreams are from `0dc7350`, and the commits after it change no file of the bitstream, only
-`CORE/p5` and `VERSIONS.md`. On nasone the `scp` is not needed: use the path in `~/builds`.)
+bitstreams are from `92b6a32` (`0dc7350` before the history rewrite of 2026-12-15, see
+`doc/history-rewrite.md`), and the commits after it change no file of the bitstream, only
+`CORE/p5`, `VERSIONS.md` and `doc/history-rewrite.md`. On nasone the `scp` is not needed: use the path in `~/builds`.)
 The release body is in `CORE/p5/github-release.md` (section 3 below, as a file for
 `--notes-file`).
 
