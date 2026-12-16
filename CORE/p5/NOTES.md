@@ -343,8 +343,8 @@ list passed and `unzip -l` shows the 8 files. Dating `VERSIONS.md` later means p
 
 - **R3 on hardware** (no board): the R3 bitstream is built and meets timing; nothing else. In
   particular the analog side of the paddle pins of an R3 board against padkit's thresholds.
-- **The `.cor` install** of V1.0 through the core menu: the release candidate list below. The
-  `.cor` headers were read (name, version, target), not seen in the core menu.
+- **The `.cor` install on R3** (no board). On R6 the install through the core menu is part of
+  the release candidate list below, which passed on 2026-12-16.
 - **The ZIP on other systems**: read back with Python's `zipfile` and `unzip -l` on nasone only.
 - **From the notes, not from new tests:** BS93 homebrew on hardware (never), real `.lyx`
   games on hardware (never), the 15 kHz VGA modes (never), the 2 ms / 5 ms savestate times
@@ -358,8 +358,9 @@ list passed and `unzip -l` shows the 8 files. Dating `VERSIONS.md` later means p
 
 ## Open points
 
-- **Before publishing** (Paolo): the hardware test of the release candidate (below); then the
-  date in `VERSIONS.md` (still "TBD") and packaging again (`publish.md`, step 1).
+- **Before publishing:** done on 2026-12-16. The release candidate passed on hardware (Paolo),
+  `VERSIONS.md` is dated and the release is packaged again (below, "The dated release"). Left:
+  Paolo publishes (`publish.md`, steps 2-6).
 - **Release order** (Paolo, 2026-12-15): each core as soon as its release candidate passes,
   the Lynx first, then SMS-MEGA65, then PCE-MEGA65; each with its own release and
   announcement.
@@ -439,9 +440,50 @@ over. The last command shows the two new files (the `.cfg` must have 333 bytes).
 Afterwards: the core menu keeps the V1.0 slot; the P4C bitstream and its settings file are
 not needed any more.
 
-## Publishing (for Paolo; nothing done)
+## The release candidate on hardware: PASSED (2026-12-16)
 
-`publish.md`: the date of `VERSIONS.md` and repackaging, the commands for the GitHub
-repository, the tag `v1.0` and the release (to run by Paolo himself), the Filehost description
-(Type "Alternate Core") and a Discord announcement. `github-release.md`: the body of the GitHub
+Paolo ran the list above on his R6 on 2026-12-16: **every step passed** (1 to 8, with 8a to
+8c). The `.cor` came from the ZIP of the release (R6 `.cor` MD5
+`ec39e6346515481b7795b87bc0993b47`), was installed into a core slot and the core started from
+that slot.
+
+## The dated release (`2add315`, 2026-12-16)
+
+- `VERSIONS.md`: "Version 1.0 - 16 Dec 2026", in the style of C16-MEGA65 ("Version 2.0 - 8 Nov
+  2026"); the `=` line under it grows with it.
+- `release_test.py`: the mutant "old VERSIONS entry" looked for "Version 1.0 - TBD", so on the
+  dated file the `--mutants` run stopped with an `AssertionError`. It now changes
+  "Version 1.0 - ", dated or not. Before and after: 31 of 31 mutants killed, `RESULT: PASS`
+  (1.0 s).
+- Packaged again in the build folder, as on 2026-12-14 but with `--force`:
+  `cp VERSIONS.md ~/builds/lynx/main-0dc73501/ && cd ~/builds/lynx/main-0dc73501 &&
+  ./make_release.py V1.0 release --force --verbatim` (log
+  `~/builds/lynx/make_release-0dc73501-dated.log`, 2026-12-16 17:00). Four warning lines, all
+  expected: three say that the bitstreams were built on 2026-12-14 (a summary line and one line
+  per board), one that the release folder was written over.
+- The package Paolo tested is kept as `~/builds/lynx/main-0dc73501/release-rc-tested/`.
+  Compared file by file with the new one, 7 of the 8 files are the same bytes (both `.bit`, both
+  `.cor`, `README.md`, `lynxmega65-V1.0.cfg`, `states.sav`). Only `VERSIONS.md` differs, in lines
+  3-4 (2,968 → 2,984 bytes). Both `.bit` equal the build's `lynx-main-0dc73501-r*.bit`,
+  `VERSIONS.md` equals the repository's, `README.md` equals `doc/release-README.md`.
+- The ZIP `~/builds/lynx/main-0dc73501/release/Lynx-MEGA65-V1.0.zip`: 4,556,476 bytes, 8 entries
+  in one folder, equal to the files of the folder, no CRC error. The other files have the
+  SHA-256 of "The release" above.
+
+```
+9faa4a266fd2741b1ce98328213027185c87b4c00f4a4c43c35b4600f0091f1d  Lynx-MEGA65-V1.0.zip
+1d9022d6da88a4fc604ba4828418375e71f89519c2a57d8b9f537bb412ee7e34  VERSIONS.md
+```
+
+- The submodules, checked again: `.gitmodules` names `https://github.com/sy2002/QNICE-FPGA` and
+  `https://github.com/MiSTer-devel/AtariLynx_MiSTer`; `3708e45` is on `origin/main` of the local
+  AtariLynx_MiSTer clone and `5ccb507` on `origin/dev-V1.61` of the local QNICE-FPGA clone, as of
+  their last fetch.
+
+## Publishing (for Paolo)
+
+`publish.md`: step 1 (the date of `VERSIONS.md` and repackaging) is done (above). Steps 2-6
+are Paolo's: the commands for the GitHub repository, the tag `v1.0` and the release, the
+Filehost description (Type "Alternate Core") and a Discord announcement. Nothing is pushed,
+tagged, uploaded or posted. `github-release.md`: the body of the GitHub
 release (the text of `VERSIONS.md` with the files of the ZIP).

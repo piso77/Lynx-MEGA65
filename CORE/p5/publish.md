@@ -1,8 +1,9 @@
-# Lynx for MEGA65 V1.0: drafts for publishing (for Paolo; nothing here was run)
+# Lynx for MEGA65 V1.0: drafts for publishing (for Paolo)
 
-Everything below is for Paolo to read, change and run himself, after the release-candidate
-test of `NOTES.md` ("Hardware test list for the release candidate") passed. Nothing was pushed,
-tagged, uploaded or posted.
+The release-candidate test of `NOTES.md` ("Hardware test list for the release candidate")
+passed on 2026-12-16, and step 1 below is done: the release is dated and packaged again.
+Steps 2-6 are for Paolo to read, change and run himself. Nothing was pushed, tagged, uploaded
+or posted.
 
 The release: `~/builds/lynx/main-0dc73501/release/Lynx-MEGA65-V1.0/` and
 `~/builds/lynx/main-0dc73501/release/Lynx-MEGA65-V1.0.zip` on nasone (`~/builds` is not in the
@@ -10,18 +11,22 @@ mirror: copy the ZIP to the desktop with `scp` when needed).
 
 ## 1. The date of the release
 
-`VERSIONS.md` says "Version 1.0 - TBD" (the brief). On the day of the release, on nasone:
+**Done on 2026-12-16** (`2add315`; `NOTES.md`, "The dated release"). `VERSIONS.md` says
+"Version 1.0 - 16 Dec 2026", in the style of C16-MEGA65. The release is packaged again with it:
+the same `.bit`, `.cor`, settings, states and README files, a new `VERSIONS.md` and a new ZIP
+(4,556,476 bytes, SHA-256 `9faa4a266fd2741b1ce98328213027185c87b4c00f4a4c43c35b4600f0091f1d`).
+`release_test.py` passes with the dated file.
+
+If the release goes out on another day, date it again on nasone and package again (put the day
+in place of `17 Dec 2026`):
 
 ```
-cd ~/mega65_stuff/Lynx-MEGA65 && sed -i 's/^Version 1.0 - TBD$/Version 1.0 - December 2026/' VERSIONS.md && git commit -s -m "VERSIONS.md: the date of V1.0" VERSIONS.md
+cd ~/mega65_stuff/Lynx-MEGA65 && sed -i '3s/^Version 1.0 - .*$/Version 1.0 - 17 Dec 2026/' VERSIONS.md && git commit -s -m "VERSIONS.md: the date of V1.0" VERSIONS.md
 cp ~/mega65_stuff/Lynx-MEGA65/VERSIONS.md ~/builds/lynx/main-0dc73501/VERSIONS.md && cd ~/builds/lynx/main-0dc73501 && ./make_release.py V1.0 release --force
 ```
 
-The second line packages the same bitstreams again with the dated `VERSIONS.md` (the `.cor`
-files come out the same; make_release.py warns that the bitstreams were not built today:
-expected) and writes the ZIP again (`CORE/release_hooks.py` checks its file list). Change the
-date format to taste ("December 2026" or "2026-12-xx"); `release_test.py` only checks
-"Version 1.0 - ".
+make_release.py warns that the bitstreams were not built today and that the release folder is
+written over: both expected. `CORE/release_hooks.py` checks the file list of the new ZIP.
 
 ## 2. GitHub: the repository, the tag, the release
 
@@ -42,7 +47,7 @@ scp 'nasone:builds/lynx/main-0dc73501/release/Lynx-MEGA65-V1.0.zip' /tmp/ && gh 
 ```
 
 (`v1.0` is a lightweight tag, as `v1.0` and `v2.0` of C16-MEGA65. `git tag` without a
-commit tags `HEAD`: the commit with the dated `VERSIONS.md`; the
+commit tags `HEAD`: the notes commit after the dated `VERSIONS.md` of `2add315`; the
 bitstreams are from `92b6a32` (`0dc7350` before the history rewrite of 2026-12-15, see
 `doc/history-rewrite.md`), and the commits after it change no file of the bitstream, only
 `CORE/p5`, `VERSIONS.md`, `doc/history-rewrite.md` and a test
