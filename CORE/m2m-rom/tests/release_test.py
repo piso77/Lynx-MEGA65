@@ -271,7 +271,7 @@ def mutants(src):
         ("stage in a message",   sub(shell, '"Savestate slot "', '"P4 savestate slot "')),
         ("stage after a \\n",     sub(shell, '"\\n\\nThe file is empty.\\n"', '"\\n\\nP4: the file is empty.\\n"')),
         ("debug in a message",   sub(shell, '"Saved to slot "', '"debug: saved to slot "')),
-        ("old VERSIONS entry",   sub("VERSIONS.md", "Version 1.0 - TBD", "Version 0.9 - TBD")),
+        ("old VERSIONS entry",   sub("VERSIONS.md", "Version 1.0 - ", "Version 0.9 - ")),
         ("old settings file",    sub("README.md", "lynxmega65-V1.0.cfg", "lynxmega65-P4C.cfg")),
         ("cor of another version", sub(rel, "Lynx-MEGA65-V1.0-R3.cor", "Lynx-MEGA65-V0.9-R3.cor")),
         ("boot ROM MD5 typo",    sub("README.md", "FCD403DB69F54290B51035D82F835E7B",

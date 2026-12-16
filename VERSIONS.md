@@ -1,7 +1,7 @@
 Atari Lynx for MEGA65
 
-Version 1.0 - TBD
-=================
+Version 1.0 - 16 Dec 2026
+=========================
 
 The first release: the Atari Lynx core of the MiSTer project
 (AtariLynx_MiSTer by Robert Peip and contributors), ported to the MEGA65.
